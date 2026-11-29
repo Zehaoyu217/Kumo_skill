@@ -1,16 +1,56 @@
 ---
 name: kumo
-description: "Skeleton. Filled once the claims are promoted."
+description: "Model tabular, relational or time-series data with NVIDIA Kumo's open models (structured-data-models / sdm: Kumo Tabular, Kumo Forecast, Kumo Relational, Chronos-2; kumo-relational-client for a NIM server and PQL). Use when asked to forecast, classify, rank or score with Kumo or sdm, to run a scenario through a Kumo model, or to build PQL queries. It picks the model that fits the task, builds leak-free inputs, compares every score with a baseline on the same rows, and states what the model cannot explain. Not for fine-tuning with the kumo-engine package (use kumo-data-science)."
 ---
 
-# Kumo
+# Kumo models
 
-## When to use
+Every line below cites the claim it rests on; the evidence is in `.specs/kumo/` of the repository this skill was built in. Read only the reference file your route names. [claim: guards-tested]
+
+## Before the first call
+
+- Check the versions: `structured-data-models` 0.3.x, `kumo-relational-client` and `kumo-relational-engine` 1.0.x; the limits in `reference/limits.md` were generated from those wheels. [claim: cap-cards-current]
+- Check what the machine has: weights load (`sdm.models.KumoTabular(task="regression", size="small")`), a GPU (`torch.cuda.is_available()`), Apple MPS (`torch.backends.mps.is_available()`), a NIM URL. [claim: ops-macos-install]
+- On an Apple-silicon Mac pass `device="mps"` to Kumo Tabular: same score as CPU, several times faster. [claim: ops-mps]
+- MPS has no float64: cast float64 columns to float32 before `TableTensor.from_pandas(device="mps")` (`tools/tabular.py: tables(..., device="mps")` does it), or a float-valued categorical column raises `TypeError`; moving a CPU table with `.to("mps")` fails the same way. [claim: ops-mps-float64]
+- Without a NIM server, PQL and Kumo Relational through the client cannot run; the client calls `/v1/health/ready` before it checks anything, so a bad query is not reported until a server answers. [claim: api-pql-health-first]
 
 ## Route
 
+| Task | Model | Read |
+| --- | --- | --- |
+| Rows with features, predict a number or a class (including a forecast with drivers on the row) | Kumo Tabular | `reference/tabular.md` [claim: tab-quantile-coverage, api-class-order]
+| A scenario: drivers given for future periods | Kumo Tabular with the scenario values on the query rows, or Chronos-2 for one series with a future covariate path | `reference/route.md` [claim: route-forecast-nofuture, route-chronos-future]
+| One long series, no scenario, at least 512 history rows | Kumo Forecast, next to a seasonal-naive and an ETS baseline | `reference/forecast.md` [claim: route-forecast-512, fc-beats-naive=refuted]
+| Several linked tables (entities and their events) | Kumo Relational in process, or PQL through a NIM | `reference/relational.md` [claim: rel-inprocess]
+| Any score you will report | a baseline on the same rows | `reference/backtest.md` [claim: guards-tested]
+| Why the model predicts what it does | sensitivity checks first, gradient attributions second | `reference/explain.md` [claim: tab-sensitivity-sign]
+| Install, memory, time, closed network, licences | | `reference/ops.md` [claim: ops-macos-install]
+
 ## Checks for every run
+
+1. Score a baseline on the same rows and report both; `tools/tabular.py: report()` refuses a score without one. [claim: guards-tested]
+2. Never use a non-key column from a table with no time column unless you can say why it is fixed in time; the guard names each one. [claim: leak-static-table]
+3. Read class probabilities by label (`probs["1"]`), never by position, and always pass a seeded `torch.Generator`. [claim: api-class-order, api-seeded-order-unsorted]
+4. Never duplicate rows to rebalance classes: duplicated positives lowered AUROC and pushed probabilities down. [claim: tab-duplicates-hurt]
+5. Before you quote a scenario number, shock one driver whose direction you know and check the sign (`tabular.sign_check`). [claim: tab-sensitivity-sign]
+6. Say what the model cannot explain: no fitted coefficients, no sign constraints, intervals only where the model returns quantiles. [claim: route-forecast-point, tab-quantile-coverage]
 
 ## Tools
 
+Put `tools/` on `sys.path`. The wrappers run the guards and raise `GuardError` on a failed one; pass `allow={"guard_name": "reason"}` to override, and every override is logged to `$KUMO_GUARD_LOG`. [claim: guards-tested]
+
+```python
+import sys; sys.path.insert(0, "<this skill>/tools")
+import tabular as T, forecast as F, relational as R
+xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"})
+q = T.regress(xc, yc, xq, size="large", num_estimators=8, seed=0, device="mps")   # q001..q999
+p = T.classify(xc, yc, xq, seed=0)["1"]                                         # by label
+T.report({"auroc": a}, baseline={"auroc": b}, rows_sha=h, baseline_rows_sha=h)
+```
+
+The guards are `forecast_history`, `forecast_future_covariates`, `retrieval_inactive`, `seeded`, `prob_by_label`, `undated_table_columns`, `level_target`, `baseline_present`, `scenario_sign`, `explain_egress` and `pql_syntax`. [claim: guards-tested]
+
 ## Limits
+
+`reference/limits.md` holds every limit read from the installed wheels (run modes, context sizes, fan-outs, prediction rows per call, request size, model metadata); `reference/capabilities.json` holds every signature. Regenerate both with `python tools/capabilities.py` after any upgrade. [claim: cap-cards-current, lim-pred-size]

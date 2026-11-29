@@ -2,6 +2,8 @@ id: K0-01
 phase: 0
 needs: []
 question: Does the reference check reproduce (8 contracts, part A baselines)?
+revision: 2
+revision_note: "r2 maps contract C1 to rel-graph-offline; r1 ran C1 but no claim read it"
 factors:
   seed:
   - 0
@@ -16,6 +18,10 @@ arms:
   B7: {}
   C1: {}
 checks:
+- claim: rel-graph-offline
+  rule: {type: all_true, arm: C1, metric: pass}
+  on_pass: verified
+  on_fail: refuted
 - claim: route-forecast-512
   rule:
     type: all_true

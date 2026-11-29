@@ -1,0 +1,6 @@
+capabilities: {'weights': True, 'gpu': False, 'nim': False} | versions: {'sdm': '0.3.0', 'client': '1.0.2', 'engine': '1.0.2', 'torch': '2.15.0', 'python': '3.13'} | pass: full
+K1-16 {'seed': 0} [25s] {"kumo": {"seconds": 24.545, "noise_below_gdp_g": true, "gdp_g_rank": 2, "best_noise_rank": 9}}
+K1-16 {'seed': 1} [25s] {"kumo": {"seconds": 25.232, "noise_below_gdp_g": true, "gdp_g_rank": 1, "best_noise_rank": 8}}
+K1-16 {'seed': 2} [23s] {"kumo": {"seconds": 22.701, "noise_below_gdp_g": true, "gdp_g_rank": 3, "best_noise_rank": 9}}
+K1-18 {'seed': 0} [3s] {"offline": {"all_loaded": true}}
+exit=0

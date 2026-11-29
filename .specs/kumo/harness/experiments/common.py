@@ -19,7 +19,7 @@ import torch
 torch.set_num_threads(int(os.environ.get("KUMO_THREADS", "4")))
 import sdm  # noqa: E402
 
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = os.environ.get("KUMO_DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
 _MODEL_CACHE: dict = {}
 
 
@@ -64,6 +64,15 @@ def gen(seed: int):
     return torch.Generator(device=DEVICE).manual_seed(int(seed))
 
 
+def for_device(df: pd.DataFrame) -> pd.DataFrame:
+    """MPS has no float64: TableTensor.from_pandas(device='mps') raises on a categorical column with
+    float64 values (ops-mps-float64). Cast float64 columns to float32 on MPS; leave CPU untouched."""
+    if not DEVICE.startswith("mps"):
+        return df
+    cols = df.select_dtypes("float64").columns
+    return df.astype({c: "float32" for c in cols}) if len(cols) else df
+
+
 # ---------------------------------------------------------------- tabular
 def tables_one_frame(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: str,
                      overrides: dict | None = None):
@@ -71,6 +80,7 @@ def tables_one_frame(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], tar
     both = pd.concat([ctx[feats + [target]], qry[feats].assign(**{target: np.nan})], ignore_index=True)
     if overrides and overrides.get(target) == "categorical":
         both[target] = both[target].astype("Int64")
+    both = for_device(both)
     table = sdm.TableTensor.from_pandas(df=both, stypes=sdm.infer_stypes(both, overrides=overrides or {}),
                                         device=DEVICE)
     n = len(ctx)
@@ -79,10 +89,9 @@ def tables_one_frame(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], tar
 
 def tables_two_frames(ctx, qry, feats, target, overrides=None):
     """The trap: context and query encoded separately (K1-17)."""
-    tc = sdm.TableTensor.from_pandas(df=ctx[feats + [target]],
-                                     stypes=sdm.infer_stypes(ctx[feats + [target]], overrides=overrides or {}),
-                                     device=DEVICE)
-    tq = sdm.TableTensor.from_pandas(df=qry[feats], stypes=sdm.infer_stypes(qry[feats], overrides={
+    c, q = for_device(ctx[feats + [target]]), for_device(qry[feats])
+    tc = sdm.TableTensor.from_pandas(df=c, stypes=sdm.infer_stypes(c, overrides=overrides or {}), device=DEVICE)
+    tq = sdm.TableTensor.from_pandas(df=q, stypes=sdm.infer_stypes(q, overrides={
         k: v for k, v in (overrides or {}).items() if k in feats}), device=DEVICE)
     return tc.drop_columns(target), tc[:, target], tq
 

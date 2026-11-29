@@ -87,7 +87,10 @@ def _health_first():
 
 
 def k0_03(spec, cell, opts):
+    import os
+    load_before = os.getloadavg()
     code, out, err = _sh(["bash", "bench_all.sh", PY], timeout=3600)
+    load_after = os.getloadavg()
     rows = {}
     for line in out.splitlines():
         m = re.match(r"TAB size=(\w+) task=(\w+) ctx=(\d+)x(\d+) query=(\d+) est=(\d+) .*predict=([\d.]+)s "
@@ -114,7 +117,9 @@ def k0_03(spec, cell, opts):
         "large_over_small": [round(x, 2) for x in size], "size_ratio_ok": all(3 <= x <= 7 for x in size),
         "rss_rel_dev_vs_brief": rss_dev, "rss_outside_25pct_any": any(abs(x) > 0.25 for x in rss_dev.values()),
         "rss_rows_outside_25pct": sum(abs(x) > 0.25 for x in rss_dev.values()),
-        "speedup_vs_chat": speed, "panel_scale_minutes_under_3gb": panel_ok, "rows": {k: {"seconds": v[0], "peak_rss_gb": v[1]} for k, v in rows.items()},
+        "speedup_vs_chat": speed, "panel_scale_minutes_under_3gb": panel_ok,
+        "load_avg_1m_before_after": [round(load_before[0], 2), round(load_after[0], 2)],
+        "cores": os.cpu_count(), "rows": {k: {"seconds": v[0], "peak_rss_gb": v[1]} for k, v in rows.items()},
         "exit_code": code})}}
 
 
@@ -171,4 +176,63 @@ def k0_05(spec, cell, opts):
         "models": sorted(cards["models"]), "torch": torch.__version__})}}
 
 
-REGISTRY = {"K0-01": k0_01, "K0-02": k0_02, "K0-03": k0_03, "K0-04": k0_04, "K0-05": k0_05}
+def k0_06(spec, cell, opts):
+    """Apple MPS against CPU on one K1-01 cell (large, 8 estimators)."""
+    code, out, err = _sh([PY, "mps_probe.py"], timeout=1800)
+    rec = json.loads(out.strip().splitlines()[-1])
+    cpu, mps = rec.get("cpu", {}), rec.get("mps", {})
+    ok = "rmse_y" in cpu and "rmse_y" in mps
+    rel = abs(mps["rmse_y"] / cpu["rmse_y"] - 1) if ok else None
+    return {"data_sha": None, "arms": {"mps_vs_cpu": _ok({
+        "mps_runs": "rmse_y" in mps, "cpu_seconds": cpu.get("seconds"), "mps_seconds": mps.get("seconds"),
+        "speedup": round(cpu["seconds"] / mps["seconds"], 2) if ok else None, "rmse_rel_diff": rel,
+        "max_abs_diff_q500": rec.get("max_abs_diff_q500"),
+        "mps_matches_cpu": bool(ok and rel < 0.01), "mps_error": mps.get("error")})}}
+
+
+def k0_07(spec, cell, opts):
+    code, out, err = _sh([PY, "-m", "unittest", "discover", "-s", "tests", "-v"])
+    lines = (out + err).splitlines()
+    ran = next((x for x in lines if x.startswith("Ran ")), "")
+    names = [x.split(" (")[0] for x in lines if x.endswith("... ok")]
+    return {"data_sha": None, "arms": {"unittest": _ok({
+        "all_passed": code == 0, "summary": ran, "tests_ok": len(names), "tests": names,
+        "failures": [x for x in lines if x.endswith(("FAIL", "ERROR"))][:10]})}}
+
+
+def k0_08(spec, cell, opts):
+    """MPS and float64: from_pandas(device='mps') on diabetes (a float64 categorical column), the
+    float32 cast, and the CPU-then-.to('mps') route."""
+    import torch
+    import sdm
+    from sklearn.datasets import load_diabetes
+    df = load_diabetes(as_frame=True).frame
+
+    def mae(t, dev):
+        ctx, qry = t[:300], t[300:]
+        mdl = sdm.models.KumoTabular(task="regression", size="small", device=dev)
+        with torch.no_grad():
+            q = mdl(x_context=ctx.drop_columns("target"), y_context=ctx["target"],
+                    x_query=qry.drop_columns("target"), generator=torch.Generator(device=dev).manual_seed(0))
+        med = q["q500"].numerical.squeeze(-1).float().cpu()
+        return float((med - qry["target"].numerical.squeeze(-1).float().cpu()).abs().mean())
+
+    def attempt(fn):
+        try:
+            return {"ok": True, "mae": round(fn(), 3)}
+        except Exception as error:
+            return {"ok": False, "error": f"{type(error).__name__}: {str(error)[:160]}"}
+
+    f32 = df.astype("float32")
+    direct = attempt(lambda: mae(sdm.TableTensor.from_pandas(df, stypes=sdm.infer_stypes(df), device="mps"), "mps"))
+    moved = attempt(lambda: mae(sdm.TableTensor.from_pandas(df, stypes=sdm.infer_stypes(df), device="cpu").to("mps"), "mps"))
+    cast = attempt(lambda: mae(sdm.TableTensor.from_pandas(f32, stypes=sdm.infer_stypes(f32), device="mps"), "mps"))
+    cpu = attempt(lambda: mae(sdm.TableTensor.from_pandas(df, stypes=sdm.infer_stypes(df), device="cpu"), "cpu"))
+    return {"data_sha": None, "arms": {"float64_on_mps": _ok({
+        "direct_fails": not direct["ok"], "moved_fails": not moved["ok"], "float32_cast_works": cast["ok"],
+        "float32_mae": cast.get("mae"), "cpu_mae": cpu.get("mae"), "direct": direct, "moved": moved,
+        "trap_and_fix": (not direct["ok"]) and (not moved["ok"]) and cast["ok"]})}}
+
+
+REGISTRY = {"K0-08": k0_08, "K0-01": k0_01, "K0-02": k0_02, "K0-03": k0_03, "K0-04": k0_04, "K0-05": k0_05, "K0-06": k0_06,
+            "K0-07": k0_07}

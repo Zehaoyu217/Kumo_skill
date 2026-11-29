@@ -1,0 +1,4 @@
+capabilities: {'weights': True, 'gpu': False, 'nim': False} | versions: {'sdm': '0.3.0', 'client': '1.0.2', 'engine': '1.0.2', 'torch': '2.15.0', 'python': '3.13'} | pass: full
+K1-00 {'seed': 0} [1s] {"breast_cancer": {"seconds": 0.826, "accuracy": 0.9739776849746704, "nvidia_accuracy": 0.974, "query_rows": 269, "used_to_class_indices": true}, "diabetes": {}, "summary": {"smoke_pass": false, "accuracy": 0.9739776849746704}} ERRORS {'diabetes': "TypeError: Cannot convert a MPS Tensor to float64 dtype as the MPS framework doesn't support float64. Please use float32"}
+STOP: K1-00 missed its pass rule ({'smoke_pass': False, 'accuracy': 0.9739776849746704, 'mae': None, 'mae_rel_diff': None}). Every later score depends on it.
+exit=2

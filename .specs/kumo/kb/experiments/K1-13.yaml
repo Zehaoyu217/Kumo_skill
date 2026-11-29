@@ -3,6 +3,8 @@ phase: 1
 needs:
 - weights
 question: 'Kumo Forecast on a long weekly series: retrieval and cross-channel'
+revision: 2
+revision_note: "r2 adds fc-beats-naive and fc-beats-ets: the baselines were recorded in r1 but no claim compared Kumo with them"
 generator:
   name: make_weekly_series
   n_weeks: 700
@@ -50,6 +52,14 @@ arms:
     alpha: 1.0
     probe: backlog vs permuted backlog, cross_channel on and off
 checks:
+- claim: fc-beats-naive
+  rule: {type: beats, a: alpha_1.0, b: seasonal_naive, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-beats-ets
+  rule: {type: beats, a: alpha_1.0, b: ets, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
 - claim: fc-darr
   rule:
     type: beats

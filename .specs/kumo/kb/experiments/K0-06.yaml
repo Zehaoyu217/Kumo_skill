@@ -1,0 +1,14 @@
+id: K0-06
+phase: 0
+needs: [weights]
+question: Does Kumo Tabular run on Apple MPS, and does its score match CPU?
+origin: added in Phase 0 on this machine (not in the brief)
+factors:
+  seed: [0]
+arms:
+  mps_vs_cpu: {model: KumoTabular, task: regression, size: large, num_estimators: 8, data: "K1-01 seed 0 panel"}
+checks:
+- claim: ops-mps
+  rule: {type: all_true, arm: mps_vs_cpu, metric: mps_matches_cpu}
+  on_pass: verified
+  on_fail: refuted

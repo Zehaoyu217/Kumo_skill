@@ -1,0 +1,9 @@
+capabilities: {'weights': True, 'gpu': False, 'nim': False} | versions: {'sdm': '0.3.0', 'client': '1.0.2', 'engine': '1.0.2', 'torch': '2.15.0', 'python': '3.13'} | pass: first
+K1-16 {'seed': 0} [22s] {"kumo": {"seconds": 22.005, "noise_below_gdp_g": true, "gdp_g_rank": 2, "best_noise_rank": 9}}
+K1-16 {'seed': 1} [28s] {"kumo": {"seconds": 28.209, "noise_below_gdp_g": true, "gdp_g_rank": 1, "best_noise_rank": 8}}
+K1-16 {'seed': 2} [31s] {"kumo": {"seconds": 30.501, "noise_below_gdp_g": true, "gdp_g_rank": 3, "best_noise_rank": 9}}
+K1-17 {'seed': 0} [15s] {"one_frame": {"seconds": 7.167, "rmse_y": 0.02759411810776752}, "two_frames": {"seconds": 7.39, "rmse_y": 0.02759411810776752}}
+K1-17 {'seed': 1} [15s] {"one_frame": {"seconds": 7.226, "rmse_y": 0.031463209443911004}, "two_frames": {"seconds": 7.436, "rmse_y": 0.031463209443911004}}
+K1-17 {'seed': 2} [14s] {"one_frame": {"seconds": 7.052, "rmse_y": 0.026468832544587578}, "two_frames": {"seconds": 7.23, "rmse_y": 0.026468832544587578}}
+K1-18 {'seed': 0} [5s] {"offline": {"all_loaded": true}}
+exit=0

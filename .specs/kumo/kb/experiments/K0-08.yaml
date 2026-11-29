@@ -1,0 +1,14 @@
+id: K0-08
+phase: 0
+needs: [weights]
+question: Does TableTensor.from_pandas fail on Apple MPS for float64 categorical values, and does a float32 cast fix it?
+origin: "added after K1-00's full pass on MPS raised TypeError in sdm/tensor/table.py _move_categories (diabetes: the sex column is float64 and inferred as categorical)"
+factors:
+  seed: [0]
+arms:
+  float64_on_mps: {data: sklearn load_diabetes, routes: "from_pandas(device='mps'); from_pandas(device='cpu').to('mps'); float32 cast then device='mps'; CPU reference"}
+checks:
+- claim: ops-mps-float64
+  rule: {type: all_true, arm: float64_on_mps, metric: trap_and_fix}
+  on_pass: verified
+  on_fail: refuted

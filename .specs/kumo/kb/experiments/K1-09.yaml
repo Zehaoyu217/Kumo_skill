@@ -49,4 +49,10 @@ arms:
     num_estimators: 8
     point: q500
     context_quarters: 84
-checks: []
+revision: 2
+revision_note: "r1 recorded the curve with no claim; r2 adds tab-context-more (all 84 quarters beat the last 25)"
+checks:
+- claim: tab-context-more
+  rule: {type: beats, a: last_84, b: last_25, metric: rmse_y, direction: min}
+  on_pass: verified
+  on_fail: refuted

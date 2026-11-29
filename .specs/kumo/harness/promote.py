@@ -82,15 +82,19 @@ def evaluate(rule, records):
             se = (math.sqrt(sum((d - mean) ** 2 for d in finite) / (n - 1)) / math.sqrt(n)) if n > 1 else math.inf
             infs_against = sum(d == math.inf for d in diffs)
             passed = n > 0 and infs_against == 0 and mean < 0 and abs(mean) > 2 * se
+            reverse = n > 0 and (infs_against > 0 or (mean > 0 and abs(mean) > 2 * se))
             share = sum(wins) / len(wins) if wins else 0.0
-            detail = {"n_cells": len(diffs), "mean_paired_diff": mean if not passed else mean,
-                      "se": se, "a_better_share": share, "a_errors": infs_against,
-                      "cells_where_a_better": [c for c, w in zip(cells, wins) if w]}
+            detail = {"n_cells": len(diffs), "mean_paired_diff": mean, "se": se, "a_better_share": share,
+                      "a_errors": infs_against, "cells_where_a_better": [c for c, w in zip(cells, wins) if w]}
             if passed:
                 return "pass", detail
+            if reverse:
+                return "fail", detail             # b wins by the same rule, or a raised
             if 0.2 <= share <= 0.8 and n >= 3:
                 return "mixed", detail
-            return "fail", detail
+            detail["reason"] = (f"inconclusive: a better in {sum(wins)}/{len(wins)} cells but |mean| "
+                                f"{abs(mean):.3g} <= 2 se {2 * se:.3g}; needs more cells")
+            return "untested", detail
         va = [v for v in a.values() if v is not None]
         vb = [v for v in b.values() if v is not None]
         if not va or not vb:

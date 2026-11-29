@@ -1,0 +1,4 @@
+capabilities: {'weights': True, 'gpu': False, 'nim': False} | versions: {'sdm': '0.3.0', 'client': '1.0.2', 'engine': '1.0.2', 'torch': '2.15.0', 'python': '3.13'} | pass: first
+K1-15 {'seed': 0} [198s] {"flat_tabular": {"seconds": 7.853, "base_rate": 0.09033333333333333, "auroc": 0.7598176751280155, "pr_auc": 0.3420504346893976, "lift_top_decile": 3.4686346863468636, "n_context": 9000}, "relational": {}} ERRORS {'relational': "ValueError: 'PyGLibRelationalSampler' requires input data on CPU (got 'mps:0')"}
+K1-15 {'seed': 1} [210s] {"flat_tabular": {"seconds": 4.301, "base_rate": 0.07166666666666667, "auroc": 0.7491912655003967, "pr_auc": 0.2843998866607511, "lift_top_decile": 3.5348837209302326, "n_context": 9000}, "relational": {}} ERRORS {'relational': "ValueError: 'PyGLibRelationalSampler' requires input data on CPU (got 'mps:0')"}
+exit=143

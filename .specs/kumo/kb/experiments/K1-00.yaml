@@ -3,6 +3,8 @@ phase: 1
 needs:
 - weights
 question: Is the install sound? Nvidia quickstart numbers
+revision: 2
+revision_note: "r1 full pass on MPS failed in sdm (float64 categorical values cannot move to MPS, see K0-08); r2 casts float64 columns to float32 when the device is MPS and leaves CPU runs unchanged"
 factors:
   seed:
   - 0

@@ -85,7 +85,7 @@ def k1_00(spec, cell, opts):
     arms = {}
 
     def bc(m):
-        df = load_breast_cancer(as_frame=True).frame
+        df = C.for_device(load_breast_cancer(as_frame=True).frame)
         t = sdm.TableTensor.from_pandas(df=df, stypes=sdm.infer_stypes(df, overrides={"target": "categorical"}),
                                         device=C.DEVICE)
         ctx, qry = t[:300], t[300:]
@@ -98,16 +98,16 @@ def k1_00(spec, cell, opts):
                  query_rows=int(labels.shape[0]), used_to_class_indices=True)
 
     def diab(m):
-        df = load_diabetes(as_frame=True).frame
+        df = C.for_device(load_diabetes(as_frame=True).frame)
         t = sdm.TableTensor.from_pandas(df, stypes=sdm.infer_stypes(df), device=C.DEVICE)
         ctx, qry = t[:300], t[300:]
         model = C.model("KumoTabular", task="regression", size="small")
         with C.timed(m):
             q = model(x_context=ctx.drop_columns("target"), y_context=ctx["target"],
                       x_query=qry.drop_columns("target"), generator=C.gen(0))
-        med = q["q500"].numerical.squeeze(-1)
-        m.update(mae=float((med - qry["target"].numerical.squeeze(-1)).abs().mean()), nvidia_mae=41.23,
-                 query_rows=int(med.shape[0]))
+        med = q["q500"].numerical.squeeze(-1).float().cpu()
+        y = qry["target"].numerical.squeeze(-1).float().cpu()
+        m.update(mae=float((med - y).abs().mean()), nvidia_mae=41.23, query_rows=int(med.shape[0]))
 
     arms["breast_cancer"] = run_arm(spec["arms"]["breast_cancer"], bc)
     arms["diabetes"] = run_arm(spec["arms"]["diabetes"], diab)
@@ -346,16 +346,35 @@ def k1_17(spec, cell, opts):
     seed = cell["seed"]
     hist, truth, ctx, qry, is_test = panel(spec, seed)
     pb = panel_baseline(ctx, qry, truth, is_test)
-    arms = {}
+    arms, preds = {}, {}
     for name, one in (("one_frame", True), ("two_frames", False)):
         a = arm_cfg(spec, name, opts)
 
-        def f(m, a=a, one=one):
+        def f(m, a=a, one=one, name=name):
             with C.timed(m):
                 q = kumo_panel(ctx, qry, a, seed, one_frame=one)
+            preds[name] = q["q500"].to_numpy()
             m["rmse_y"] = C.rmse(q["q500"], qry["y"])
 
         arms[name] = run_arm(a, f)
+    if "encoding_probe" in spec["arms"]:
+        a = arm_cfg(spec, "encoding_probe", opts)
+        lines = sorted(qry["line"].unique())
+        half = lines[len(lines) // 2:]
+        cases = {"all_lines": qry, "subset": qry[qry["line"].isin(half)].reset_index(drop=True),
+                 "one_line": qry[qry["line"] == half[0]].reset_index(drop=True),
+                 "unseen_line": qry[qry["line"] == half[0]].assign(line="L99").reset_index(drop=True)}
+
+        def probe(m):
+            diffs = {}
+            for cname, q in cases.items():
+                p1 = kumo_panel(ctx, q, a, seed, one_frame=True)["q500"].to_numpy()
+                p2 = kumo_panel(ctx, q, a, seed, one_frame=False)["q500"].to_numpy()
+                diffs[cname] = float(np.max(np.abs(p1 - p2)))
+            m.update({f"max_abs_diff_{k}": v for k, v in diffs.items()},
+                     max_abs_diff_any=max(diffs.values()))
+
+        arms["encoding_probe"] = run_arm(a, probe)
     return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": arms, "baseline": pb}
 
 
@@ -435,13 +454,17 @@ def k1_12(spec, cell, opts):
     te = B.vendor_frame(tabs, [TEST_ANCHOR])
     rng = np.random.default_rng(seed)
     arms = {}
-    for name in ("natural", "oversampled"):
+    for name in [n for n in ("natural", "oversampled", "undersampled") if n in spec["arms"]]:
         a = arm_cfg(spec, name, opts)
         c = ctx
-        if name == "oversampled":
-            pos, neg = ctx[ctx["y"]], ctx[~ctx["y"]]
+        pos, neg = ctx[ctx["y"]], ctx[~ctx["y"]]
+        if name == "oversampled":       # duplicate positive rows up to the target share
             need = int(round(a["positive_share"] * len(neg) / (1 - a["positive_share"])))
             c = pd.concat([neg, pos.sample(need, replace=True, random_state=seed)], ignore_index=True)
+            c = c.sample(frac=1.0, random_state=seed).reset_index(drop=True)
+        elif name == "undersampled":    # drop negative rows down to the target share: no duplicates
+            keep = int(round(len(pos) * (1 - a["positive_share"]) / a["positive_share"]))
+            c = pd.concat([pos, neg.sample(keep, replace=False, random_state=seed)], ignore_index=True)
             c = c.sample(frac=1.0, random_state=seed).reset_index(drop=True)
 
         def f(m, a=a, c=c):
@@ -479,8 +502,26 @@ def k1_15(spec, cell, opts):
     ar = dict(spec["arms"]["relational"])
 
     def rel(m):
-        def tt(df, stypes):
-            return sdm.TableTensor.from_pandas(df=df.reset_index(drop=True), stypes=stypes, device=C.DEVICE)
+        def tt(df, stypes, device="cpu"):
+            # The sampler (PyG lib backend) needs CPU data; floats are cast for a later move to MPS.
+            return sdm.TableTensor.from_pandas(df=C.for_device(df.reset_index(drop=True)), stypes=stypes,
+                                               device=device)
+
+        if C.DEVICE != "cpu":            # does the sampler accept data on the model's device?
+            tiny = tabs["incidents"].head(50)
+            try:
+                probe = sdm.RelationalData(
+                    tables={"incidents": tt(tiny, sdm.infer_stypes(tiny, overrides={"vendor_id": "id",
+                                            "incident_id": "id"}), device=C.DEVICE)}, relationships=[])
+                sdm.relational.RelationalSampler(probe, time_columns={"incidents": "opened_at"}).sample(
+                    tt(tiny[["incident_id", "opened_at"]], sdm.infer_stypes(tiny[["incident_id", "opened_at"]],
+                       overrides={"incident_id": "id"}), device=C.DEVICE),
+                    {"task_columns": "incident_id", "table": "incidents", "table_columns": "incident_id"},
+                    num_neighbors=[1], task_time_column="opened_at")
+                m["sampler_requires_cpu"] = False
+            except ValueError as error:
+                m["sampler_requires_cpu"] = "requires input data on CPU" in str(error)
+                m["sampler_device_error"] = str(error)[:200]
         v = tabs["vendors"].drop(columns=["current_risk_rating"])
         data = sdm.RelationalData(
             tables={"vendors": tt(v, sdm.infer_stypes(v, overrides={"vendor_id": "id"})),
@@ -504,11 +545,24 @@ def k1_15(spec, cell, opts):
 
         with C.timed(m):
             sc, sq = task(tr), task(te.assign(y=False))
+            after = 0
+            for tname, tcol in (("incidents", "opened_at"), ("spend", "invoice_date"),
+                                ("assessments", "assessed_at")):
+                rel_tab = sq.related_tables.tables.get(tname)
+                if rel_tab is not None:
+                    times = pd.to_datetime(rel_tab.to_arrow().to_pandas()[tcol])
+                    after += int((times > TEST_ANCHOR).sum())
+                    m[f"query_related_rows_{tname}"] = int(len(times))
+            m["related_rows_after_anchor"] = after
+            m["no_related_row_after_anchor"] = after == 0
             model = C.model("KumoRelational", task="classification")
+            dev = C.DEVICE
+            ctx_t, qry_t = sc.task_table.to(dev), sq.task_table.to(dev)
             with torch.no_grad():
-                out = model(x_context=sc.task_table.drop_columns("y"), y_context=sc.task_table[:, "y"],
-                            x_query=sq.task_table.drop_columns("y"),
-                            related_context_tables=sc.related_tables, related_query_tables=sq.related_tables,
+                out = model(x_context=ctx_t.drop_columns("y"), y_context=ctx_t[:, "y"],
+                            x_query=qry_t.drop_columns("y"),
+                            related_context_tables=sc.related_tables.to(dev),
+                            related_query_tables=sq.related_tables.to(dev),
                             num_estimators=1, generator=C.gen(seed))
         p = out.to_arrow().to_pandas()["1"].to_numpy()
         m.update(B.binary_scores(te["y"].to_numpy(), p), n_context=len(tr))

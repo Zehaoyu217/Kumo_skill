@@ -3,6 +3,8 @@ phase: 1
 needs:
 - weights
 question: In-process Kumo Relational with related tables against flat Kumo Tabular
+revision: 3
+revision_note: "r2 measures the sampler's as-of rule (related rows dated after the query anchor) for rel-sampler-asof. r2 on MPS failed: PyGLibRelationalSampler requires input data on CPU. r3 builds the relational data and samples on CPU, moves the sampled tables to the model's device, and records whether the sampler accepts device data (rel-sampler-cpu)."
 generator:
   name: make_vendor_tables
   n_vendors: 3000
@@ -24,6 +26,14 @@ arms:
     size: large
     num_estimators: 4
 checks:
+- claim: rel-sampler-cpu
+  rule: {type: all_true, arm: relational, metric: sampler_requires_cpu}
+  on_pass: verified
+  on_fail: refuted
+- claim: rel-sampler-asof
+  rule: {type: all_true, arm: relational, metric: no_related_row_after_anchor}
+  on_pass: verified
+  on_fail: refuted
 - claim: rel-inprocess
   rule:
     type: beats

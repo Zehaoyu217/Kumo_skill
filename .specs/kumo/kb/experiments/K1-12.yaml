@@ -3,6 +3,8 @@ phase: 1
 needs:
 - weights
 question: Oversampled positives in the context
+revision: 2
+revision_note: "r1 found the opposite of the seed claim: duplicating positives to a 30% share lowered the mean prediction and AUROC. r2 adds an undersampled arm (negatives dropped to the same share, no duplicate rows) to separate the class share from the duplicate rows."
 generator:
   name: make_vendor_tables
   n_vendors: 3000
@@ -10,37 +12,25 @@ generator:
   train_anchors: 2024-07-01..2025-10-01 quarterly
   test_anchor: '2026-04-01'
 factors:
-  seed:
-  - 0
-  - 1
-  - 2
-  - 3
-  - 4
-  - 5
-  - 6
-  - 7
-  - 8
-  - 9
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 arms:
-  natural:
-    model: KumoTabular
-    task: classification
-    size: large
-    num_estimators: 8
-  oversampled:
-    model: KumoTabular
-    task: classification
-    size: large
-    num_estimators: 8
-    positive_share: 0.3
-    recalibration: isotonic, fit on the held-out last train anchor
+  natural: {model: KumoTabular, task: classification, size: large, num_estimators: 8}
+  oversampled: {model: KumoTabular, task: classification, size: large, num_estimators: 8, positive_share: 0.3,
+                method: "positive rows duplicated (sampled with replacement)",
+                recalibration: "isotonic, fit on the held-out last train anchor"}
+  undersampled: {model: KumoTabular, task: classification, size: large, num_estimators: 8, positive_share: 0.3,
+                 method: "negative rows dropped at random, no duplicates",
+                 recalibration: "isotonic, fit on the held-out last train anchor"}
 checks:
 - claim: tab-oversample-calibration
-  rule:
-    type: beats
-    a: oversampled
-    b: natural
-    metric: mean_pred
-    direction: max
+  rule: {type: beats, a: oversampled, b: natural, metric: mean_pred, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-duplicates-hurt
+  rule: {type: beats, a: natural, b: oversampled, metric: auroc, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-undersample-shift
+  rule: {type: beats, a: undersampled, b: natural, metric: mean_pred, direction: max}
   on_pass: verified
   on_fail: refuted
