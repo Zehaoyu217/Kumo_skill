@@ -1,6 +1,6 @@
 ---
 id: tab-duplicates-hurt
-status: seed
+status: verified
 level: run
 tested_by:
 - K1-12

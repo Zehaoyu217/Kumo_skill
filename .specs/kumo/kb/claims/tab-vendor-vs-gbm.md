@@ -1,6 +1,6 @@
 ---
 id: tab-vendor-vs-gbm
-status: seed
+status: verified
 level: judgment
 tested_by:
 - K1-10

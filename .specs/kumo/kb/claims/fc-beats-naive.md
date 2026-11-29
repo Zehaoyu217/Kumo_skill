@@ -1,6 +1,6 @@
 ---
 id: fc-beats-naive
-status: seed
+status: refuted
 level: judgment
 tested_by:
 - K1-13

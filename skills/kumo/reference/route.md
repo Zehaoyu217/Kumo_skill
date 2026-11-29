@@ -1,0 +1,34 @@
+# Route: which model for which task
+
+Pick the model from the task, then read its file. Each model below has a hard limit that decides the route. [claim: guards-tested]
+
+## What each model can and cannot do
+
+| Model | Takes | Returns | Cannot |
+| --- | --- | --- | --- |
+| Kumo Tabular | context rows with a target, query rows with the same features | 999 quantiles `q001..q999` (regression) or one probability column per class label | read time order on its own; every lag or window must be a column [claim: tab-quantile-coverage, api-class-order]
+| Kumo Forecast | one or more series with at least 512 history rows, past covariates | one point per step and target | take future covariates (dropped with a warning) or give intervals [claim: route-forecast-512, route-forecast-nofuture, route-forecast-point]
+| Chronos-2 | a series plus covariates with a future path for them | 21 quantiles per step, columns `<target>__q01..__q99` | use covariates whose future path you do not pass [claim: route-chronos-future]
+| Kumo Relational (in process) | task rows linked to related tables sampled up to each row's time | class probabilities or quantiles | be assumed to beat a flat table: it scored below Kumo Tabular on hand-built as-of features here [claim: rel-inprocess=refuted]
+
+## Scenario forecasts
+
+- A scenario (drivers given for future periods) needs a model that reads future values: put the scenario drivers on Kumo Tabular query rows, or pass the future path to Chronos-2. [claim: route-forecast-nofuture, route-chronos-future]
+- Kumo Forecast returned exactly the same forecast for a base and a shocked future covariate path in every run; never use it for a scenario. [claim: route-forecast-nofuture]
+- Chronos-2 moved with a shocked future covariate path in the true direction, by roughly the true size of the effect (0.9 to 1.4 times it here). [claim: route-chronos-future]
+- Kumo Tabular moved the forecast with the true sign for every line when one driver was shocked, but slope sizes were off by 10 to 90 percent; quote directions with confidence and sizes with care. [claim: tab-sensitivity-sign]
+
+## Short history
+
+- Kumo Forecast refuses fewer than 512 history rows: that is 9.8 years weekly, 42.7 years monthly and 128 years quarterly. Quarterly and monthly business series go to Kumo Tabular or Chronos-2. [claim: route-forecast-512]
+- The `forecast_history` guard raises before the call. [claim: guards-tested]
+
+## Upstream documentation, untested
+
+
+## Upstream documentation, untested
+
+Not verified here: stated by Nvidia, a paper or the brief, or measured without a clear verdict. Use only where it changes what you do. [claim: ops-macos-install]
+
+- A PQL forecast hides every row dated after the anchor time, which also hides a scenario path; treat PQL forecasts as unconditional (read from client source in the exploration chat; K2-06 needs a NIM). [doc: brief, source read]
+- TimesFM-3 ships in the same package (`sdm.models.TimesFM3`, needs `accept_license=True`); it was not evaluated here. [doc: package capability card]

@@ -1,6 +1,6 @@
 ---
 id: api-class-order
-status: seed
+status: verified
 level: run-rw
 tested_by:
 - K0-04

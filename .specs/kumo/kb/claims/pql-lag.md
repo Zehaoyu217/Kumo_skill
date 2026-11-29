@@ -1,9 +1,10 @@
 ---
 id: pql-lag
-status: seed
+status: untested
 level: src
 tested_by:
 - K2-05
 origin: brief seed table
+scope: 'K2-05: not run'
 ---
 lag_timesteps improves a rolling-count target

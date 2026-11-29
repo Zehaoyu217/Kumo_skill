@@ -1,6 +1,6 @@
 ---
 id: route-forecast-nofuture
-status: seed
+status: verified
 level: run-rw
 tested_by:
 - K0-01

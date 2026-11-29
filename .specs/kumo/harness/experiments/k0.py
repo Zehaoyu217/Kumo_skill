@@ -111,13 +111,19 @@ def k0_03(spec, cell, opts):
     speed = {k: round(BRIEF_BENCH[k][0] / rows[k][0], 2) for k in BRIEF_BENCH if k in rows and rows[k][0] > 0}
     panel_rows = ["tab small regression 2000 8 80 8", "tab large regression 2000 8 80 8"]   # panel-sized: 2,000 x 8
     panel_ok = all(rows[k][0] < 600 and rows[k][1] < 3.0 for k in panel_rows if k in rows)
+    # Timing verdicts need a machine that is not oversubscribed: above one runnable process per core the
+    # single-core times measure the other jobs, so the timing metrics are undefined (None) and their claims
+    # stay untested. Peak RSS does not depend on load and is always scored.
+    loaded = max(load_before[0], load_after[0]) > (os.cpu_count() or 1)
     return {"data_sha": None, "arms": {"structure": _ok({
         "est8_over_est1_small": round(r_small, 2), "est8_over_est1_large": round(r_large, 2),
-        "estimators_linear": 6 <= r_small <= 10 and 6 <= r_large <= 10,
-        "large_over_small": [round(x, 2) for x in size], "size_ratio_ok": all(3 <= x <= 7 for x in size),
+        "machine_loaded": loaded,
+        "estimators_linear": None if loaded else (6 <= r_small <= 10 and 6 <= r_large <= 10),
+        "large_over_small": [round(x, 2) for x in size],
+        "size_ratio_ok": None if loaded else all(3 <= x <= 7 for x in size),
         "rss_rel_dev_vs_brief": rss_dev, "rss_outside_25pct_any": any(abs(x) > 0.25 for x in rss_dev.values()),
         "rss_rows_outside_25pct": sum(abs(x) > 0.25 for x in rss_dev.values()),
-        "speedup_vs_chat": speed, "panel_scale_minutes_under_3gb": panel_ok,
+        "speedup_vs_chat": speed, "panel_scale_minutes_under_3gb": None if loaded else panel_ok,
         "load_avg_1m_before_after": [round(load_before[0], 2), round(load_after[0], 2)],
         "cores": os.cpu_count(), "rows": {k: {"seconds": v[0], "peak_rss_gb": v[1]} for k, v in rows.items()},
         "exit_code": code})}}

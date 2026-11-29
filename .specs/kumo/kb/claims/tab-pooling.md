@@ -1,6 +1,6 @@
 ---
 id: tab-pooling
-status: seed
+status: verified
 level: judgment
 tested_by:
 - K1-03

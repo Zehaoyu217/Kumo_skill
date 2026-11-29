@@ -1,6 +1,6 @@
 ---
 id: lim-tabular-small-params
-status: seed
+status: verified
 level: run
 tested_by:
 - K0-05

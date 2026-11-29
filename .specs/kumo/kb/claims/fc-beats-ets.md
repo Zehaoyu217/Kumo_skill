@@ -1,6 +1,6 @@
 ---
 id: fc-beats-ets
-status: seed
+status: refuted
 level: judgment
 tested_by:
 - K1-13

@@ -1,9 +1,10 @@
 ---
 id: pql-output-columns
-status: seed
+status: untested
 level: src
 tested_by:
 - K2-01
 origin: brief seed table
+scope: 'K2-01: not run'
 ---
 Prediction frames carry the column names listed above

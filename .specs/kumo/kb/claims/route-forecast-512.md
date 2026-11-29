@@ -1,6 +1,6 @@
 ---
 id: route-forecast-512
-status: seed
+status: verified
 level: run-rw
 tested_by:
 - K0-01

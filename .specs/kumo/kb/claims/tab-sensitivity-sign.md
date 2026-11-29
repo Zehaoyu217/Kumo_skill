@@ -1,6 +1,6 @@
 ---
 id: tab-sensitivity-sign
-status: seed
+status: verified
 level: judgment
 tested_by:
 - K1-04

@@ -1,6 +1,6 @@
 ---
 id: rel-graph-offline
-status: seed
+status: verified
 level: run
 tested_by:
 - K0-01

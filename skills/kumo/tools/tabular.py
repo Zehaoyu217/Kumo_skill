@@ -2,9 +2,9 @@
 
     import sys; sys.path.insert(0, "<skill>/tools")
     import tabular as T
-    xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"})
-    q = T.regress(xc, yc, xq, size="large", num_estimators=8, seed=0)           # 999 quantiles
-    p = T.classify(xc, yc, xq, seed=0)                                           # Probabilities
+    xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"}, device="mps")
+    q = T.regress(xc, yc, xq, seed=0, device="mps")                              # 999 quantiles
+    p = T.classify(xc, yc, xq, seed=0, device="mps")                             # Probabilities
     p["1"]                                                                       # by label only
     T.report({"auroc": 0.76}, baseline={"auroc": 0.75}, rows_sha=a, baseline_rows_sha=a)
 
@@ -67,7 +67,7 @@ def _on(device, *tensors):
                         "float64 columns to float32 for MPS.") from error
 
 
-def regress(xc, yc, xq, *, size="large", num_estimators=8, seed=0, y_reference=None, allow=None,
+def regress(xc, yc, xq, *, size="large", num_estimators=1, seed=0, y_reference=None, allow=None,
             device="cpu") -> pd.DataFrame:
     """999 quantiles q001..q999. Pass y_reference (backtest targets or latest observed values)
     to run the level_target guard."""
@@ -98,7 +98,7 @@ class Probabilities:
         return self.frame[sorted(self.frame.columns, key=str)]
 
 
-def classify(xc, yc, xq, *, size="large", num_estimators=8, seed=0, allow=None, device="cpu") -> Probabilities:
+def classify(xc, yc, xq, *, size="large", num_estimators=1, seed=0, allow=None, device="cpu") -> Probabilities:
     G.enforce(G.seeded(seed, "classification"), allow)
     m = _sdm().models.KumoTabular(task="classification", size=size, device=device)
     xc, yc, xq = _on(device, xc, yc, xq)

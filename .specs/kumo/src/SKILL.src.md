@@ -23,7 +23,7 @@ Every line below cites the claim it rests on; the evidence is in `.specs/kumo/` 
 | Rows with features, predict a number or a class (including a forecast with drivers on the row) | Kumo Tabular | `reference/tabular.md` [claim: tab-quantile-coverage, api-class-order]
 | A scenario: drivers given for future periods | Kumo Tabular with the scenario values on the query rows, or Chronos-2 for one series with a future covariate path | `reference/route.md` [claim: route-forecast-nofuture, route-chronos-future]
 | One long series, no scenario, at least 512 history rows | Kumo Forecast, next to a seasonal-naive and an ETS baseline | `reference/forecast.md` [claim: route-forecast-512, fc-beats-naive=refuted]
-| Several linked tables (entities and their events) | Kumo Relational in process, or PQL through a NIM | `reference/relational.md` [claim: rel-inprocess]
+| Several linked tables (entities and their events) | Kumo Tabular on as-of features built from the linked tables first; Kumo Relational in process (it scored lower here) or PQL through a NIM only as a comparison | `reference/relational.md` [claim: rel-inprocess=refuted, tab-vendor-vs-gbm]
 | Any score you will report | a baseline on the same rows | `reference/backtest.md` [claim: guards-tested]
 | Why the model predicts what it does | sensitivity checks first, gradient attributions second | `reference/explain.md` [claim: tab-sensitivity-sign]
 | Install, memory, time, closed network, licences | | `reference/ops.md` [claim: ops-macos-install]
@@ -44,9 +44,9 @@ Put `tools/` on `sys.path`. The wrappers run the guards and raise `GuardError` o
 ```python
 import sys; sys.path.insert(0, "<this skill>/tools")
 import tabular as T, forecast as F, relational as R
-xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"})
-q = T.regress(xc, yc, xq, size="large", num_estimators=8, seed=0, device="mps")   # q001..q999
-p = T.classify(xc, yc, xq, seed=0)["1"]                                         # by label
+xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"}, device="mps")
+q = T.regress(xc, yc, xq, seed=0, device="mps")          # regression: q001..q999
+p = T.classify(xc, yc, xq, seed=0, device="mps")["1"]    # classification: P(class "1"), by label
 T.report({"auroc": a}, baseline={"auroc": b}, rows_sha=h, baseline_rows_sha=h)
 ```
 

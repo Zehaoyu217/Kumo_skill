@@ -1,6 +1,6 @@
 ---
 id: ops-mps
-status: seed
+status: verified
 level: run
 tested_by:
 - K0-06

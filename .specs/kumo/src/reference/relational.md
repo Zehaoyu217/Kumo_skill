@@ -12,7 +12,7 @@
 - The sampler needs `pyg-lib`, which `sdm` does not declare; without it `RelationalSampler(...)` raises `ImportError` (install: `ops.md`). [claim: ops-pyg-lib]
 - Build the `RelationalData` and sample on CPU (the sampler refuses MPS tensors), then move the sampled task table and `related_tables` to the model's device with `.to(device)`. [claim: rel-sampler-cpu]
 - On MPS, set `PYTORCH_ENABLE_MPS_FALLBACK=1` before Python starts: the Kumo Relational forward calls `aten::_convert_indices_from_coo_to_csr`, which MPS lacks, and raises `NotImplementedError`; with the variable that op runs on CPU and the forward completes. [claim: rel-mps-fallback]
-- Compare it with Kumo Tabular on hand-built as-of features over the same rows before you rely on it. [claim: rel-inprocess]
+- On the vendor backtest it scored below Kumo Tabular on hand-built as-of features over the same rows: AUROC 0.704 against 0.760 over 3 seeds, with one hop of 64 neighbours and 1 estimator against large with 4 estimators. Build as-of features and use Kumo Tabular first; run Kumo Relational only as a comparison on the same rows. [claim: rel-inprocess=refuted]
 
 ## PQL
 

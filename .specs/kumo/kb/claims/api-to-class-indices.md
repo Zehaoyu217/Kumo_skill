@@ -1,6 +1,6 @@
 ---
 id: api-to-class-indices
-status: seed
+status: verified
 level: doc
 tested_by:
 - K1-00

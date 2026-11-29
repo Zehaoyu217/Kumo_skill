@@ -1,6 +1,6 @@
 ---
 id: lim-pred-size
-status: seed
+status: verified
 level: src
 tested_by:
 - K0-05

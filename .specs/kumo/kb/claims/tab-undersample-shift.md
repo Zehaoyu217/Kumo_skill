@@ -1,6 +1,6 @@
 ---
 id: tab-undersample-shift
-status: seed
+status: verified
 level: judgment
 tested_by:
 - K1-12

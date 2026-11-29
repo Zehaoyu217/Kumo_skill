@@ -1,6 +1,6 @@
 ---
 id: rel-mps-fallback
-status: seed
+status: verified
 level: run
 tested_by:
 - K1-15

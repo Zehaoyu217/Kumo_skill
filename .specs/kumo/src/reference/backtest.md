@@ -3,7 +3,8 @@
 ## Every score has a baseline on the same rows
 
 - Fit the baseline on the same context rows and score it on the same query rows; report both or neither (`tools/tabular.py: report()` refuses one without the other). [claim: guards-tested]
-- Regression panels: a historical mean by entity, a pooled ridge, and a ridge with any known nonlinearity; Kumo Tabular beat the linear ridge here, and the ridge with the true kink matched it. [claim: tab-panel-vs-linear, tab-kink-ridge-ties]
+- Regression panels: a historical mean by entity, a pooled ridge, and a ridge with any known nonlinearity; Kumo Tabular beat the linear ridge here on 20 seeds. [claim: tab-panel-vs-linear]
+- The ridge with the true kink was not beaten on average, because Kumo Tabular missed badly on 3 of 10 fresh seeds; look at the worst seeds, not only the mean. [claim: tab-kink-ridge-ties=refuted]
 - Binary events: a gradient-boosting model on the same as-of features (scikit-learn `HistGradientBoostingClassifier`); Kumo Tabular landed within 0.02 AUROC of it. [claim: tab-vendor-vs-gbm]
 - Weekly series: a seasonal-naive forecast and ETS (statsmodels); both beat Kumo Forecast here. [claim: fc-beats-naive=refuted, fc-beats-ets=refuted]
 

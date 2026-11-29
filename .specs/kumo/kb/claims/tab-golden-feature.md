@@ -1,6 +1,6 @@
 ---
 id: tab-golden-feature
-status: seed
+status: refuted
 level: paper
 tested_by:
 - K1-05

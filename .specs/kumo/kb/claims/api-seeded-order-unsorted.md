@@ -1,6 +1,6 @@
 ---
 id: api-seeded-order-unsorted
-status: seed
+status: verified
 level: run
 tested_by:
 - K0-04

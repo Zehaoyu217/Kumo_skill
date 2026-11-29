@@ -1,6 +1,6 @@
 ---
 id: api-pql-health-first
-status: seed
+status: verified
 level: run
 tested_by:
 - K0-02

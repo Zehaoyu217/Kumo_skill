@@ -1,6 +1,6 @@
 ---
 id: fc-cross-channel
-status: seed
+status: verified
 level: src
 tested_by:
 - K1-13

@@ -1,6 +1,6 @@
 ---
 id: rel-sampler-cpu
-status: seed
+status: verified
 level: run
 tested_by:
 - K1-15

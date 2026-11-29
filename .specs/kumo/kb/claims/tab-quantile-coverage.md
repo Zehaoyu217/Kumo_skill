@@ -1,6 +1,6 @@
 ---
 id: tab-quantile-coverage
-status: seed
+status: verified
 level: judgment
 tested_by:
 - K1-06

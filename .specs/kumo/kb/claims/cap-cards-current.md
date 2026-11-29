@@ -1,6 +1,6 @@
 ---
 id: cap-cards-current
-status: seed
+status: verified
 level: run
 tested_by:
 - K0-05

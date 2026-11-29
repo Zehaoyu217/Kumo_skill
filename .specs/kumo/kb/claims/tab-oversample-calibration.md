@@ -1,6 +1,6 @@
 ---
 id: tab-oversample-calibration
-status: seed
+status: refuted
 level: judgment
 tested_by:
 - K1-12

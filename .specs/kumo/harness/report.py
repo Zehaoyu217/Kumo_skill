@@ -82,6 +82,17 @@ def results_md():
         ev = ", ".join(f"{e['experiment']} {e['outcome']}" for e in v.get("evidence", []))
         scope = (c.get("scope") or "").replace("|", "/")[:160]
         L.append(f"| `{cid}` | {c.get('status')} | {c.get('level')} | {ev} | {scope} |")
+    flips = [(cid, e["experiment"], e["detail"].get("first_pass_verdict"), e["verdict"])
+             for cid, v in sorted(verdicts.items()) for e in v.get("evidence", [])
+             if e.get("detail", {}).get("first_pass_verdict") not in (None, e["verdict"])]
+    L += ["", "## First pass against full pass", "",
+          "The first pass runs 3 seeds with the small model; the full pass every seed at the specified size. "
+          "Checks whose verdict changed between them:", ""]
+    if flips:
+        L += ["| Claim | Experiment | First pass | Full pass |", "| --- | --- | --- | --- |"]
+        L += [f"| `{c}` | {e} | {f} | {t} |" for c, e, f, t in flips]
+    else:
+        L.append("None.")
     L += ["", "## Experiments", ""]
     skipped = []
     for sid, spec in sorted(specs.items()):

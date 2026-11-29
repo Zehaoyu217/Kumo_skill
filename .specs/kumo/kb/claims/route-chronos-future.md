@@ -1,6 +1,6 @@
 ---
 id: route-chronos-future
-status: seed
+status: verified
 level: run-rw (shape only)
 tested_by:
 - K1-14

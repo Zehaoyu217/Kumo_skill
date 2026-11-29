@@ -1,6 +1,6 @@
 ---
 id: rel-sampler-asof
-status: seed
+status: verified
 level: doc
 tested_by:
 - K1-15

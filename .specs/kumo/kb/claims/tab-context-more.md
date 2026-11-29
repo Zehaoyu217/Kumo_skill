@@ -1,6 +1,6 @@
 ---
 id: tab-context-more
-status: seed
+status: verified
 level: run
 tested_by:
 - K1-09
