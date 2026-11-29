@@ -81,7 +81,7 @@ def versions() -> dict:
         except md.PackageNotFoundError:
             return None
     return {"sdm": v("structured-data-models"), "client": v("kumo-relational-client"),
-            "engine": v("kumo-relational-engine"), "torch": v("torch"),
+            "engine": v("kumo-relational-engine"), "torch": v("torch"), "pyg_lib": v("pyg-lib"),
             "python": ".".join(map(str, sys.version_info[:2]))}
 
 

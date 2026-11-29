@@ -3,8 +3,8 @@ phase: 1
 needs:
 - weights
 question: In-process Kumo Relational with related tables against flat Kumo Tabular
-revision: 3
-revision_note: "r2 measures the sampler's as-of rule (related rows dated after the query anchor) for rel-sampler-asof. r2 on MPS failed: PyGLibRelationalSampler requires input data on CPU. r3 builds the relational data and samples on CPU, moves the sampled tables to the model's device, and records whether the sampler accepts device data (rel-sampler-cpu)."
+revision: 5
+revision_note: "r2 measures the sampler's as-of rule (related rows dated after the query anchor) for rel-sampler-asof. r2 on MPS failed: PyGLibRelationalSampler requires input data on CPU. r3 builds the relational data and samples on CPU, moves the sampled tables to the model's device, and records whether the sampler accepts device data (rel-sampler-cpu). r3 failed on every seed: No module named 'pyg_lib' (sdm does not declare it). r4 runs with pyg-lib 0.9.0 built from source against torch 2.15.0 and records whether sdm declares pyg-lib and whether the sampler raises ImportError when the import is blocked (ops-pyg-lib). r4 seed 0 on MPS: sampling worked (0 related rows after the anchor) but the KumoRelational forward raised NotImplementedError: aten::_convert_indices_from_coo_to_csr is not implemented for MPS. r5 runs the main arm with PYTORCH_ENABLE_MPS_FALLBACK=1 and, on MPS, a 200-vendor forward in a fresh process without and with the variable (rel_mps_probe.py) for rel-mps-fallback."
 generator:
   name: make_vendor_tables
   n_vendors: 3000
@@ -26,6 +26,22 @@ arms:
     size: large
     num_estimators: 4
 checks:
+- claim: ops-pyg-lib
+  rule: {type: all_true, arm: relational, metric: pyg_lib_not_declared}
+  on_pass: verified
+  on_fail: refuted
+- claim: ops-pyg-lib
+  rule: {type: all_true, arm: relational, metric: sampler_needs_pyg_lib}
+  on_pass: verified
+  on_fail: refuted
+- claim: rel-mps-fallback
+  rule: {type: all_true, arm: relational, metric: mps_forward_op_missing}
+  on_pass: verified
+  on_fail: refuted
+- claim: rel-mps-fallback
+  rule: {type: all_true, arm: relational, metric: mps_fallback_works}
+  on_pass: verified
+  on_fail: refuted
 - claim: rel-sampler-cpu
   rule: {type: all_true, arm: relational, metric: sampler_requires_cpu}
   on_pass: verified

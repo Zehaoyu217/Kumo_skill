@@ -23,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "kb" / "results" / "env.jsonl"
 PACKAGES = ["structured-data-models", "kumo-relational-client", "kumo-relational-engine",
             "kumo-connectors", "torch", "numpy", "pandas", "pyarrow", "scikit-learn",
-            "statsmodels", "antlr4-python3-runtime", "duckdb", "huggingface-hub", "safetensors"]
+            "statsmodels", "antlr4-python3-runtime", "duckdb", "huggingface-hub", "safetensors", "pyg-lib"]
 NIM_VARS = ["KUMO_RELATIONAL_URL", "KUMO_NIM_URL", "NIM_URL", "KUMO_URL"]
 
 

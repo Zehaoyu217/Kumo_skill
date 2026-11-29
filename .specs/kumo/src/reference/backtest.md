@@ -3,7 +3,7 @@
 ## Every score has a baseline on the same rows
 
 - Fit the baseline on the same context rows and score it on the same query rows; report both or neither (`tools/tabular.py: report()` refuses one without the other). [claim: guards-tested]
-- Regression panels: a historical mean by entity, a pooled ridge, and a ridge with any known nonlinearity; Kumo Tabular did not reliably beat the linear ridge here. [claim: tab-panel-vs-linear=mixed]
+- Regression panels: a historical mean by entity, a pooled ridge, and a ridge with any known nonlinearity; Kumo Tabular beat the linear ridge here, and the ridge with the true kink matched it. [claim: tab-panel-vs-linear, tab-kink-ridge-ties]
 - Binary events: a gradient-boosting model on the same as-of features (scikit-learn `HistGradientBoostingClassifier`); Kumo Tabular landed within 0.02 AUROC of it. [claim: tab-vendor-vs-gbm]
 - Weekly series: a seasonal-naive forecast and ETS (statsmodels); both beat Kumo Forecast here. [claim: fc-beats-naive=refuted, fc-beats-ets=refuted]
 
@@ -19,7 +19,8 @@
 
 ## Repeat over seeds
 
-- One run is an anecdote: comparisons here flipped between seeds (pooled against split, large against small, Kumo against ridge); decide on several seeds or rolling origins. [claim: tab-pooling=mixed, tab-size=mixed]
+- One run is an anecdote: comparisons here flipped between seeds or origins (8 estimators against 1, retrieval on against off); decide on several seeds or rolling origins. [claim: tab-estimators=mixed, fc-darr=mixed]
+- Three seeds with the small model were not enough: pooled against split and Kumo against the linear ridge looked split at 3 seeds and settled at 10 with the large model, while 8 estimators beat 1 at 3 seeds and split at 10. Run the full pass before you write a rule. [doc: first_pass_verdict in kb/results/verdicts.jsonl]
 
 ## Upstream documentation, untested
 

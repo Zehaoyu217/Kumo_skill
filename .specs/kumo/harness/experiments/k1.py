@@ -6,6 +6,7 @@ factor under test (size_fixed); the runner limits seeds.
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -482,10 +483,79 @@ def k1_12(spec, cell, opts):
     return {"data_sha": kb.data_sha(ctx), "arms": arms, "baseline": None}
 
 
+def _tt(df, stypes, device="cpu"):
+    """TableTensor for the relational path: built on CPU (the PyG lib sampler needs CPU data, rel-sampler-cpu),
+    float64 cast first so the sampled tables can later move to MPS (ops-mps-float64)."""
+    import sdm
+    return sdm.TableTensor.from_pandas(df=C.for_device(df.reset_index(drop=True)), stypes=stypes, device=device)
+
+
+def relational_sample(tabs, tr, te, num_neighbors=(64,)):
+    """RelationalData on CPU from the vendor tables (current_risk_rating dropped: undated), then the context
+    and query task tables sampled as of each row's anchor. -> (context sample, query sample)"""
+    import sdm
+    v = tabs["vendors"].drop(columns=["current_risk_rating"])
+    ids = {"incidents": "incident_id", "spend": "invoice_id", "assessments": "assessment_id"}
+    tables = {"vendors": _tt(v, sdm.infer_stypes(v, overrides={"vendor_id": "id"}))}
+    for name, pk in ids.items():
+        tables[name] = _tt(tabs[name], sdm.infer_stypes(tabs[name], overrides={"vendor_id": "id", pk: "id"}))
+    data = sdm.RelationalData(tables=tables, relationships=[
+        {"left_table": t, "left_columns": "vendor_id", "right_table": "vendors", "right_columns": "vendor_id"}
+        for t in ids])
+    sampler = sdm.relational.RelationalSampler(data, time_columns={
+        "incidents": "opened_at", "spend": "invoice_date", "assessments": "assessed_at"})
+    link = {"task_columns": "vendor_id", "table": "vendors", "table_columns": "vendor_id"}
+
+    def task(frame):
+        df = frame[["vendor_id", "anchor", "y"]].copy()
+        df["y"] = df["y"].astype(int)
+        t = _tt(df, sdm.infer_stypes(df, overrides={"vendor_id": "id", "y": "categorical"}))
+        return sampler.sample(t, link, num_neighbors=list(num_neighbors), task_time_column="anchor")
+
+    return task(tr), task(te.assign(y=False))
+
+
+def relational_forward(sc, sq, seed):
+    """KumoRelational on C.DEVICE with the sampled tables moved there. -> P(y=1) for the query rows."""
+    import torch
+    model = C.model("KumoRelational", task="classification")
+    dev = C.DEVICE
+    ctx_t, qry_t = sc.task_table.to(dev), sq.task_table.to(dev)
+    with torch.no_grad():
+        out = model(x_context=ctx_t.drop_columns("y"), y_context=ctx_t[:, "y"], x_query=qry_t.drop_columns("y"),
+                    related_context_tables=sc.related_tables.to(dev),
+                    related_query_tables=sq.related_tables.to(dev), num_estimators=1, generator=C.gen(seed))
+    return out.to_arrow().to_pandas()["1"].to_numpy()
+
+
+MPS_MISSING_OP = "_convert_indices_from_coo_to_csr"
+
+
+def mps_forward_probe(seed):
+    """Run rel_mps_probe.py (a 200-vendor KumoRelational forward on MPS) in a fresh process twice: without
+    PYTORCH_ENABLE_MPS_FALLBACK and with it set to 1. The variable must be set before torch starts."""
+    script = Path(__file__).resolve().parents[1] / "rel_mps_probe.py"
+    out = {}
+    for label, fallback in (("no_fallback", None), ("fallback", "1")):
+        env = {k: v for k, v in os.environ.items() if k != "PYTORCH_ENABLE_MPS_FALLBACK"}
+        env["KUMO_DEVICE"] = "mps"
+        if fallback:
+            env["PYTORCH_ENABLE_MPS_FALLBACK"] = fallback
+        proc = subprocess.run([sys.executable, str(script), str(seed)], env=env, capture_output=True, text=True,
+                              timeout=1800)
+        lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("{")]
+        res = json.loads(lines[-1]) if lines else {"ok": False, "error": (proc.stderr or "")[-300:]}
+        out[f"mps_{label}_ok"] = bool(res.get("ok"))
+        out[f"mps_{label}_error"] = (res.get("error") or "")[:300] or None
+    out["mps_forward_op_missing"] = (not out["mps_no_fallback_ok"]) and MPS_MISSING_OP in (
+        out["mps_no_fallback_error"] or "")
+    out["mps_fallback_works"] = out["mps_fallback_ok"]
+    return out
+
+
 def k1_15(spec, cell, opts):
     """In-process KumoRelational: sampled related tables, against flat Kumo Tabular on the same anchors."""
     import sdm
-    import torch
     seed = cell["seed"]
     tabs = vendors(spec, seed)
     anchors = TRAIN_ANCHORS[-3:]          # pretraining scope: up to 10,000 context examples
@@ -522,29 +592,34 @@ def k1_15(spec, cell, opts):
             except ValueError as error:
                 m["sampler_requires_cpu"] = "requires input data on CPU" in str(error)
                 m["sampler_device_error"] = str(error)[:200]
-        v = tabs["vendors"].drop(columns=["current_risk_rating"])
-        data = sdm.RelationalData(
-            tables={"vendors": tt(v, sdm.infer_stypes(v, overrides={"vendor_id": "id"})),
-                    "incidents": tt(tabs["incidents"], sdm.infer_stypes(tabs["incidents"], overrides={
-                        "vendor_id": "id", "incident_id": "id"})),
-                    "spend": tt(tabs["spend"], sdm.infer_stypes(tabs["spend"], overrides={
-                        "vendor_id": "id", "invoice_id": "id"})),
-                    "assessments": tt(tabs["assessments"], sdm.infer_stypes(tabs["assessments"], overrides={
-                        "vendor_id": "id", "assessment_id": "id"}))},
-            relationships=[{"left_table": t, "left_columns": "vendor_id", "right_table": "vendors",
-                            "right_columns": "vendor_id"} for t in ("incidents", "spend", "assessments")])
-        sampler = sdm.relational.RelationalSampler(data, time_columns={
-            "incidents": "opened_at", "spend": "invoice_date", "assessments": "assessed_at"})
-        link = {"task_columns": "vendor_id", "table": "vendors", "table_columns": "vendor_id"}
-
-        def task(frame):
-            df = frame[["vendor_id", "anchor", "y"]].copy()
-            df["y"] = df["y"].astype(int)
-            t = tt(df, sdm.infer_stypes(df, overrides={"vendor_id": "id", "y": "categorical"}))
-            return sampler.sample(t, link, num_neighbors=[64], task_time_column="anchor")
-
+        # pyg-lib: does sdm declare it, and does the sampler refuse to build without it?
+        import importlib.metadata as md
+        reqs = md.requires("structured-data-models") or []
+        m["pyg_lib_not_declared"] = not any(r.lower().replace("_", "-").startswith("pyg-lib") for r in reqs)
+        try:
+            m["pyg_lib_version"] = md.version("pyg-lib")
+        except md.PackageNotFoundError:
+            m["pyg_lib_version"] = None
+        tiny = tabs["incidents"].head(50)
+        tiny_data = sdm.RelationalData(tables={"incidents": tt(tiny, sdm.infer_stypes(tiny, overrides={
+            "vendor_id": "id", "incident_id": "id"}))}, relationships=[])
+        saved = sys.modules.get("pyg_lib")
+        sys.modules["pyg_lib"] = None          # makes `import pyg_lib` raise ImportError
+        try:
+            sdm.relational.RelationalSampler(tiny_data, time_columns={"incidents": "opened_at"})
+            m["sampler_needs_pyg_lib"] = False
+        except ImportError as error:
+            m["sampler_needs_pyg_lib"] = "pyg_lib" in str(error)
+        finally:
+            if saved is None:
+                del sys.modules["pyg_lib"]
+            else:
+                sys.modules["pyg_lib"] = saved
+        if C.DEVICE.startswith("mps"):   # the forward on MPS, without and with the CPU fallback
+            m.update(mps_forward_probe(seed))
+            m["mps_fallback_env"] = os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK")
         with C.timed(m):
-            sc, sq = task(tr), task(te.assign(y=False))
+            sc, sq = relational_sample(tabs, tr, te)
             after = 0
             for tname, tcol in (("incidents", "opened_at"), ("spend", "invoice_date"),
                                 ("assessments", "assessed_at")):
@@ -555,16 +630,7 @@ def k1_15(spec, cell, opts):
                     m[f"query_related_rows_{tname}"] = int(len(times))
             m["related_rows_after_anchor"] = after
             m["no_related_row_after_anchor"] = after == 0
-            model = C.model("KumoRelational", task="classification")
-            dev = C.DEVICE
-            ctx_t, qry_t = sc.task_table.to(dev), sq.task_table.to(dev)
-            with torch.no_grad():
-                out = model(x_context=ctx_t.drop_columns("y"), y_context=ctx_t[:, "y"],
-                            x_query=qry_t.drop_columns("y"),
-                            related_context_tables=sc.related_tables.to(dev),
-                            related_query_tables=sq.related_tables.to(dev),
-                            num_estimators=1, generator=C.gen(seed))
-        p = out.to_arrow().to_pandas()["1"].to_numpy()
+            p = relational_forward(sc, sq, seed)
         m.update(B.binary_scores(te["y"].to_numpy(), p), n_context=len(tr))
 
     arms["relational"] = run_arm(ar, rel)
@@ -754,4 +820,4 @@ def k1_18(spec, cell, opts):
 REGISTRY = {"K1-00": k1_00, "K1-01": k1_01, "K1-02": k1_02, "K1-03": k1_03, "K1-04": k1_04, "K1-05": k1_05,
             "K1-06": k1_06, "K1-07": k1_07, "K1-08": k1_08, "K1-09": k1_09, "K1-10": k1_10, "K1-11": k1_11,
             "K1-12": k1_12, "K1-13": k1_13, "K1-14": k1_14, "K1-15": k1_15, "K1-16": k1_16, "K1-17": k1_17,
-            "K1-18": k1_18}
+            "K1-18": k1_18, "K1-19": k1_01}     # K1-19: K1-01's protocol on fresh seeds

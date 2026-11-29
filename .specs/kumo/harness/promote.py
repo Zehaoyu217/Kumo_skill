@@ -38,7 +38,7 @@ def current_records(spec, records):
 
 
 def by_cell(records, arm, metric):
-    """{cell json: value or None (error / missing)}"""
+    """{cell json: value or None (metric missing or undefined in that cell)}"""
     out = {}
     for r in records:
         if (r.get("arm") or {}).get("name") != arm:
@@ -48,11 +48,35 @@ def by_cell(records, arm, metric):
     return out
 
 
+def arm_errors(records, arms):
+    """[(arm, cell, error)] for records of these arms whose call raised."""
+    return [((r.get("arm") or {}).get("name"), r.get("cell"), r["error"]) for r in records
+            if (r.get("arm") or {}).get("name") in arms and r.get("error")]
+
+
+def too_sparse(vals):
+    """True when fewer than half the cells (and fewer than one) carry a value."""
+    good = sum(v is not None for v in vals.values())
+    return good == 0 or good < len(vals) / 2
+
+
 def evaluate(rule, records):
-    """-> (outcome pass|fail|mixed|untested, detail)"""
+    """-> (outcome pass|fail|mixed|untested, detail)
+
+    An arm that raised makes the check untested: a broken run (a missing package, a device error)
+    is fixed and rerun, never scored as evidence about the claim. A metric that is missing or
+    undefined in a cell (for example a gap share where there was no gap) drops that cell; with
+    values in fewer than half the cells the check is untested.
+    """
     t = rule["type"]
     if t == "record":
         return "untested", {"reason": "recorded only, no pass rule"}
+    involved = [rule[k] for k in ("a", "b", "arm") if k in rule]
+    errs = arm_errors(records, involved)
+    if errs:
+        arm, cell, err = errs[0]
+        return "untested", {"reason": f"{arm} raised in {len(errs)} cell(s), first {cell}: {err[:120]}",
+                            "n_errors": len(errs)}
     if t in ("beats", "within", "greater"):
         a, b = by_cell(records, rule["a"], rule["metric"]), by_cell(records, rule["b"], rule["metric"])
         cells = sorted(set(a) | set(b))
@@ -61,35 +85,31 @@ def evaluate(rule, records):
         if t == "beats":
             sign = 1 if rule["direction"] == "min" else -1
             diffs, wins = [], []
+            paired, skipped = [], []
             for c in cells:
                 va, vb = a.get(c), b.get(c)
-                if va is None and vb is None:
+                if va is None or vb is None:        # metric missing in one arm: no pair in this cell
+                    skipped.append(c)
                     continue
-                if va is None:                      # a raised: a loss for a
-                    diffs.append(math.inf)
-                    wins.append(False)
-                    continue
-                if vb is None:
-                    diffs.append(-math.inf)
-                    wins.append(True)
-                    continue
+                paired.append(c)
                 d = sign * (va - vb)                # negative = a better
                 diffs.append(d)
                 wins.append(d < 0)
-            finite = [d for d in diffs if math.isfinite(d)]
-            n = len(finite)
-            mean = sum(finite) / n if n else math.nan
-            se = (math.sqrt(sum((d - mean) ** 2 for d in finite) / (n - 1)) / math.sqrt(n)) if n > 1 else math.inf
-            infs_against = sum(d == math.inf for d in diffs)
-            passed = n > 0 and infs_against == 0 and mean < 0 and abs(mean) > 2 * se
-            reverse = n > 0 and (infs_against > 0 or (mean > 0 and abs(mean) > 2 * se))
-            share = sum(wins) / len(wins) if wins else 0.0
-            detail = {"n_cells": len(diffs), "mean_paired_diff": mean, "se": se, "a_better_share": share,
-                      "a_errors": infs_against, "cells_where_a_better": [c for c, w in zip(cells, wins) if w]}
+            if len(paired) == 0 or len(paired) < len(cells) / 2:
+                return "untested", {"reason": f"paired values in {len(paired)} of {len(cells)} cells",
+                                    "skipped_cells": skipped}
+            n = len(diffs)
+            mean = sum(diffs) / n
+            se = (math.sqrt(sum((d - mean) ** 2 for d in diffs) / (n - 1)) / math.sqrt(n)) if n > 1 else math.inf
+            passed = mean < 0 and abs(mean) > 2 * se
+            reverse = mean > 0 and abs(mean) > 2 * se
+            share = sum(wins) / len(wins)
+            detail = {"n_cells": n, "mean_paired_diff": mean, "se": se, "a_better_share": share,
+                      "skipped_cells": skipped, "cells_where_a_better": [c for c, w in zip(paired, wins) if w]}
             if passed:
                 return "pass", detail
             if reverse:
-                return "fail", detail             # b wins by the same rule, or a raised
+                return "fail", detail             # b wins by the same rule
             if 0.2 <= share <= 0.8 and n >= 3:
                 return "mixed", detail
             detail["reason"] = (f"inconclusive: a better in {sum(wins)}/{len(wins)} cells but |mean| "
@@ -97,8 +117,9 @@ def evaluate(rule, records):
             return "untested", detail
         va = [v for v in a.values() if v is not None]
         vb = [v for v in b.values() if v is not None]
-        if not va or not vb:
-            return "fail", {"reason": "an arm has no successful cell", "a_n": len(va), "b_n": len(vb)}
+        if too_sparse(a) or too_sparse(b):
+            return "untested", {"reason": "metric missing in more than half the cells of an arm",
+                                "a_n": len(va), "b_n": len(vb), "cells": len(cells)}
         ma, mb = sum(va) / len(va), sum(vb) / len(vb)
         if t == "within":
             ok = abs(ma - mb) <= rule["tol"]
@@ -111,17 +132,18 @@ def evaluate(rule, records):
         good = [v for v in vals.values() if v is not None]
         if not vals:
             return "untested", {"reason": "no records"}
-        if len(good) < len(vals):
-            return "fail", {"reason": "an arm call raised or the metric is missing", "n": len(vals), "ok_n": len(good)}
+        missing = [c for c, v in vals.items() if v is None]
+        if too_sparse(vals):
+            return "untested", {"reason": f"metric in {len(good)} of {len(vals)} cells", "missing_cells": missing}
         agg = {"mean": sum(good) / len(good), "min": min(good), "max": max(good)}
         if rule.get("agg", "mean") == "all":
             ok = all(OPS[rule["op"]](v, rule["value"]) for v in good)
-            return ("pass" if ok else "fail"), {"values": good}
+            return ("pass" if ok else "fail"), {"values": good, "missing_cells": missing}
         x = agg[rule.get("agg", "mean")]
         ok = OPS[rule["op"]](x, rule["value"])
         held = [c for c, v in vals.items() if v is not None and OPS[rule["op"]](v, rule["value"])]
         detail = {"agg": rule.get("agg", "mean"), "value": x, "threshold": rule["value"], "n": len(good),
-                  "cells_where_held": held, **{f"cell_{k}": v for k, v in agg.items()}}
+                  "missing_cells": missing, "cells_where_held": held, **{f"cell_{k}": v for k, v in agg.items()}}
         if ok:
             return "pass", detail
         if 0.2 <= len(held) / len(good) <= 0.8 and len(good) >= 3:
@@ -132,8 +154,11 @@ def evaluate(rule, records):
         if not vals:
             return "untested", {"reason": "no records"}
         good = [v for v in vals.values() if v is not None]
-        ok = len(good) == len(vals) and all(bool(v) for v in good)
-        return ("pass" if ok else "fail"), {"values": list(vals.values()), "n": len(vals)}
+        if too_sparse(vals):
+            return "untested", {"reason": f"metric in {len(good)} of {len(vals)} cells"}
+        ok = all(bool(v) for v in good)
+        return ("pass" if ok else "fail"), {"values": list(vals.values()), "n": len(good),
+                                             "missing_cells": [c for c, v in vals.items() if v is None]}
     raise ValueError(f"unknown rule type {t}")
 
 
@@ -154,14 +179,28 @@ def combine(outcomes):
     return "mixed", (held + ("; " + note if note else ""))
 
 
+def verdict_of(chk, outcome):
+    return {"pass": chk["on_pass"], "fail": chk["on_fail"], "mixed": "mixed"}.get(outcome, "untested")
+
+
+def first_pass_records(spec, records):
+    """First-pass records under the current spec hash and versions (for the first -> full comparison)."""
+    v = kb.versions()
+    return [r for r in records if r["experiment"] == spec["id"] and r.get("spec_sha") == spec["_sha"]
+            and r.get("pass") == "first" and r.get("status") in ("ok", "error")
+            and all(r.get(k) == v[k] for k in ("sdm", "client", "torch", "python"))]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     specs, claims, records = kb.load_specs(), kb.load_claims(), kb.load_records()
     per_claim = defaultdict(list)
+    flips = []
     for spec in specs.values():
         pass_used, recs = current_records(spec, records)
+        first = first_pass_records(spec, records) if pass_used == "full" else []
         for chk in spec.get("checks", []):
             if pass_used == "skipped":
                 outcome, detail = "untested", {"reason": recs[0].get("reason", "skipped")}
@@ -169,14 +208,13 @@ def main():
                 outcome, detail = "untested", {"reason": "not run"}
             else:
                 outcome, detail = evaluate(chk["rule"], recs)
-            if outcome == "pass":
-                verdict = chk["on_pass"]
-            elif outcome == "fail":
-                verdict = chk["on_fail"]
-            elif outcome == "mixed":
-                verdict = "mixed"
-            else:
-                verdict = "untested"
+            verdict = verdict_of(chk, outcome)
+            if first:                         # what 3 seeds and the small model would have concluded
+                f_out, _ = evaluate(chk["rule"], first)
+                detail = {**detail, "first_pass_outcome": f_out, "first_pass_verdict": verdict_of(chk, f_out)}
+                if verdict_of(chk, f_out) != verdict:
+                    flips.append(f"{chk['claim']} ({spec['id']}): first pass {verdict_of(chk, f_out)}, "
+                                 f"full pass {verdict}")
             per_claim[chk["claim"]].append((spec["id"], verdict, outcome,
                                             {**detail, "pass": pass_used, "rule": chk["rule"]}))
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
@@ -204,6 +242,8 @@ def main():
     for r in rows:
         counts[r[1]] += 1
     print("== " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) + " ==")
+    if flips:
+        print("first pass -> full pass changed the verdict:\n  " + "\n  ".join(flips))
 
 
 if __name__ == "__main__":

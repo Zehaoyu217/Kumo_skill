@@ -22,6 +22,16 @@ $PY env_record.py && $PY run.py --all --pass first && $PY run.py --phase 1 --pas
 
 First install: `uv venv --python 3.13 ~/.venvs/kumo-sdm && uv pip install --python ~/.venvs/kumo-sdm/bin/python -r requirements-tested.txt statsmodels`.
 
+K1-15 (Kumo Relational in process) also needs pyg-lib, which `sdm` does not declare. PyG publishes
+no wheel for torch 2.15, so build it against the installed torch (cmake and ninja on `PATH`):
+
+```bash
+git clone --depth 1 --branch 0.9.0 --recurse-submodules https://github.com/pyg-team/pyg-lib.git
+cd pyg-lib && MACOSX_DEPLOYMENT_TARGET=11.0 FORCE_ONLY_CPU=1 \
+  ~/.venvs/kumo-sdm/bin/pip wheel . --no-build-isolation --no-deps -w dist
+~/.venvs/kumo-sdm/bin/pip install --no-deps dist/pyg_lib-0.9.0-*.whl
+```
+
 ## Passes
 
 - `--pass first`: seeds 0 to 2, `size="small"` for every arm whose size is not the factor under test.
@@ -48,6 +58,11 @@ Editing a spec changes its hash, so its next run records afresh; old records sta
 - Every generator call is seeded and the context frame's hash goes in the record (`data_sha`).
 - No Kumo score without the baseline on the same rows in the same record (`baseline`).
 - Nothing is tuned on query rows. K1-12's recalibration fits on the held-out last training anchor.
+- A check whose arm raised is untested, never a pass or a fail: fix the run and rerun under a new
+  spec revision. A metric missing or undefined in a cell drops that cell; with values in fewer
+  than half the cells the check is untested (`tests/test_promote.py`).
+- A `beats` check needs the mean paired difference beyond 2 standard errors; a split (a better in
+  20 to 80 percent of cells) is mixed, anything else untested and inconclusive.
 - `KUMO_RELATIONAL_EXPLAIN_LLM_API_KEY` is never set; explanations pass `skip_summary=True`.
 - `check_skills.py` is not in this repository; `lint.py` checks R9 (15,000 body characters), the
   root-markdown rule and the front matter by hand. Run the real script when it is available.

@@ -1,0 +1,57 @@
+id: K1-19
+phase: 1
+needs:
+- weights
+question: "Replication of K1-01 on fresh seeds: does pooled Kumo Tabular beat a linear ridge, and does a ridge given the true kink match it?"
+revision: 1
+revision_note: "Added after the K1-01 full pass, where a ridge with the kink term tied Kumo (post hoc). Same generator and arms as K1-01; seeds 10-19 were never run before this spec was written."
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+factors:
+  seed:
+  - 10
+  - 11
+  - 12
+  - 13
+  - 14
+  - 15
+  - 16
+  - 17
+  - 18
+  - 19
+arms:
+  kumo:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+  ridge_linear:
+    baseline: ridge_linear
+  ridge_with_kink:
+    baseline: ridge_with_kink
+  oracle:
+    baseline: oracle
+primary: rmse_y
+checks:
+- claim: tab-panel-vs-linear
+  rule:
+    type: beats
+    a: kumo
+    b: ridge_linear
+    metric: rmse_y
+    direction: min
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-kink-ridge-ties
+  rule:
+    type: within
+    a: kumo
+    b: ridge_with_kink
+    metric: rmse_y
+    tol: 0.001
+  on_pass: verified
+  on_fail: refuted

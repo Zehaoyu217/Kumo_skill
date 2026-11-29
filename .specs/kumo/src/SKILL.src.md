@@ -13,6 +13,7 @@ Every line below cites the claim it rests on; the evidence is in `.specs/kumo/` 
 - Check what the machine has: weights load (`sdm.models.KumoTabular(task="regression", size="small")`), a GPU (`torch.cuda.is_available()`), Apple MPS (`torch.backends.mps.is_available()`), a NIM URL. [claim: ops-macos-install]
 - On an Apple-silicon Mac pass `device="mps"` to Kumo Tabular: same score as CPU, several times faster. [claim: ops-mps]
 - MPS has no float64: cast float64 columns to float32 before `TableTensor.from_pandas(device="mps")` (`tools/tabular.py: tables(..., device="mps")` does it), or a float-valued categorical column raises `TypeError`; moving a CPU table with `.to("mps")` fails the same way. [claim: ops-mps-float64]
+- Kumo Relational in process needs `pyg-lib`, which `sdm` does not install (`reference/ops.md` has the build), and on MPS Python must start with `PYTORCH_ENABLE_MPS_FALLBACK=1`, or its forward raises `NotImplementedError`. [claim: ops-pyg-lib, rel-mps-fallback]
 - Without a NIM server, PQL and Kumo Relational through the client cannot run; the client calls `/v1/health/ready` before it checks anything, so a bad query is not reported until a server answers. [claim: api-pql-health-first]
 
 ## Route

@@ -87,7 +87,8 @@ def compile_file(src: Path, claims: dict) -> tuple[str, dict]:
         code_ok = True
     if upstream:
         out += ["", UPSTREAM, "",
-                "Stated by Nvidia or in papers and not tested here. Use only where it changes what you do."
+                "Not verified here: stated by Nvidia, a paper or the brief, or measured without a clear verdict."
+                " Use only where it changes what you do."
                 " [claim: ops-macos-install]", ""] + upstream
     return "\n".join(out).rstrip() + "\n", {"kept": kept, "moved": moved, "dropped": dropped, "missing": sorted(missing)}
 
