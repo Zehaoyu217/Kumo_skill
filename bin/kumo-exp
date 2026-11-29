@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""kumo-exp: create, list, inspect and compare Kumo Engine experiments in this workspace.
+
+  bin/kumo-exp new <slug> [--title "..."]     experiments/E###-slug/PLAN.md from the template
+  bin/kumo-exp list                           every experiment: status, runs, latest run
+  bin/kumo-exp show E001                      plan header + runs table
+  bin/kumo-exp compare E001 [E002 ...] [--metric NAME ...] [--all]
+                                              metrics side by side; best per metric among ok runs;
+                                              warns when protocols differ; test metrics flagged
+  bin/kumo-exp index                          rewrite experiments/INDEX.md
+Records are written by lib/kumo_exp.py (Run). Standard library only.
+"""
+import argparse
+import datetime as dt
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import kumo_exp as kx  # noqa: E402
+
+TEMPLATE = kx.ROOT / "experiments" / "_template" / "PLAN.md"
+
+
+def front_matter(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    m = re.match(r"---\n(.*?)\n---", path.read_text(), re.S)
+    out = {}
+    for line in (m.group(1).splitlines() if m else []):
+        if ":" in line:
+            k, v = line.split(":", 1)
+            out[k.strip()] = v.split("#", 1)[0].strip()
+    return out
+
+
+def experiments():
+    root = kx.experiments_root()
+    return sorted(p for p in root.glob("E[0-9][0-9][0-9]-*") if p.is_dir())
+
+
+def table(rows, headers):
+    rows = [[("" if c is None else str(c)) for c in r] for r in rows]
+    widths = [max(len(h), *(len(r[i]) for r in rows)) if rows else len(h) for i, h in enumerate(headers)]
+    line = lambda cells: "  ".join(c.ljust(w) for c, w in zip(cells, widths)).rstrip()
+    return "\n".join([line(headers), line(["-" * w for w in widths])] + [line(r) for r in rows])
+
+
+def fmt(v):
+    if v is None:
+        return "n/a"
+    return f"{v:.4g}" if isinstance(v, float) else str(v)
+
+
+def cmd_new(a):
+    nums = [int(p.name[1:4]) for p in experiments()]
+    exp_id = f"E{(max(nums) + 1) if nums else 1:03d}"
+    slug = re.sub(r"[^a-z0-9]+", "-", a.slug.lower()).strip("-")
+    d = kx.experiments_root() / f"{exp_id}-{slug}"
+    (d / "runs").mkdir(parents=True)
+    text = TEMPLATE.read_text()
+    text = (text.replace("E000", exp_id).replace("slug: x", f"slug: {slug}")
+                .replace("created: YYYY-MM-DD", f"created: {dt.date.today()}")
+                .replace("title: <title>", f"title: {a.title or slug.replace('-', ' ')}")
+                .replace("<title>", a.title or slug.replace("-", " ")))
+    (d / "PLAN.md").write_text(text)
+    (d / "runs" / ".gitkeep").write_text("")
+    print(d)
+
+
+def latest(runs):
+    return runs[-1] if runs else None
+
+
+def cmd_list(a):
+    rows = []
+    for d in experiments():
+        fm, runs = front_matter(d / "PLAN.md"), kx.load_runs(d)
+        last = latest(runs)
+        ok = sum(r.get("status") == "ok" for r in runs)
+        rows.append([d.name.split("-")[0], fm.get("status", "?"), f"{ok}/{len(runs)}",
+                     last and f"{last['run_id']} {last.get('status')}", fm.get("title", d.name)])
+    print(table(rows, ["id", "status", "ok/runs", "latest run", "title"]) if rows else
+          "no experiments yet: bin/kumo-exp new <slug>")
+
+
+def metric_columns(runs, wanted, show_all):
+    keys = sorted({k for r in runs for k in r.get("metrics", {})})
+    if wanted:
+        return [k for k in keys if any(w.lower() in k.lower() for w in wanted)]
+    return keys if show_all else [k for k in keys if not kx.is_test_metric(k)]
+
+
+def runs_table(runs, cols, mark_best=True):
+    best = {}
+    for c in cols:
+        d = kx.direction(c)
+        vals = [r["metrics"][c] for r in runs if r.get("status") == "ok" and c in r.get("metrics", {})]
+        if mark_best and d and len(vals) > 1:
+            best[c] = max(vals) if d == "max" else min(vals)
+    rows = []
+    for r in runs:
+        cells = [r.get("experiment", "")[:4], r.get("run_id"), r.get("status"),
+                 r.get("protocol_fingerprint") or "-", fmt(r.get("duration_s"))]
+        for c in cols:
+            v = r.get("metrics", {}).get(c)
+            cells.append(fmt(v) + (" *" if c in best and v == best[c] and r.get("status") == "ok" else ""))
+        rows.append(cells)
+    heads = ["exp", "run", "status", "protocol", "secs"] + [
+        f"{c} {'↑' if kx.direction(c) == 'max' else '↓' if kx.direction(c) == 'min' else '?'}" for c in cols]
+    return table(rows, heads)
+
+
+def cmd_show(a):
+    d = kx.find_experiment(a.exp)
+    fm = front_matter(d / "PLAN.md")
+    print(f"{d.name}  status={fm.get('status', '?')}  created={fm.get('created', '?')}")
+    print(f"title: {fm.get('title', '')}")
+    print(f"plan: {d / 'PLAN.md'}" + (f"\nresult: {d / 'RESULT.md'}" if (d / "RESULT.md").exists() else ""))
+    runs = kx.load_runs(d)
+    if not runs:
+        print("\nno runs yet")
+        return
+    print()
+    print(runs_table(runs, metric_columns(runs, None, True), mark_best=False))
+    for r in runs:
+        if r.get("status") in ("failed", "interrupted", "running"):
+            tail = (r.get("error") or "").strip().splitlines()[-1:] or ["(no error recorded)"]
+            print(f"\n{r['run_id']}: {r['status']}: {tail[0]}")
+
+
+def cmd_compare(a):
+    runs = [r for e in a.exps for r in kx.load_runs(kx.find_experiment(e))]
+    if a.ok_only:
+        runs = [r for r in runs if r.get("status") == "ok"]
+    if not runs:
+        sys.exit("no runs to compare")
+    cols = metric_columns(runs, a.metric, a.all)
+    print(runs_table(runs, cols))
+    print("\n* best among ok runs (direction from the metric name; '?' = unknown, no winner marked)")
+    fps = {r.get("protocol_fingerprint") for r in runs if r.get("status") == "ok"}
+    if len(fps) > 1:
+        print("WARNING: runs use different protocols (query/split/population/prediction time). "
+              "Their metrics are not comparable; check the 'protocol' field in each run.json.")
+    datas = {(r.get("data") or {}).get("fingerprint") for r in runs if r.get("status") == "ok"}
+    if len(datas) > 1:
+        print("WARNING: runs read different input data (data.fingerprint differs).")
+    hidden = sorted({k for r in runs for k in r.get("metrics", {}) if kx.is_test_metric(k)} - set(cols))
+    if hidden:
+        print(f"test metrics hidden ({', '.join(hidden)}): select on validation; "
+              "use --all for the final evaluation only.")
+    if not a.all and any(kx.is_test_metric(c) for c in cols):
+        print("note: test metrics shown; do not choose between variants on them.")
+
+
+def cmd_index(a):
+    rows = []
+    for d in experiments():
+        fm, runs = front_matter(d / "PLAN.md"), kx.load_runs(d)
+        ok = [r for r in runs if r.get("status") == "ok"]
+        verdict = front_matter(d / "RESULT.md").get("verdict", "")
+        rows.append(f"| [{d.name.split('-')[0]}]({d.name}/PLAN.md) | {fm.get('status', '?')} | "
+                    f"{fm.get('title', '')} | {len(ok)}/{len(runs)} | {verdict} |")
+    out = kx.experiments_root() / "INDEX.md"
+    out.write_text("# Experiments\n\nGenerated by `bin/kumo-exp index`; do not edit by hand.\n\n"
+                   "| id | status | title | ok/runs | verdict |\n|---|---|---|---|---|\n"
+                   + "\n".join(rows) + "\n")
+    print(out)
+
+
+def main():
+    p = argparse.ArgumentParser(prog="kumo-exp", description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("new"); s.add_argument("slug"); s.add_argument("--title"); s.set_defaults(f=cmd_new)
+    sub.add_parser("list").set_defaults(f=cmd_list)
+    s = sub.add_parser("show"); s.add_argument("exp"); s.set_defaults(f=cmd_show)
+    s = sub.add_parser("compare"); s.add_argument("exps", nargs="+")
+    s.add_argument("--metric", action="append", help="substring filter, repeatable")
+    s.add_argument("--all", action="store_true", help="include test metrics")
+    s.add_argument("--ok-only", action="store_true"); s.set_defaults(f=cmd_compare)
+    sub.add_parser("index").set_defaults(f=cmd_index)
+    a = p.parse_args()
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()

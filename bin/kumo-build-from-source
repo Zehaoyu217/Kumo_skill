@@ -1,0 +1,60 @@
+#!/bin/bash
+# Build kumo-engine from NVIDIA/kumo-engine on this Mac and install it into $KUMO_VENV.
+#
+# Why: PyPI kumo-engine 1.0.0 and 1.0.1 ship a Linux x86_64 wheel only. The repo's
+# main branch builds macOS arm64 wheels (faiss-cpu, native DiskGraph via cargo),
+# so until a release publishes one we build it here. When PyPI has a macOS wheel,
+# run bin/kumo-setup --pypi instead.
+#
+# Usage: bin/kumo-build-from-source [git-ref]          (default: main)
+# Writes $KUMO_CACHE/{kumo-engine,wheels,skill-zips,BUILD.json} and $KUMO_VENV.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/kumo.env"
+REF="${1:-main}"
+PY="$KUMO_VENV/bin/python"
+log() { echo "[kumo-build $(date +%H:%M:%S)] $*" >&2; }
+
+mkdir -p "$KUMO_CACHE" "$KUMO_SCRATCH"
+if [ ! -d "$KUMO_SRC/.git" ]; then
+    log "cloning NVIDIA/kumo-engine@$REF (shallow) into $KUMO_SRC"
+    git clone -q --depth 1 --branch "$REF" https://github.com/NVIDIA/kumo-engine.git "$KUMO_SRC"
+else
+    log "updating $KUMO_SRC to $REF"
+    git -C "$KUMO_SRC" fetch -q --depth 1 origin "$REF"
+    git -C "$KUMO_SRC" checkout -q --detach FETCH_HEAD
+fi
+SHA="$(git -C "$KUMO_SRC" rev-parse HEAD)"
+
+if [ ! -x "$PY" ]; then
+    log "creating $KUMO_VENV (CPython 3.12)"
+    uv venv -q --seed --python 3.12 "$KUMO_VENV"
+fi
+[ "$("$PY" -c 'import platform; print(platform.machine())')" = arm64 ] \
+    || { log "ERROR: $PY is not an arm64 interpreter"; exit 1; }
+
+log "building wheel from $SHA (DiskGraph compiles with cargo)"
+mkdir -p "$KUMO_CACHE/wheels"
+( cd "$KUMO_SRC" && PYTHON="$PY" ./packages/kumo-engine/scripts/build_wheel.sh \
+    --output-dir "$KUMO_CACHE/wheels" )
+WHEEL="$(ls -1t "$KUMO_CACHE"/wheels/kumo_engine-*.whl | head -1)"
+
+log "installing $(basename "$WHEEL") with the cpu extra (faiss-cpu) + jupyter"
+uv pip install -q --python "$PY" "${WHEEL}[cpu]" jupyter ipykernel
+
+log "building the agent skill bundle from the same commit and installing it"
+( cd "$KUMO_SRC" && "$PY" agent-skills/scripts/package_skill.py --zip "$KUMO_CACHE/skill-zips" ) >&2
+SKILL_ZIP="$(ls -1t "$KUMO_CACHE"/skill-zips/*generic*.zip | head -1)"
+"$ROOT/bin/kumo-skill-install" "$SKILL_ZIP"
+
+"$PY" - "$SHA" "$WHEEL" "$KUMO_CACHE/BUILD.json" <<'EOF'
+import json, sys, datetime, importlib.metadata as md
+sha, wheel, out = sys.argv[1:]
+json.dump({"source": "github.com/NVIDIA/kumo-engine", "commit": sha,
+           "wheel": wheel.rsplit("/", 1)[-1], "kumo_engine": md.version("kumo-engine"),
+           "torch": md.version("torch"), "torch_geometric": md.version("torch-geometric"),
+           "built": datetime.datetime.now().isoformat(timespec="seconds")},
+          open(out, "w"), indent=2)
+print(open(out).read())
+EOF
+log "done. Next: bin/kumo-env-check"

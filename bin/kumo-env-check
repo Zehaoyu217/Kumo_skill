@@ -1,0 +1,44 @@
+#!/bin/bash
+# Is this machine ready to run Kumo Engine experiments? One line per check, a fix for each
+# failure, exit 1 if anything blocks a run. Read-only apart from creating $KUMO_SCRATCH.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/kumo.env"
+PY="$KUMO_VENV/bin/python"
+fail=0
+ok()  { printf 'ok    %s\n' "$*"; }
+bad() { printf 'FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '      fix: %s\n' "$2"; fail=1; }
+info(){ printf 'info  %s\n' "$*"; }
+
+skill="$ROOT/.claude/skills/kumo-data-science/SKILL.md"
+if line=$(grep -o 'SKILL-BUILD: [A-Za-z0-9.-]*' "$skill" 2>/dev/null); then ok "skill kumo-data-science  $line"
+else bad "kumo-data-science skill missing at $skill" "git checkout -- .claude/skills"; fi
+[ -f "$ROOT/.claude/skills/kumo-experiments/SKILL.md" ] && ok "skill kumo-experiments" \
+    || bad "kumo-experiments skill missing" "git checkout -- .claude/skills/kumo-experiments"
+n=$(find "$ROOT/docs/kumo-engine" -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
+[ "$n" -gt 100 ] && ok "docs snapshot  $n pages (bin/kumo-docs <regex>)" || bad "docs snapshot has $n pages" "bin/kumo-docs --refresh"
+
+if [ -x "$PY" ]; then ok "python  $("$PY" -c 'import platform,sys; print(sys.version.split()[0], platform.machine())')  $PY"
+else bad "no Kumo interpreter at $KUMO_VENV" "bin/kumo-setup   (or bin/kumo-build-from-source on macOS until PyPI has a macOS wheel)"; fi
+
+mkdir -p "$KUMO_SCRATCH" 2>/dev/null
+if [ -w "$KUMO_SCRATCH" ]; then ok "scratch  $KUMO_SCRATCH  ($(df -h "$KUMO_SCRATCH" | awk 'NR==2{print $4" free on "$1}'))"
+else bad "scratch $KUMO_SCRATCH is not writable" "set KUMO_SCRATCH to a local-SSD folder in kumo.env"; fi
+[ -d "$KUMO_DATA" ] && ok "data  $KUMO_DATA  ($(ls -1 "$KUMO_DATA" | wc -l | tr -d ' ') entries)" \
+    || info "data folder $KUMO_DATA does not exist yet (mkdir it when you add inputs)"
+
+if [ -x "$PY" ]; then
+    if out=$(KUMO_SCRATCH="$KUMO_SCRATCH" "$PY" -I "$ROOT/lib/verify_setup.py" 2>&1); then
+        while IFS= read -r l; do ok "engine  $l"; done <<< "$out"
+    else
+        bad "kumo.engine verification failed: $(printf '%s' "$out" | tail -1)" \
+            "bin/kumo-setup, or bin/kumo-build-from-source; full output: $PY -I lib/verify_setup.py"
+    fi
+fi
+[ -f "$KUMO_CACHE/BUILD.json" ] && info "engine built from source: $(tr -d '\n ' < "$KUMO_CACHE/BUILD.json" | cut -c1-160)"
+
+if [ "$(uname -s)" = Darwin ] && ! "$PY" -c 'import kumo.engine' 2>/dev/null; then
+    info "PyPI kumo-engine 1.0.x ships Linux x86_64 wheels only (checked 2026-11-28). On this Mac:"
+    info "  either bin/kumo-build-from-source (clones and builds main with cargo; Rust is installed)"
+    info "  or write notebooks here and run them on a Linux GPU box / Databricks / Snowflake."
+fi
+exit $fail

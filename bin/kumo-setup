@@ -1,0 +1,28 @@
+#!/bin/bash
+# Create $KUMO_VENV and install kumo-engine from PyPI, when PyPI has a wheel for this platform,
+# then install the kumo-data-science skill from the matching GitHub release.
+# On macOS with kumo-engine 1.0.x there is no wheel: this says so and stops (exit 2);
+# use bin/kumo-build-from-source instead.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/kumo.env"
+PY="$KUMO_VENV/bin/python"
+log() { echo "[kumo-setup] $*" >&2; }
+
+[ -x "$PY" ] || { log "creating $KUMO_VENV (CPython 3.12)"; uv venv -q --seed --python 3.12 "$KUMO_VENV"; }
+SPEC="kumo-engine"; [ "$(uname -s)" = Darwin ] && SPEC="kumo-engine[cpu]"   # faiss-cpu off Linux x86
+if ! uv pip install --python "$PY" --dry-run "$SPEC" >/dev/null 2>&1; then
+    log "PyPI has no kumo-engine wheel for $(uname -s) $(uname -m)."
+    log "Build it from source instead: bin/kumo-build-from-source"
+    exit 2
+fi
+log "installing $SPEC + jupyter into $KUMO_VENV"
+uv pip install -q --python "$PY" "$SPEC" jupyter ipykernel
+VER="$("$PY" -c 'import importlib.metadata as m; print(m.version("kumo-engine"))')"
+
+log "installing the kumo-data-science skill from release kumo-engine-v$VER"
+ZIP="$KUMO_CACHE/skill-zips/kumo-data-science-generic-$VER.zip"
+mkdir -p "$KUMO_CACHE/skill-zips"
+curl -fsSL "https://github.com/NVIDIA/kumo-engine/releases/download/kumo-engine-v$VER/kumo-data-science-generic.zip" -o "$ZIP"
+"$ROOT/bin/kumo-skill-install" "$ZIP"
+"$ROOT/bin/kumo-env-check"

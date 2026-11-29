@@ -1,0 +1,13 @@
+# inputs, outputs and working files live outside git (paths in kumo.env)
+/data/
+/artifacts/
+/.venv/
+/vendor/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.tmp
+.DS_Store
+# Claude Code local state
+/.claude/worktrees/
+/.claude/settings.local.json

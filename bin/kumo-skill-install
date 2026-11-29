@@ -1,0 +1,17 @@
+#!/bin/bash
+# Replace .claude/skills/kumo-data-science with the copy in a kumo-data-science-generic.zip,
+# so the skill matches the installed engine. The old copy is moved to $KUMO_CACHE, not deleted;
+# `git diff --stat .claude/skills` shows what changed.
+# Usage: bin/kumo-skill-install <kumo-data-science-generic.zip>
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/kumo.env"
+ZIP="${1:?usage: bin/kumo-skill-install <kumo-data-science-generic.zip>}"
+STAGE="$KUMO_CACHE/skill-stage-$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$STAGE"
+unzip -q "$ZIP" -d "$STAGE"
+[ -f "$STAGE/kumo-data-science/SKILL.md" ] || { echo "no kumo-data-science/SKILL.md in $ZIP" >&2; exit 1; }
+DEST="$ROOT/.claude/skills/kumo-data-science"
+[ -d "$DEST" ] && mv "$DEST" "$STAGE/previous-kumo-data-science"
+mv "$STAGE/kumo-data-science" "$DEST"
+echo "installed $(grep -o 'SKILL-BUILD: [A-Za-z0-9.-]*' "$DEST/SKILL.md"); previous copy in $STAGE"
