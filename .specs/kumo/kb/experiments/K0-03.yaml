@@ -2,8 +2,8 @@ id: K0-03
 phase: 0
 needs: []
 question: 'One-core cost structure: estimators linear, large 3-7x small, RSS within 25%'
-revision: 2
-revision_note: "r2: the timing metrics (estimators_linear, size_ratio_ok, panel_scale_minutes_under_3gb) are undefined when the 1-minute load average before or after the bench exceeds the core count, so their claims stay untested on an oversubscribed machine; peak RSS is always scored. Added when other sessions' jobs held the load near 80 on 15 cores."
+revision: 3
+revision_note: "r3: rerun unchanged on 2026-11-29 once the machine was quiet (1-minute load about 1 on 15 cores), so the timing metrics can be scored. r2: the timing metrics (estimators_linear, size_ratio_ok, panel_scale_minutes_under_3gb) are undefined when the 1-minute load average before or after the bench exceeds the core count, so their claims stay untested on an oversubscribed machine; peak RSS is always scored. Added when other sessions' jobs held the load near 80 on 15 cores."
 factors:
   seed:
   - 0

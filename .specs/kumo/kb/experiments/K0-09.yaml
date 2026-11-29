@@ -1,0 +1,18 @@
+id: K0-09
+phase: 0
+needs:
+- weights
+question: Does every script in skills/kumo/examples run to the end on this machine, and what does it print?
+origin: added 2026-11-29 with the examples and the HTML manual, which quotes these records
+revision: 4
+revision_note: "r1: runs each example as a subprocess from its own folder with the skill venv; the stdout of each is kept in the record and quoted by harness/manual.py, so no example output in the manual is typed by hand. r2 records examples_sha (a hash of the scripts), and manual.py refuses outputs recorded for other scripts; bump the revision after editing an example. r3: tuning.py title reworded for the manual's contents. r4: run-time notes in the docstrings match the recorded seconds; the panel downside rate change moved inside the history."
+factors:
+  seed: [0]
+arms:
+  examples:
+    scripts: [panel_forecast, classification, regression, timeseries, tuning]
+checks:
+- claim: skill-examples-run
+  rule: {type: all_true, arm: examples, metric: all_ok}
+  on_pass: verified
+  on_fail: refuted

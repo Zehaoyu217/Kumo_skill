@@ -75,6 +75,18 @@ class TabularWrappers(unittest.TestCase):
         self.assertEqual(set(out), {"base", "up"})
 
     @unittest.skipUnless(WEIGHTS and torch.backends.mps.is_available(), "no Apple MPS")
+    def test_sign_check_and_scenario_on_mps(self):   # both built CPU tables and moved them: the float64 trap
+        import tabular as T
+        ov = {"line": "categorical", "qtr": "categorical", "band": "categorical"}
+        band = lambda f: f.assign(band=(f.gdp_g > 0).astype(float) / 2)        # noqa: E731  float64 categorical
+        ctx, qry, feats = band(self.ctx), band(self.qry), self.feats + ["band"]
+        chk = T.sign_check(ctx, qry, feats, "y", "gdp_g", 0.01, +1, overrides=ov, min_share=0.0,
+                           size="small", device="mps")
+        self.assertTrue(chk["ok"])
+        out = T.scenario(ctx, {"base": qry}, feats, "y", overrides=ov, size="small", device="mps")
+        self.assertEqual(len(out["base"]), len(qry))
+
+    @unittest.skipUnless(WEIGHTS and torch.backends.mps.is_available(), "no Apple MPS")
     def test_tables_on_mps_casts_float64(self):
         import tabular as T
         from sklearn.datasets import load_diabetes

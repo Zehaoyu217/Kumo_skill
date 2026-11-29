@@ -113,6 +113,8 @@ def main():
             print(f"    UNKNOWN CLAIM {cid}")
         total_drop += len(rep["dropped"])
     print(f"== {len(report)} files built, {total_drop} lines dropped ==")
+    import manual                      # the HTML manual and examples/output from the files just built
+    manual.main()
 
 
 if __name__ == "__main__":

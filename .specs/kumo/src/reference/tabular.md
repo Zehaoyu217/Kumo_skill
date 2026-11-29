@@ -15,6 +15,7 @@ In-context prediction: no training. The context rows carry the target; the model
 
 - `size` defaults to `"large"`. Small has 28.5M parameters, medium 62.5M, large 215.7M. [claim: lim-tabular-small-params]
 - More estimators did not reliably lower error on the panel: 8 against 1 split across seeds, and 1 had the lower mean RMSE. The wrappers default to `num_estimators=1`; raise it only if a backtest on your rows says so. [claim: tab-estimators=mixed]
+- Time grows linearly with `num_estimators` (8 cost about 8 times 1) and large costs about 4 times small (`ops.md`). [claim: cost-linear-estimators, cost-one-core]
 - `fit(x=, y=)` then `predict(x)` caches the context; repeated predicts agree exactly. [claim: api-cache]
 - Classification: always pass `generator=torch.Generator(device=...).manual_seed(k)` and read columns by label: without a seed the column order flips between runs, and with one it is fixed but not sorted. [claim: api-class-order, api-seeded-order-unsorted]
 - `sdm.evaluation.to_class_indices(probs, labels)` aligns probability columns with labels by name. [claim: api-to-class-indices]
@@ -39,4 +40,3 @@ In-context prediction: no training. The context rows carry the target; the model
 ## Upstream documentation, untested
 
 - Large against small on the panel: large had the lower RMSE in 9 of 10 seeds, about 2 percent lower on average, but one seed carried most of the gain and the 2-standard-error test was inconclusive; try small first. [doc: K1-08, inconclusive]
-- Cost: time looked linear in `num_estimators` (8 cost 7.3 to 8.0 times 1) and large cost about 4 times small, in a one-core bench on an oversubscribed machine; untested here (`ops.md`). [doc: K0-03 r2 under load]

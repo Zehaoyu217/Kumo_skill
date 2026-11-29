@@ -27,10 +27,14 @@ Upstream-only lines: 0.
 | `route-forecast-512` | 1 | verified |
 | `route-forecast-nofuture` | 1 | verified |
 | `route-forecast-point` | 1 | verified |
+| `skill-examples-run` | 2 | verified |
+| `tab-context-more` | 1 | verified |
 | `tab-duplicates-hurt` | 1 | verified |
 | `tab-quantile-coverage` | 2 | verified |
 | `tab-sensitivity-sign` | 2 | verified |
 | `tab-vendor-vs-gbm` | 1 | verified |
+| `tune-query-optimism` | 1 | verified |
+| `tune-validation-beats-default=mixed` | 1 | mixed |
 
 ## src/reference/backtest.md
 
@@ -60,6 +64,44 @@ Upstream-only lines: 1.
 | `tab-sensitivity-sign` | 3 | verified |
 | `xai-gradient-rank` | 2 | verified |
 
+## src/reference/explore.md
+
+Upstream-only lines: 0.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `api-class-order` | 1 | verified |
+| `api-seeded-order-unsorted` | 1 | verified |
+| `cap-cards-current` | 1 | verified |
+| `fc-beats-ets=refuted` | 2 | refuted |
+| `fc-beats-naive=refuted` | 2 | refuted |
+| `fc-cross-channel` | 2 | verified |
+| `fc-darr=mixed` | 1 | mixed |
+| `fc-mps` | 1 | verified |
+| `guards-tested` | 2 | verified |
+| `leak-static-table` | 4 | verified |
+| `rel-inprocess=refuted` | 1 | refuted |
+| `route-chronos-future` | 2 | verified |
+| `route-forecast-512` | 1 | verified |
+| `route-forecast-nofuture` | 3 | verified |
+| `route-forecast-point` | 1 | verified |
+| `skill-examples-run` | 5 | verified |
+| `tab-context-more` | 2 | verified |
+| `tab-duplicates-hurt` | 4 | verified |
+| `tab-estimators=mixed` | 1 | mixed |
+| `tab-golden-feature=refuted` | 1 | refuted |
+| `tab-growth-not-level` | 4 | verified |
+| `tab-kink-ridge-ties=refuted` | 2 | refuted |
+| `tab-oversample-calibration=refuted` | 1 | refuted |
+| `tab-panel-vs-linear` | 3 | verified |
+| `tab-pooling` | 2 | verified |
+| `tab-quantile-coverage` | 6 | verified |
+| `tab-sensitivity-sign` | 4 | verified |
+| `tab-undersample-shift` | 1 | verified |
+| `tab-vendor-vs-gbm` | 4 | verified |
+| `tune-validation-beats-default=mixed` | 1 | mixed |
+| `xai-gradient-rank` | 2 | verified |
+
 ## src/reference/forecast.md
 
 Upstream-only lines: 3.
@@ -78,10 +120,12 @@ Upstream-only lines: 3.
 
 ## src/reference/ops.md
 
-Upstream-only lines: 5.
+Upstream-only lines: 4.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
+| `cost-linear-estimators` | 1 | verified |
+| `cost-one-core` | 2 | verified |
 | `cost-rss-platform` | 1 | verified |
 | `fc-mps` | 1 | verified |
 | `guards-tested` | 1 | verified |
@@ -130,7 +174,7 @@ Upstream-only lines: 2.
 
 ## src/reference/tabular.md
 
-Upstream-only lines: 2.
+Upstream-only lines: 1.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
@@ -139,6 +183,8 @@ Upstream-only lines: 2.
 | `api-one-frame=refuted` | 1 | refuted |
 | `api-seeded-order-unsorted` | 1 | verified |
 | `api-to-class-indices` | 1 | verified |
+| `cost-linear-estimators` | 1 | verified |
+| `cost-one-core` | 1 | verified |
 | `lim-tabular-small-params` | 1 | verified |
 | `tab-context-more` | 1 | verified |
 | `tab-duplicates-hurt` | 2 | verified |
@@ -152,4 +198,31 @@ Upstream-only lines: 2.
 | `tab-quantile-coverage` | 2 | verified |
 | `tab-undersample-shift` | 1 | verified |
 | `tab-vendor-vs-gbm` | 1 | verified |
+
+## src/reference/tune.md
+
+Upstream-only lines: 4.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `api-class-order` | 1 | verified |
+| `api-seeded-order-unsorted` | 1 | verified |
+| `cap-cards-current` | 1 | verified |
+| `cost-linear-estimators` | 2 | verified |
+| `cost-one-core` | 1 | verified |
+| `fc-cross-channel` | 1 | verified |
+| `fc-darr=mixed` | 1 | mixed |
+| `fc-mps` | 1 | verified |
+| `guards-tested` | 2 | verified |
+| `ops-mps` | 1 | verified |
+| `route-forecast-512` | 1 | verified |
+| `skill-examples-run` | 1 | verified |
+| `tab-context-more` | 2 | verified |
+| `tab-duplicates-hurt` | 1 | verified |
+| `tab-estimators=mixed` | 1 | mixed |
+| `tab-golden-feature=refuted` | 2 | refuted |
+| `tab-growth-not-level` | 2 | verified |
+| `tab-pooling` | 2 | verified |
+| `tune-query-optimism` | 1 | verified |
+| `tune-validation-beats-default=mixed` | 4 | mixed |
 

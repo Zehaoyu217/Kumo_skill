@@ -1,0 +1,60 @@
+id: K1-20
+phase: 1
+needs:
+- weights
+question: "Tuning protocol on the panel: does the setting picked on a validation block (size, num_estimators, context length) beat the default on the test block, and how much would picking on the query rows flatter the score?"
+revision: 1
+revision_note: "Added on 2026-11-29 for the tuning section of the manual. Seeds 20-29 were never run before this spec was written. The validation block is the last n_test_q quarters of the context, scored with the earlier quarters as context; the test block is read once for the pick and once for the default. The query_tuned arm scores every grid setting on the test rows and keeps the best: it measures what tuning on the query rows would report and drives no choice."
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+grid:
+- {size: small, num_estimators: 1, context_quarters: 25}
+- {size: small, num_estimators: 1, context_quarters: 50}
+- {size: small, num_estimators: 1, context_quarters: null}
+- {size: small, num_estimators: 4, context_quarters: 25}
+- {size: small, num_estimators: 4, context_quarters: 50}
+- {size: small, num_estimators: 4, context_quarters: null}
+- {size: large, num_estimators: 1, context_quarters: 25}
+- {size: large, num_estimators: 1, context_quarters: 50}
+- {size: large, num_estimators: 1, context_quarters: null}
+- {size: large, num_estimators: 4, context_quarters: 25}
+- {size: large, num_estimators: 4, context_quarters: 50}
+- {size: large, num_estimators: 4, context_quarters: null}
+factors:
+  seed: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+arms:
+  validation:
+    role: grid search on the validation block
+  default:
+    size: large
+    num_estimators: 1
+    context_quarters: null
+    size_fixed: true
+  tuned:
+    role: the grid setting with the lowest validation RMSE, scored on the test block
+  query_tuned:
+    role: the grid setting with the lowest test RMSE (forbidden practice, measured only)
+primary: rmse_y
+checks:
+- claim: tune-validation-beats-default
+  rule:
+    type: beats
+    a: tuned
+    b: default
+    metric: rmse_y
+    direction: min
+  on_pass: verified
+  on_fail: refuted
+- claim: tune-query-optimism
+  rule:
+    type: threshold
+    arm: query_tuned
+    metric: optimism_pct
+    op: ge
+    value: 1.0
+    agg: mean
+  on_pass: verified
+  on_fail: refuted

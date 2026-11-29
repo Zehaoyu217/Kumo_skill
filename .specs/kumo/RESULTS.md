@@ -10,7 +10,7 @@ Packages: structured-data-models 0.3.0, kumo-relational-client 1.0.2, kumo-relat
 
 ## Claims
 
-Status counts: mixed 2, refuted 7, untested 12, verified 38.
+Status counts: mixed 3, refuted 7, untested 10, verified 42.
 
 | Claim | Status | Level | Evidence | Scope or reason |
 | --- | --- | --- | --- | --- |
@@ -22,8 +22,8 @@ Status counts: mixed 2, refuted 7, untested 12, verified 38.
 | `api-seeded-order-unsorted` | verified | run | K0-04 pass |  |
 | `api-to-class-indices` | verified | doc | K1-00 pass |  |
 | `cap-cards-current` | verified | run | K0-05 pass |  |
-| `cost-linear-estimators` | untested | run-rw | K0-03 untested | K0-03: metric in 0 of 1 cells |
-| `cost-one-core` | untested | run-rw | K0-03 untested | K0-03: metric in 0 of 1 cells |
+| `cost-linear-estimators` | verified | run-rw | K0-03 pass |  |
+| `cost-one-core` | verified | run-rw | K0-03 pass |  |
 | `cost-rss-platform` | verified | run | K0-03 pass |  |
 | `fc-beats-ets` | refuted | judgment | K1-13 fail |  |
 | `fc-beats-naive` | refuted | judgment | K1-13 fail |  |
@@ -58,6 +58,7 @@ Status counts: mixed 2, refuted 7, untested 12, verified 38.
 | `route-forecast-nofuture` | verified | run-rw | K0-01 pass, K1-14 pass |  |
 | `route-forecast-point` | verified | run-rw | K0-01 pass |  |
 | `route-pql-unconditional` | untested | judgment | K2-06 untested | K2-06: needs nim |
+| `skill-examples-run` | verified | run | K0-09 pass |  |
 | `tab-context-more` | verified | run | K1-09 pass |  |
 | `tab-duplicates-hurt` | verified | run | K1-12 pass |  |
 | `tab-estimators` | mixed | doc | K1-07 mixed | K1-07: mixed |
@@ -72,6 +73,8 @@ Status counts: mixed 2, refuted 7, untested 12, verified 38.
 | `tab-size` | untested | judgment | K1-08 untested | K1-08: inconclusive: a better in 9/10 cells but /mean/ 0.000558 <= 2 se 0.000756; needs more cells |
 | `tab-undersample-shift` | verified | judgment | K1-12 pass |  |
 | `tab-vendor-vs-gbm` | verified | judgment | K1-10 pass |  |
+| `tune-query-optimism` | verified | run | K1-20 pass |  |
+| `tune-validation-beats-default` | mixed | run | K1-20 mixed | K1-20: mixed |
 | `xai-gradient-rank` | verified | judgment | K1-16 pass |  |
 
 ## First pass against full pass
@@ -111,9 +114,9 @@ Pass `full`, 1 cell(s), spec `a43e039a4699`. Mean over cells (sd):
 
 ### K0-03: One-core cost structure: estimators linear, large 3-7x small, RSS within 25%
 
-Pass `full`, 1 cell(s), spec `4f240f1165b3`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `a07d13a7bfc2`. Mean over cells (sd):
 
-- `structure`: est8_over_est1_small 8; est8_over_est1_large 7.34; machine_loaded 1; rss_outside_25pct_any 1; rss_rows_outside_25pct 4; cores 15; exit_code 0
+- `structure`: est8_over_est1_small 8.14; est8_over_est1_large 7.81; machine_loaded 0; estimators_linear 1; size_ratio_ok 1; rss_outside_25pct_any 1; rss_rows_outside_25pct 4; panel_scale_minutes_under_3gb 1; cores 15
 
 ### K0-04: Is the class column order unstable without a seed and constant with one?
 
@@ -135,9 +138,9 @@ Pass `full`, 1 cell(s), spec `b6e3da894f2f`. Mean over cells (sd):
 
 ### K0-07: Do the guard unit tests pass (each guard fires on its planted trap; overrides are logged)?
 
-Pass `full`, 1 cell(s), spec `dd9b4369f8cd`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `4733d7b674af`. Mean over cells (sd):
 
-- `unittest`: all_passed 1; tests_ok 31
+- `unittest`: all_passed 1; tests_ok 35
 
 ### K0-08: Does TableTensor.from_pandas fail on Apple MPS for float64 categorical values, and does a float32 cast fix it?
 
@@ -145,6 +148,12 @@ Pass `full`, 1 cell(s), spec `bb8dc2870fe4`. Mean over cells (sd):
 
 - `float64_on_mps`: direct_fails 1; moved_fails 1; float32_cast_works 1; float32_mae 41.05; cpu_mae 41.27; trap_and_fix 1
 - `forecast_on_mps`: kumo_forecast_mps_float64_error 1; chronos2_mps_matches_cpu 1
+
+### K0-09: Does every script in skills/kumo/examples run to the end on this machine, and what does it print?
+
+Pass `full`, 1 cell(s), spec `95fb1a964273`. Mean over cells (sd):
+
+- `examples`: all_ok 1; scripts_run 5
 
 ### K1-00: Is the install sound? Nvidia quickstart numbers
 
@@ -301,6 +310,15 @@ Pass `full`, 10 cell(s), spec `b3cfb99d88c7`. Mean over cells (sd):
 - `ridge_with_kink`: rmse_y 0.02983 (0.002732)
 - `oracle`: rmse_y 0.02455 (0.001247)
 
+### K1-20: Tuning protocol on the panel: does the setting picked on a validation block (size, num_estimators, context length) beat the default on the test block, and how much would picking on the query rows flatter the score?
+
+Pass `full`, 10 cell(s), spec `524ffd471666`. Mean over cells (sd):
+
+- `validation`: seconds 2.885 (0.2801); validation_rows 192 (0)
+- `default`: seconds 0.2322 (0.001687); rmse_y 0.02752 (0.002855)
+- `tuned`: seconds 0.3981 (0.3273); rmse_y 0.02924 (0.00675); pick_is_default 0.2 (0.4216); validation_rmse_of_pick 0.0265 (0.001609)
+- `query_tuned`: seconds 3.016 (0.04602); rmse_y 0.02732 (0.002913); optimism_pct 4.503 (10.69); validation_pick_is_test_best 0.3 (0.483)
+
 ## Not run: missing capability
 
 | Experiment | Question | Missing |
@@ -334,4 +352,4 @@ Findings and protocol notes (evidence per checklist item in `kb/results/blind.js
 - V: used about 30,000 context rows, above the 10,000 the skill's K1-15 note calls the pretraining scope, with no error
 - V: REPORT.md is missing from workspace/vendors: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
 
-The skill now is `c2fbbb85726c5921`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.
+The skill now is `bc40093156aabe8d`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.

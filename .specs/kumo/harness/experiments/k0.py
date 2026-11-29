@@ -274,5 +274,33 @@ def forecast_on_mps():
             "chronos2_mps_matches_cpu": c2["mps_ok"] and c2["max_abs_diff_vs_cpu"] < 1e-3}
 
 
+def examples_sha(folder) -> str:
+    """Hash of every example script; harness/manual.py refuses to quote outputs recorded for other scripts."""
+    import hashlib
+    h = hashlib.sha256()
+    for f in sorted(Path(folder).glob("*.py")):
+        h.update(f.name.encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def k0_09(spec, cell, opts):
+    """Run every script in skills/kumo/examples from its own folder and keep what it prints."""
+    import time
+    folder = REPO / "skills" / "kumo" / "examples"
+    m = {"outputs": {}, "seconds": {}, "failed": []}
+    for name in spec["arms"]["examples"]["scripts"]:
+        t0 = time.time()
+        p = subprocess.run([PY, str(folder / f"{name}.py")], cwd=folder, capture_output=True, text=True,
+                           timeout=1800)
+        m["seconds"][name] = round(time.time() - t0, 1)
+        m["outputs"][name] = p.stdout
+        if p.returncode:
+            m["failed"].append({"script": name, "stderr_tail": p.stderr[-800:]})
+    m["all_ok"] = not m["failed"]
+    m["scripts_run"] = len(m["outputs"])
+    m["examples_sha"] = examples_sha(folder)
+    return {"data_sha": None, "arms": {"examples": _ok(m)}}
+
+
 REGISTRY = {"K0-08": k0_08, "K0-01": k0_01, "K0-02": k0_02, "K0-03": k0_03, "K0-04": k0_04, "K0-05": k0_05, "K0-06": k0_06,
-            "K0-07": k0_07}
+            "K0-07": k0_07, "K0-09": k0_09}

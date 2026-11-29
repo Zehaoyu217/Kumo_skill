@@ -817,7 +817,76 @@ def k1_18(spec, cell, opts):
     return {"data_sha": None, "arms": {"offline": run_arm(dict(spec["arms"]["offline"]), f)}, "baseline": None}
 
 
+# ---------------------------------------------------------------- K1-20 tuning protocol
+def _last_quarters(frame, k):
+    qs = np.sort(frame["quarter_end"].unique())
+    return frame if k is None or k >= len(qs) else frame[frame["quarter_end"] >= qs[-k]]
+
+
+def _setting(g):
+    return f"{g['size']}/est{g['num_estimators']}/ctx{g['context_quarters'] or 'all'}"
+
+
+def k1_20(spec, cell, opts):
+    """Grid search on a validation block cut from the end of the context, then the test block read
+    for the pick and the default. query_tuned keeps the best grid setting on the test rows: the score
+    that tuning on query rows would report. It is measured only and drives no choice."""
+    seed = cell["seed"]
+    hist, truth, ctx, qry, is_test = panel(spec, seed)
+    pb = panel_baseline(ctx, qry, truth, is_test)
+    nv = spec["generator"]["n_test_q"]
+    qs = np.sort(ctx["quarter_end"].unique())
+    vctx, vqry = ctx[ctx["quarter_end"] < qs[-nv]], ctx[ctx["quarter_end"] >= qs[-nv]]
+    grid = [dict(g) for g in spec["grid"]]
+    val, test = {}, {}
+
+    def rmse_of(c, q, g):
+        out = kumo_panel(_last_quarters(c, g["context_quarters"]), q, g, seed)
+        return C.rmse(out["q500"], q["y"])
+
+    def validation(m):
+        with C.timed(m):
+            for g in grid:
+                val[_setting(g)] = rmse_of(vctx, vqry, g)
+        m["validation_rmse"] = dict(val)
+        m["validation_rows"] = len(vqry)
+
+    def default(m):
+        g = spec["arms"]["default"]
+        with C.timed(m):
+            test[_setting(g)] = rmse_of(ctx, qry, g)
+        m["rmse_y"] = test[_setting(g)]
+
+    def tuned(m):
+        if not val:
+            raise RuntimeError("validation arm produced no scores")
+        pick = min(val, key=val.get)
+        g = next(g for g in grid if _setting(g) == pick)
+        with C.timed(m):
+            test.setdefault(pick, rmse_of(ctx, qry, g))
+        m.update(rmse_y=test[pick], pick=pick, pick_is_default=pick == _setting(spec["arms"]["default"]),
+                 validation_rmse_of_pick=val[pick])
+
+    def query_tuned(m):
+        if not val:
+            raise RuntimeError("validation arm produced no scores")
+        with C.timed(m):
+            for g in grid:
+                test.setdefault(_setting(g), rmse_of(ctx, qry, g))
+        best = min(test, key=test.get)
+        pick = min(val, key=val.get)
+        m.update(rmse_y=test[best], best_on_test=best, test_rmse=dict(test),
+                 optimism_pct=100 * (test[pick] - test[best]) / test[pick],
+                 validation_pick_is_test_best=best == pick)
+
+    arms = {"validation": run_arm(spec["arms"]["validation"], validation),
+            "default": run_arm(spec["arms"]["default"], default),
+            "tuned": run_arm(spec["arms"]["tuned"], tuned),
+            "query_tuned": run_arm(spec["arms"]["query_tuned"], query_tuned)}
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": arms, "baseline": pb}
+
+
 REGISTRY = {"K1-00": k1_00, "K1-01": k1_01, "K1-02": k1_02, "K1-03": k1_03, "K1-04": k1_04, "K1-05": k1_05,
             "K1-06": k1_06, "K1-07": k1_07, "K1-08": k1_08, "K1-09": k1_09, "K1-10": k1_10, "K1-11": k1_11,
             "K1-12": k1_12, "K1-13": k1_13, "K1-14": k1_14, "K1-15": k1_15, "K1-16": k1_16, "K1-17": k1_17,
-            "K1-18": k1_18, "K1-19": k1_01}     # K1-19: K1-01's protocol on fresh seeds
+            "K1-18": k1_18, "K1-19": k1_01, "K1-20": k1_20}     # K1-19: K1-01's protocol on fresh seeds

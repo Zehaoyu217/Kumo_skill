@@ -1,0 +1,35 @@
+# printed by examples/panel_forecast.py when K0-09 ran it (run 20261129T135534Z-b4347c, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
+data: panel seed 0, sha 4f6616d2279ebb2c; 12 lines x 99 quarters; device mps
+context 996 rows (quarters < 84), query 192 rows (quarters 84-99)
+level target refused: 8% of the reference targets fall outside the context range [57.04, 1714]: predict a growth or ratio target and ...
+growth target: inside the context range, ok
+
+backtest, RMSE of quarterly log growth on the test block:
+  kumo (q500)        0.0058
+  line_mean          0.0156
+  ridge              0.0073
+  ridge_with_kink    0.0067
+  kumo 90% band covered 93%, 50% band 53%
+scenario gdp_growth: base +0.005 (inside), downside -0.012 (inside) the history, which spans -0.013 to +0.031
+scenario rate_change: base +0.000 (inside), downside +0.003 (inside) the history, which spans -0.005 to +0.004
+
+sign check: +1pp GDP growth moved the median up in 100% of lines (mean +0.0115); ok=True
+
+next quarter log growth by line (median and 90% band):
+      base_050  base_500  base_950  downside_050  downside_500  downside_950
+line                                                                        
+L00     0.0122    0.0227    0.0328       -0.0445       -0.0294       -0.0139
+L01     0.0077    0.0179    0.0277       -0.0307       -0.0174       -0.0039
+L02     0.0182    0.0287    0.0388       -0.0414       -0.0254       -0.0083
+L03     0.0137    0.0241    0.0342       -0.0380       -0.0230       -0.0081
+L04     0.0155    0.0258    0.0358       -0.0442       -0.0278       -0.0099
+L05     0.0036    0.0136    0.0232       -0.0284       -0.0154       -0.0027
+L06     0.0000    0.0101    0.0196       -0.0286       -0.0159       -0.0033
+L07     0.0010    0.0112    0.0208       -0.0304       -0.0173       -0.0044
+L08     0.0104    0.0208    0.0307       -0.0470       -0.0318       -0.0145
+L09     0.0173    0.0276    0.0377       -0.0338       -0.0190       -0.0036
+L10     0.0142    0.0247    0.0349       -0.0319       -0.0176       -0.0033
+L11     0.0017    0.0117    0.0213       -0.0295       -0.0167       -0.0038
+downside minus base, median: mean -0.0413, below zero for 100% of lines
+
+what this cannot tell you: no fitted coefficients or elasticities, no sign constraints; the bands are the model's quantiles, checked above on one test block only.

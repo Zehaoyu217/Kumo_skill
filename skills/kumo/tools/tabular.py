@@ -121,7 +121,7 @@ def sign_check(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: s
     up = qry.copy()
     up[driver] = up[driver] + shock
     stacked = pd.concat([base, up], ignore_index=True)
-    xc, yc, xq = tables(ctx, stacked, feats, target, overrides)
+    xc, yc, xq = tables(ctx, stacked, feats, target, overrides, device=kw.get("device", "cpu"))
     q = regress(xc, yc, xq, **kw)["q500"].to_numpy()
     delta = q[len(base):] - q[:len(base)]
     if group:
@@ -142,7 +142,7 @@ def scenario(ctx: pd.DataFrame, scenarios: dict[str, pd.DataFrame], feats, targe
     G.enforce(G.scenario_sign(frame_sha(ctx[feats + [target]]), _SIGN_CHECKS), allow)
     names = list(scenarios)
     stacked = pd.concat([scenarios[n] for n in names], ignore_index=True)
-    xc, yc, xq = tables(ctx, stacked, feats, target, overrides)
+    xc, yc, xq = tables(ctx, stacked, feats, target, overrides, device=kw.get("device", "cpu"))
     q = regress(xc, yc, xq, **kw)
     out, i = {}, 0
     for n in names:

@@ -1,0 +1,18 @@
+# printed by examples/regression.py when K0-09 ran it (run 20261129T135534Z-b4347c, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
+data: severity seed 0, sha 24414f957295ba09; 3000 rows; device mps
+severity: median 657, mean 760, 99th pct 2,216 (skewed: model log_severity)
+
+RMSE of log severity on 1,000 held-out rows:
+  kumo (q500)    0.2682
+  context_mean   0.4617
+  ridge          0.2993
+  gbm            0.2882
+  kumo 90% band covered 91%, 50% band 49%
+  band width: 1.369 for repeat claimants against 0.823 for the rest (the noise is wider for them by construction)
+
+P(severity > 1,249): mean predicted 0.097, observed 0.101
+  rows with predicted 0%-10%:  762, observed rate 0.009
+  rows with predicted 10%-30%:  114, observed rate 0.149
+  rows with predicted 30%-100%:  124, observed rate 0.621
+
+what this cannot tell you: no coefficients; the effect of one column is only visible through a sensitivity check (shock it, compare medians); the quantiles are checked here on one split.

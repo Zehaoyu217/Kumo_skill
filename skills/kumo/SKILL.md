@@ -27,6 +27,8 @@ Every line below cites the claim it rests on; the evidence is in `.specs/kumo/` 
 | Several linked tables (entities and their events) | Kumo Tabular on as-of features built from the linked tables first; Kumo Relational in process (it scored lower here) or PQL through a NIM only as a comparison | `reference/relational.md` [claim: rel-inprocess=refuted, tab-vendor-vs-gbm]
 | Any score you will report | a baseline on the same rows | `reference/backtest.md` [claim: guards-tested]
 | Why the model predicts what it does | sensitivity checks first, gradient attributions second | `reference/explain.md` [claim: tab-sensitivity-sign]
+| A new dataset: steps in order and what was learned, for a panel, a classification, a regression or one time series | the model the steps name | `reference/explore.md` and the matching script in `examples/` [claim: skill-examples-run, tab-context-more]
+| Tuning: context length, features, size, estimators, alpha | data choices first, defaults kept unless validation says otherwise | `reference/tune.md` [claim: tune-validation-beats-default=mixed, tune-query-optimism]
 | Install, memory, time, closed network, licences | | `reference/ops.md` [claim: ops-macos-install]
 
 ## Checks for every run
@@ -50,6 +52,8 @@ q = T.regress(xc, yc, xq, seed=0, device="mps")          # regression: q001..q99
 p = T.classify(xc, yc, xq, seed=0, device="mps")["1"]    # classification: P(class "1"), by label
 T.report({"auroc": a}, baseline={"auroc": b}, rows_sha=h, baseline_rows_sha=h)
 ```
+
+`examples/` has one runnable script per data type (`panel_forecast.py`, `classification.py`, `regression.py`, `timeseries.py`) and `tuning.py`, each on seeded synthetic data; `examples/output/` holds what each printed when last run, and `manual.html` is this skill laid out for people, with those outputs. [claim: skill-examples-run]
 
 The guards are `forecast_history`, `forecast_future_covariates`, `retrieval_inactive`, `seeded`, `prob_by_label`, `undated_table_columns`, `level_target`, `baseline_present`, `scenario_sign`, `explain_egress` and `pql_syntax`. [claim: guards-tested]
 

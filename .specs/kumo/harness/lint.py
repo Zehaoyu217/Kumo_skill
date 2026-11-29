@@ -13,6 +13,7 @@ Findings:
   R9            SKILL.md body over 15,000 characters
   root-md       markdown other than SKILL.md at the skill root
   frontmatter   SKILL.md lacks name or description front matter
+  manual        manual.html differs from what manual.py would write now (or its K0-09 record is stale)
 """
 from __future__ import annotations
 
@@ -89,6 +90,12 @@ def main():
     extra_md = [p.name for p in skill.glob("*.md") if p.name != "SKILL.md"]
     if extra_md:
         findings.append(f"skill root: root-md: {extra_md}")
+    import manual
+    try:
+        if not (skill / "manual.html").exists() or manual.render() != (skill / "manual.html").read_text():
+            findings.append("manual.html: stale: run build.py (it regenerates the manual)")
+    except SystemExit as error:
+        findings.append(f"manual.html: {error}")
     cap = subprocess.run([sys.executable, str(skill / "tools" / "capabilities.py"), "--check"],
                          capture_output=True, text=True)
     if cap.returncode:

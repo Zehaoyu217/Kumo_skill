@@ -17,8 +17,11 @@ $PY env_record.py && $PY run.py --all --pass first && $PY run.py --phase 1 --pas
 | `run.py` | `kb/results/<experiment>.jsonl` (append) | skips cells already recorded under the same spec hash and versions |
 | `promote.py` | `kb/results/verdicts.jsonl` (append), claim `status` | the only writer of a claim's status |
 | `build.py` | `skills/kumo/SKILL.md`, `skills/kumo/reference/*.md` | from `src/`; keeps a line only when its claims have the status it needs |
-| `lint.py` | nothing | exit 1 on an uncited or stale line, R9, root markdown, stale capability cards |
+| `manual.py` (run by `build.py`) | `skills/kumo/manual.html`, `examples/output/*.txt`, `examples/README.md` | the built skill, tool signatures (ast), claims and the K0-09 record; refuses a K0-09 record made for other example scripts |
+| `lint.py` | nothing | exit 1 on an uncited or stale line, R9, root markdown, stale capability cards, a stale manual |
 | `../../../skills/kumo/tools/capabilities.py` | `reference/capabilities.json`, `reference/limits.md` | regenerate after any package upgrade |
+
+After editing anything in `skills/kumo/examples/`, bump K0-09's `revision`, then `run.py --experiment K0-09 --pass full`, `promote.py` and `build.py`: the manual quotes only output recorded for the current scripts.
 
 First install: `uv venv --python 3.13 ~/.venvs/kumo-sdm && uv pip install --python ~/.venvs/kumo-sdm/bin/python -r requirements-tested.txt statsmodels`.
 

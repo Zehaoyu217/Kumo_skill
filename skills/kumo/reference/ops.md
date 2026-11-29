@@ -15,7 +15,9 @@
 
 ## Cost
 
-- Peak memory on macOS differed from the Linux figures by more than 25 percent on 4 of 8 bench rows, in both directions (from -38 to +35 percent); a large classification call with 10,000 context rows by 30 columns peaked at 7.2 GB. Measure on your own machine. [claim: cost-rss-platform]
+- Peak memory on macOS differed from the Linux figures by more than 25 percent on 4 of 8 bench rows, in both directions (from -38 to +60 percent); a large classification call with 10,000 context rows by 30 columns peaked at 8.9 GB. Measure on your own machine. [claim: cost-rss-platform]
+- On one CPU thread of an idle machine, a 2,000-row panel predict took 0.7 s small and 3.1 s large with 1 estimator, 5.7 s and 24.2 s with 8, under 1.8 GB; a 10,000-row by 30-column classification took 15 s small and 58 s large. [claim: cost-one-core]
+- Time grows linearly with `num_estimators` (8 cost 8.1 times 1 for small, 7.8 times for large), and large cost 3.8 to 4.4 times small. [claim: cost-linear-estimators, cost-one-core]
 
 ## Closed network
 
@@ -36,7 +38,6 @@
 
 Not verified here: stated by Nvidia, a paper or the brief, or measured without a clear verdict. Use only where it changes what you do. [claim: ops-macos-install]
 
-- One-core timings, measured with the machine oversubscribed by other jobs (load 63 then 34 on 15 cores), so K0-03 left them untested: a 2,000-row panel predict took 13 s small and 52 s large (8 estimators) under 1.8 GB; 8 estimators cost 7.3 to 8.0 times 1, and large 4.1 to 4.4 times small. Rerun K0-03 on a quiet machine. [doc: K0-03 r2 under load]
 - Weights: Kumo Tabular and Kumo Relational under OpenMDW-1.1, Kumo Forecast under Apache-2.0, code under Apache-2.0; the NIM container has separate Nvidia terms. [doc: docs.nvidia.com/sdgm]
 - A plain `pip install torch` on Linux pulled 5.7 GB of GPU libraries in the exploration chat; use the CPU-only wheel where there is no GPU. [doc: brief, chat sandbox]
 - NIM runs on A10G, L4, L40S and H100 GPUs under Linux; no published VRAM minimum was found. Measured Tabular capacity on a 24 GB L4: about 37.6 million context cells for large at 128 columns. [doc: docs.nvidia.com/sdgm]
