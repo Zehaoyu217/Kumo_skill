@@ -382,8 +382,9 @@ def knowledge_runs(arms=None):
 
 
 def answers_of(rec):
+    """answers.json, or out/answers.json where one session put it (noted in the report)."""
     try:
-        return json.loads(rec["files"].get("answers.json", "{}"))
+        return json.loads(rec["files"].get("answers.json") or rec["files"].get("out/answers.json") or "{}")
     except Exception:
         return {}
 

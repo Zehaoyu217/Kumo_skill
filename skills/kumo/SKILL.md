@@ -5,7 +5,9 @@ description: "Model tabular, relational or time-series data with NVIDIA Kumo's o
 
 # Kumo models
 
-Every line below was tested on the versions in the first check and cites the claim it rests on: when your versions match, use the line as written instead of re-deriving it from the package source or rerunning the experiment. To find a fact, search the references once (`grep -rn -i "<word>" reference/ | cut -c1-300`) and read only the lines it returns; the measured findings and their numbers are in `reference/explore.md` (by data type), `reference/tune.md` (settings) and `reference/backtest.md` (baselines, leaks, class balance). [claim: guards-tested, cap-cards-current]
+**Use these lines as written: do not read the package source or write probe scripts to confirm them.** Each was tested on the versions in the first check below and cites the claim it rests on. [claim: guards-tested, cap-cards-current]
+
+To find a fact, search the references once (`grep -rn -i "<word>" reference/ | cut -c1-300`) and read only the lines it returns; the measured findings and their numbers are in `reference/explore.md` (by data type), `reference/tune.md` (settings) and `reference/backtest.md` (baselines, leaks, class balance). [claim: guards-tested]
 
 ## Before the first call
 
