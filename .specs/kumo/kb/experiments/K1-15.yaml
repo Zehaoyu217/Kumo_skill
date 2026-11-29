@@ -1,0 +1,35 @@
+id: K1-15
+phase: 1
+needs:
+- weights
+question: In-process Kumo Relational with related tables against flat Kumo Tabular
+generator:
+  name: make_vendor_tables
+  n_vendors: 3000
+  months: 48
+  train_anchors: 2024-07-01..2025-10-01 quarterly
+  test_anchor: '2026-04-01'
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+arms:
+  relational:
+    model: KumoRelational
+    related_tables: incidents, spend, assessments
+  flat_tabular:
+    model: KumoTabular
+    task: classification
+    size: large
+    num_estimators: 4
+checks:
+- claim: rel-inprocess
+  rule:
+    type: beats
+    a: relational
+    b: flat_tabular
+    metric: auroc
+    direction: max
+  on_pass: verified
+  on_fail: refuted

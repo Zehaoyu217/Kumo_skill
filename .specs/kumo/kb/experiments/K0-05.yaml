@@ -1,0 +1,81 @@
+id: K0-05
+phase: 0
+needs: []
+question: Do the capability cards regenerate, and how do they differ from the brief?
+factors:
+  seed:
+  - 0
+arms:
+  cards: {}
+brief_limits:
+  context_by_mode:
+    debug: 100
+    fast: 1000
+    normal: 5000
+    best: 10000
+  fanout:
+    debug:
+    - 16
+    - 16
+    - 4
+    - 4
+    - 1
+    - 1
+    fast:
+    - 32
+    - 32
+    - 8
+    - 8
+    - 4
+    - 4
+    normal:
+    - 64
+    - 64
+    - 8
+    - 8
+    - 4
+    - 4
+    best:
+    - 64
+    - 64
+    - 8
+    - 8
+    - 4
+    - 4
+  max_hops: 6
+  max_tables: 15
+  server_estimators:
+  - 1
+  - 4
+  request_mib: 30
+  steps: 200
+  tabular_small_params_m: 27
+checks:
+- claim: cap-cards-current
+  rule:
+    type: all_true
+    arm: cards
+    metric: current
+  on_pass: verified
+  on_fail: refuted
+- claim: lim-pred-size
+  rule:
+    type: all_true
+    arm: cards
+    metric: pred_size_1000_200
+  on_pass: verified
+  on_fail: refuted
+- claim: ops-timesfm-licence
+  rule:
+    type: all_true
+    arm: cards
+    metric: timesfm_needs_licence
+  on_pass: verified
+  on_fail: refuted
+- claim: lim-tabular-small-params
+  rule:
+    type: all_true
+    arm: cards
+    metric: small_params_28_47m
+  on_pass: verified
+  on_fail: refuted

@@ -1,0 +1,28 @@
+id: K0-02
+phase: 0
+needs: []
+question: Do the 8 reference queries parse and the 2 malformed ones fail?
+revision: 2
+revision_note: "r1 cut the client error to 160 characters before searching it for /v1/health, so health_first read false; r2 searches the full message"
+factors:
+  seed:
+  - 0
+arms:
+  parser: {}
+  client_health_first:
+    probe: malformed and valid query against an unreachable URL fail identically at the health check
+checks:
+- claim: api-pql-grammar
+  rule:
+    type: all_true
+    arm: parser
+    metric: all_expected
+  on_pass: verified
+  on_fail: refuted
+- claim: api-pql-health-first
+  rule:
+    type: all_true
+    arm: client_health_first
+    metric: health_first
+  on_pass: verified
+  on_fail: refuted

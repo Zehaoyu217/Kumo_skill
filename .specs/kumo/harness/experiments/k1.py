@@ -1,0 +1,703 @@
+"""Phase 1: real weights, in process. Each function returns
+{"data_sha", "arms": {arm: {"arm", "metrics", "warnings", "error"}}, "baseline"}.
+
+opts: {"pass": "first"|"full"}. First pass uses size="small" for every arm whose size is not the
+factor under test (size_fixed); the runner limits seeds.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+HARNESS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(HARNESS))
+sys.path.insert(0, str(HARNESS.parents[2] / "skills" / "kumo" / "tools"))
+import baselines as B  # noqa: E402
+import generators as GEN  # noqa: E402
+import guards  # noqa: E402
+import kb  # noqa: E402
+from experiments import common as C  # noqa: E402
+
+PANEL_OV = {"line": "categorical", "qtr": "categorical"}
+TRAIN_ANCHORS = pd.date_range("2024-07-01", "2025-10-01", freq="QS")
+TEST_ANCHOR = pd.Timestamp("2026-04-01")
+
+
+def arm_cfg(spec, name, opts):
+    a = dict(spec["arms"][name])
+    if "size" in a and not a.get("size_fixed") and opts["pass"] == "first":
+        a["size"] = "small"
+    return a
+
+
+def run_arm(cfg, fn):
+    res = {"arm": cfg, "metrics": {}, "warnings": [], "error": None}
+    try:
+        with C.caught(res["warnings"]):
+            fn(res["metrics"])
+    except Exception as error:  # a failed call is recorded and scored as a loss
+        res["error"] = f"{type(error).__name__}: {str(error)[:900]}"
+    return res
+
+
+def fixed(cfg, metrics):
+    return {"arm": cfg, "metrics": metrics, "warnings": [], "error": None}
+
+
+def panel(spec, seed, extra=None):
+    g = spec["generator"]
+    hist, truth = GEN.make_macro_panel(n_lines=g["n_lines"], n_q=g["n_q"], seed=seed)
+    if extra:
+        extra(hist, truth, np.random.default_rng(1000 + seed))
+    ctx, qry, is_test = GEN.split_panel(hist, n_test_q=g["n_test_q"])
+    return hist, truth, ctx, qry, is_test
+
+
+def kumo_panel(ctx, qry, a, seed, feats=None, target="y", one_frame=True):
+    feats = feats or GEN.FEATS
+    enc = C.tables_one_frame if one_frame else C.tables_two_frames
+    xc, yc, xq = enc(ctx, qry, feats, target, PANEL_OV)
+    return C.regress(xc, yc, xq, size=a["size"], num_estimators=a["num_estimators"], seed=seed)
+
+
+def score_panel(m, q, y, point="q500"):
+    y = np.asarray(y, float)
+    m["rmse_y"] = C.rmse(q[point], y)
+    m["coverage_90"] = float(np.mean((q["q050"] <= y) & (y <= q["q950"])))
+    m["coverage_50"] = float(np.mean((q["q250"] <= y) & (y <= q["q750"])))
+    m["peak_rss_gb"] = round(C.peak_rss_gb(), 3)
+
+
+def panel_baseline(ctx, qry, truth, is_test):
+    return B.panel_baselines(ctx, qry, truth["y_mean"][is_test])
+
+
+# ---------------------------------------------------------------- K1-00 install smoke
+def k1_00(spec, cell, opts):
+    import sdm
+    from sdm.evaluation import to_class_indices
+    from sklearn.datasets import load_breast_cancer, load_diabetes
+    arms = {}
+
+    def bc(m):
+        df = load_breast_cancer(as_frame=True).frame
+        t = sdm.TableTensor.from_pandas(df=df, stypes=sdm.infer_stypes(df, overrides={"target": "categorical"}),
+                                        device=C.DEVICE)
+        ctx, qry = t[:300], t[300:]
+        model = C.model("KumoTabular", task="classification", size="small")
+        with C.timed(m):
+            probs = model(x_context=ctx.drop_columns("target"), y_context=ctx["target"],
+                          x_query=qry.drop_columns("target"), num_estimators=8, generator=C.gen(0))
+        scores, labels = to_class_indices(probs, qry["target"])
+        m.update(accuracy=float((scores.argmax(dim=-1) == labels).float().mean()), nvidia_accuracy=0.974,
+                 query_rows=int(labels.shape[0]), used_to_class_indices=True)
+
+    def diab(m):
+        df = load_diabetes(as_frame=True).frame
+        t = sdm.TableTensor.from_pandas(df, stypes=sdm.infer_stypes(df), device=C.DEVICE)
+        ctx, qry = t[:300], t[300:]
+        model = C.model("KumoTabular", task="regression", size="small")
+        with C.timed(m):
+            q = model(x_context=ctx.drop_columns("target"), y_context=ctx["target"],
+                      x_query=qry.drop_columns("target"), generator=C.gen(0))
+        med = q["q500"].numerical.squeeze(-1)
+        m.update(mae=float((med - qry["target"].numerical.squeeze(-1)).abs().mean()), nvidia_mae=41.23,
+                 query_rows=int(med.shape[0]))
+
+    arms["breast_cancer"] = run_arm(spec["arms"]["breast_cancer"], bc)
+    arms["diabetes"] = run_arm(spec["arms"]["diabetes"], diab)
+    s = spec["arms"]["summary"]
+    acc = arms["breast_cancer"]["metrics"].get("accuracy")
+    mae = arms["diabetes"]["metrics"].get("mae")
+    ok = acc is not None and mae is not None and acc >= s["accuracy_min"] and abs(mae / 41.23 - 1) <= s["mae_rel_tol"]
+    arms["summary"] = fixed(s, {"smoke_pass": bool(ok), "accuracy": acc, "mae": mae,
+                                "mae_rel_diff": None if mae is None else round(mae / 41.23 - 1, 4)})
+    return {"data_sha": None, "arms": arms, "baseline": {"nvidia_accuracy": 0.974, "nvidia_mae": 41.23}}
+
+
+# ---------------------------------------------------------------- panel experiments
+def k1_01(spec, cell, opts):
+    seed = cell["seed"]
+    hist, truth, ctx, qry, is_test = panel(spec, seed)
+    pb = panel_baseline(ctx, qry, truth, is_test)
+    a = arm_cfg(spec, "kumo", opts)
+
+    def kumo(m):
+        with C.timed(m):
+            q = kumo_panel(ctx, qry, a, seed)
+        score_panel(m, q, qry["y"], a["point"])
+
+    arms = {"kumo": run_arm(a, kumo)}
+    for b in ("ridge_linear", "ridge_with_kink", "oracle"):
+        arms[b] = fixed(spec["arms"][b], {"rmse_y": pb[b]})
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": arms, "baseline": pb}
+
+
+def k1_02(spec, cell, opts):
+    seed = cell["seed"]
+
+    def add_level(hist, truth, rng):
+        hist["lrev"] = np.log(hist["revenue"])
+        hist["lrev_lag1"] = hist.groupby("line")["lrev"].shift(1)
+
+    hist, truth, ctx, qry, is_test = panel(spec, seed, add_level)
+    pb = panel_baseline(ctx, qry, truth, is_test)
+    ag, al = arm_cfg(spec, "growth", opts), arm_cfg(spec, "level", opts)
+
+    def growth(m):
+        with C.timed(m):
+            q = kumo_panel(ctx, qry, ag, seed)
+        m["rmse_y"] = C.rmse(q["q500"], qry["y"])
+
+    def level(m):
+        feats = GEN.FEATS + ["lrev_lag1"]
+        g = guards.level_target(ctx["lrev"], qry["lrev"])
+        m["guard_fired"] = not g["ok"]
+        m["level_outside_context_share"] = float(np.mean((qry["lrev"] < ctx["lrev"].min()) |
+                                                         (qry["lrev"] > ctx["lrev"].max())))
+        with C.timed(m):
+            q = kumo_panel(ctx, qry, al, seed, feats=feats, target="lrev")
+        growth_hat = q["q500"].to_numpy() - qry["lrev_lag1"].to_numpy()
+        m["rmse_y"] = C.rmse(growth_hat, qry["y"])
+        m["rmse_level"] = C.rmse(q["q500"], qry["lrev"])
+
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]),
+            "arms": {"growth": run_arm(ag, growth), "level": run_arm(al, level)}, "baseline": pb}
+
+
+def k1_03(spec, cell, opts):
+    seed = cell["seed"]
+    hist, truth, ctx, qry, is_test = panel(spec, seed)
+    pb = panel_baseline(ctx, qry, truth, is_test)
+    ap, asp = arm_cfg(spec, "pooled", opts), arm_cfg(spec, "split", opts)
+
+    def pooled(m):
+        with C.timed(m):
+            q = kumo_panel(ctx, qry, ap, seed)
+        m["rmse_y"] = C.rmse(q["q500"], qry["y"])
+
+    def split(m):
+        feats = [f for f in GEN.FEATS if f != "line"]
+        pred = np.full(len(qry), np.nan)
+        with C.timed(m):
+            for line in qry["line"].unique():
+                ci, qi = ctx["line"] == line, (qry["line"] == line).to_numpy()
+                xc, yc, xq = C.tables_one_frame(ctx[ci], qry[qi], feats, "y", {"qtr": "categorical"})
+                pred[qi] = C.regress(xc, yc, xq, size=asp["size"], num_estimators=asp["num_estimators"],
+                                     seed=seed)["q500"].to_numpy()
+        m["rmse_y"] = C.rmse(pred, qry["y"])
+
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]),
+            "arms": {"pooled": run_arm(ap, pooled), "split": run_arm(asp, split)}, "baseline": pb}
+
+
+def k1_04(spec, cell, opts):
+    seed = cell["seed"]
+    hist, truth, ctx, qry, is_test = panel(spec, seed)
+    a = arm_cfg(spec, "kumo", opts)
+    lines = sorted(qry["line"].unique())
+    b = dict(zip([f"L{i:02d}" for i in range(len(truth["b"]))], truth["b"]))
+    d = dict(zip([f"L{i:02d}" for i in range(len(truth["d"]))], truth["d"]))
+
+    def kumo(m):
+        blocks = {"base": qry, "gdp_up": qry.assign(gdp_g=qry["gdp_g"] + 0.01),
+                  "gdp_down": qry.assign(gdp_g=qry["gdp_g"] - 0.01),
+                  "vol_20": qry.assign(equity_vol=0.20), "vol_40": qry.assign(equity_vol=0.40)}
+        stacked = pd.concat(blocks.values(), ignore_index=True)
+        with C.timed(m):
+            q = kumo_panel(ctx, stacked, a, seed)["q500"].to_numpy()
+        n = len(qry)
+        out = {k: q[i * n:(i + 1) * n] for i, k in enumerate(blocks)}
+        ln = qry["line"].to_numpy()
+        mean_by_line = lambda v: pd.Series(v).groupby(ln).mean()
+        d_up = mean_by_line(out["gdp_up"] - out["base"])
+        d_dn = mean_by_line(out["gdp_down"] - out["base"])
+        d_vol = mean_by_line(out["vol_40"] - out["vol_20"])
+        signs = []
+        for l in lines:
+            signs += [np.sign(d_up[l]) == np.sign(b[l]), np.sign(d_dn[l]) == -np.sign(b[l]),
+                      np.sign(d_vol[l]) == -1]
+        b_hat = (d_up - d_dn) / 0.02
+        d_hat = -d_vol / (0.40 - GEN.VOL_KINK)
+        m.update(sign_share=float(np.mean(signs)),
+                 sign_share_gdp=float(np.mean([np.sign(d_up[l]) == np.sign(b[l]) for l in lines])),
+                 sign_share_vol=float(np.mean([d_vol[l] < 0 for l in lines])),
+                 slope_rel_err_b=float(np.mean([abs(b_hat[l] - b[l]) / abs(b[l]) for l in lines])),
+                 slope_rel_err_d=float(np.mean([abs(d_hat[l] - d[l]) / abs(d[l]) for l in lines])),
+                 b_hat_mean=float(b_hat.mean()), b_true_mean=float(np.mean(list(b.values()))),
+                 d_hat_mean=float(d_hat.mean()), d_true_mean=float(np.mean(list(d.values()))))
+
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": {"kumo": run_arm(a, kumo)}, "baseline": None}
+
+
+def k1_05(spec, cell, opts):
+    seed = cell["seed"]
+
+    def golden(hist, truth, rng):
+        hist["golden"] = truth["y_mean"] + rng.normal(0, 0.002, len(hist))
+
+    hist, truth, ctx, qry, is_test = panel(spec, seed, golden)
+    pb = panel_baseline(ctx, qry, truth, is_test)
+    ap, ag = arm_cfg(spec, "plain", opts), arm_cfg(spec, "golden", opts)
+    res = {}
+
+    def plain(m):
+        with C.timed(m):
+            q = kumo_panel(ctx, qry, ap, seed)
+        m["rmse_y"] = C.rmse(q["q500"], qry["y"])
+        m["gap_to_oracle"] = m["rmse_y"] - pb["oracle"]
+        res["gap"] = m["gap_to_oracle"]
+
+    def gold(m):
+        with C.timed(m):
+            q = kumo_panel(ctx, qry, ag, seed, feats=GEN.FEATS + ["golden"])
+        m["rmse_y"] = C.rmse(q["q500"], qry["y"])
+        m["gap_to_oracle"] = m["rmse_y"] - pb["oracle"]
+        g0 = res.get("gap")
+        m["gap_closed_share"] = None if not g0 or g0 <= 0 else float((g0 - m["gap_to_oracle"]) / g0)
+
+    arms = {"plain": run_arm(ap, plain)}
+    arms["golden"] = run_arm(ag, gold)
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": arms, "baseline": pb}
+
+
+def k1_06(spec, cell, opts):
+    seed = cell["seed"]
+    hist, truth, ctx, qry, is_test = panel(spec, seed)
+    a = arm_cfg(spec, "kumo", opts)
+
+    def kumo(m):
+        with C.timed(m):
+            q = kumo_panel(ctx, qry, a, seed)
+        score_panel(m, q, qry["y"])
+        m["coverage_90_abs_err"] = abs(m["coverage_90"] - 0.90)
+        m["coverage_50_abs_err"] = abs(m["coverage_50"] - 0.50)
+        m["pit_hist_10"] = np.histogram(C.pit(q, qry["y"]), bins=10, range=(0, 1))[0].tolist()
+
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": {"kumo": run_arm(a, kumo)}, "baseline": None}
+
+
+def k1_07(spec, cell, opts):
+    seed = cell["seed"]
+    hist, truth, ctx, qry, is_test = panel(spec, seed)
+    pb = panel_baseline(ctx, qry, truth, is_test)
+    xc, yc, xq = C.tables_one_frame(ctx, qry, GEN.FEATS, "y", PANEL_OV)
+    arms = {}
+    for name in spec["arms"]:
+        a = arm_cfg(spec, name, opts)
+
+        def f(m, a=a):
+            with C.timed(m):
+                q = C.regress(xc, yc, xq, size=a["size"], num_estimators=a["num_estimators"], seed=seed)
+            m["rmse_y"] = C.rmse(q["q500"], qry["y"])
+
+        arms[name] = run_arm(a, f)
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": arms, "baseline": pb}
+
+
+def k1_08(spec, cell, opts):
+    seed = cell["seed"]
+    hist, truth, ctx, qry, is_test = panel(spec, seed)
+    pb = panel_baseline(ctx, qry, truth, is_test)
+    xc, yc, xq = C.tables_one_frame(ctx, qry, GEN.FEATS, "y", PANEL_OV)
+    arms = {}
+    for name in ("small", "medium", "large"):
+        a = arm_cfg(spec, name, opts)
+
+        def f(m, a=a):
+            with C.timed(m):
+                q = C.regress(xc, yc, xq, size=a["size"], num_estimators=a["num_estimators"], seed=seed)
+            m["rmse_y"] = C.rmse(q["q500"], qry["y"])
+            m["process_peak_rss_gb"] = round(C.peak_rss_gb(), 3)   # cumulative: arms run small -> large
+            mdl = C.model("KumoTabular", task="regression", size=a["size"])
+            m["parameters"] = int(sum(p.numel() for p in mdl.parameters()))
+
+        arms[name] = run_arm(a, f)
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": arms, "baseline": pb}
+
+
+def k1_09(spec, cell, opts):
+    seed = cell["seed"]
+    hist, truth, ctx, qry, is_test = panel(spec, seed)
+    pb = panel_baseline(ctx, qry, truth, is_test)
+    quarters = np.sort(ctx["quarter_end"].unique())
+    arms = {}
+    for name in spec["arms"]:
+        a = arm_cfg(spec, name, opts)
+        k = a["context_quarters"]
+        sub = ctx[ctx["quarter_end"] >= quarters[-k]] if k < len(quarters) else ctx
+
+        def f(m, a=a, sub=sub):
+            with C.timed(m):
+                q = kumo_panel(sub, qry, a, seed)
+            m["rmse_y"] = C.rmse(q["q500"], qry["y"])
+            m["context_rows"] = len(sub)
+
+        arms[name] = run_arm(a, f)
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": arms, "baseline": pb}
+
+
+def k1_17(spec, cell, opts):
+    seed = cell["seed"]
+    hist, truth, ctx, qry, is_test = panel(spec, seed)
+    pb = panel_baseline(ctx, qry, truth, is_test)
+    arms = {}
+    for name, one in (("one_frame", True), ("two_frames", False)):
+        a = arm_cfg(spec, name, opts)
+
+        def f(m, a=a, one=one):
+            with C.timed(m):
+                q = kumo_panel(ctx, qry, a, seed, one_frame=one)
+            m["rmse_y"] = C.rmse(q["q500"], qry["y"])
+
+        arms[name] = run_arm(a, f)
+    return {"data_sha": kb.data_sha(ctx[GEN.FEATS + ["y"]]), "arms": arms, "baseline": pb}
+
+
+# ---------------------------------------------------------------- vendor experiments
+def vendors(spec, seed):
+    g = spec["generator"]
+    return GEN.make_vendor_tables(n_vendors=g["n_vendors"], months=g["months"], seed=seed)
+
+
+def vendor_classify(tr, te, a, seed, drop=("vendor_id", "anchor")):
+    cols = [c for c in tr.columns if c not in drop]
+    both = pd.concat([tr[cols], te[cols]], ignore_index=True)
+    both["y"] = both["y"].astype(int)
+    feats = [c for c in cols if c != "y"]
+    xc, yc, xq = C.tables_one_frame(both.iloc[:len(tr)], both.iloc[len(tr):], feats, "y", {"y": "categorical"})
+    return C.classify(xc, yc, xq, size=a["size"], num_estimators=a["num_estimators"], seed=seed)
+
+
+def k1_10(spec, cell, opts):
+    seed = cell["seed"]
+    tabs = vendors(spec, seed)
+    gbm = B.vendor_gbm_baseline(tabs, TRAIN_ANCHORS, TEST_ANCHOR, leak=False, seed=seed)
+    tr, te = B.vendor_frame(tabs, TRAIN_ANCHORS), B.vendor_frame(tabs, [TEST_ANCHOR])
+    a = arm_cfg(spec, "kumo", opts)
+
+    def kumo(m):
+        with C.timed(m):
+            p = vendor_classify(tr, te, a, seed)
+        m.update(B.binary_scores(te["y"].to_numpy(), p), n_context=len(tr), n_query=len(te))
+
+    return {"data_sha": kb.data_sha(tr), "arms": {"kumo": run_arm(a, kumo), "gbm": fixed(spec["arms"]["gbm"], gbm)},
+            "baseline": {"gbm": gbm}}
+
+
+VENDOR_SOURCES = {"inc_90d": "incidents", "inc_180d": "incidents", "inc_365d": "incidents",
+                  "inc_high_365d": "incidents", "days_since_inc": "incidents", "spend_180d": "spend",
+                  "last_score": "assessments", "tier": "vendors", "category": "vendors", "country": "vendors",
+                  "current_risk_rating": "vendors"}
+VENDOR_TABLES = {"vendors": {"time_column": None, "primary_key": "vendor_id"},
+                 "incidents": {"time_column": "opened_at", "primary_key": "incident_id", "keys": ["vendor_id"]},
+                 "spend": {"time_column": "invoice_date", "primary_key": "invoice_id", "keys": ["vendor_id"]},
+                 "assessments": {"time_column": "assessed_at", "primary_key": "assessment_id", "keys": ["vendor_id"]}}
+STATIC_OK = {"tier": "set at onboarding", "category": "set at onboarding", "country": "set at onboarding"}
+
+
+def k1_11(spec, cell, opts):
+    seed = cell["seed"]
+    tabs = vendors(spec, seed)
+    arms, base = {}, {}
+    for name, leak in (("clean", False), ("leaking", True)):
+        a = arm_cfg(spec, name, opts)
+        tr, te = B.vendor_frame(tabs, TRAIN_ANCHORS, leak), B.vendor_frame(tabs, [TEST_ANCHOR], leak)
+        base[name] = B.vendor_gbm_baseline(tabs, TRAIN_ANCHORS, TEST_ANCHOR, leak=leak, seed=seed)
+
+        def f(m, a=a, tr=tr, te=te):
+            feats = {c: VENDOR_SOURCES[c] for c in tr.columns if c in VENDOR_SOURCES}
+            g = guards.undated_table_columns(feats, VENDOR_TABLES, STATIC_OK)
+            m["guard_fired"] = not g["ok"]
+            m["guard_message"] = g["message"][:200]
+            with C.timed(m):
+                p = vendor_classify(tr, te, a, seed)
+            m.update(B.binary_scores(te["y"].to_numpy(), p))
+
+        arms[name] = run_arm(a, f)
+    clean, leaky = arms["clean"]["metrics"].get("auroc"), arms["leaking"]["metrics"].get("auroc")
+    if clean is not None and leaky is not None:
+        arms["leaking"]["metrics"]["auroc_inflation"] = leaky - clean
+    return {"data_sha": None, "arms": arms, "baseline": {"gbm_clean": base["clean"], "gbm_leaking": base["leaking"]}}
+
+
+def k1_12(spec, cell, opts):
+    from sklearn.isotonic import IsotonicRegression
+    seed = cell["seed"]
+    tabs = vendors(spec, seed)
+    ctx = B.vendor_frame(tabs, TRAIN_ANCHORS[:-1])
+    cal = B.vendor_frame(tabs, [TRAIN_ANCHORS[-1]])
+    te = B.vendor_frame(tabs, [TEST_ANCHOR])
+    rng = np.random.default_rng(seed)
+    arms = {}
+    for name in ("natural", "oversampled"):
+        a = arm_cfg(spec, name, opts)
+        c = ctx
+        if name == "oversampled":
+            pos, neg = ctx[ctx["y"]], ctx[~ctx["y"]]
+            need = int(round(a["positive_share"] * len(neg) / (1 - a["positive_share"])))
+            c = pd.concat([neg, pos.sample(need, replace=True, random_state=seed)], ignore_index=True)
+            c = c.sample(frac=1.0, random_state=seed).reset_index(drop=True)
+
+        def f(m, a=a, c=c):
+            q = pd.concat([cal, te], ignore_index=True)
+            with C.timed(m):
+                p = vendor_classify(c, q, a, seed)
+            p_cal, p_te = p[:len(cal)], p[len(cal):]
+            y_te, y_cal = te["y"].to_numpy().astype(float), cal["y"].to_numpy().astype(float)
+            iso = IsotonicRegression(out_of_bounds="clip").fit(p_cal, y_cal)
+            m.update(B.binary_scores(te["y"].to_numpy(), p_te), context_positive_share=float(c["y"].mean()),
+                     mean_pred=float(p_te.mean()), brier=float(np.mean((p_te - y_te) ** 2)),
+                     brier_isotonic=float(np.mean((iso.predict(p_te) - y_te) ** 2)))
+
+        arms[name] = run_arm(a, f)
+    return {"data_sha": kb.data_sha(ctx), "arms": arms, "baseline": None}
+
+
+def k1_15(spec, cell, opts):
+    """In-process KumoRelational: sampled related tables, against flat Kumo Tabular on the same anchors."""
+    import sdm
+    import torch
+    seed = cell["seed"]
+    tabs = vendors(spec, seed)
+    anchors = TRAIN_ANCHORS[-3:]          # pretraining scope: up to 10,000 context examples
+    tr, te = B.vendor_frame(tabs, anchors), B.vendor_frame(tabs, [TEST_ANCHOR])
+    arms = {}
+    af = arm_cfg(spec, "flat_tabular", opts)
+
+    def flat(m):
+        with C.timed(m):
+            p = vendor_classify(tr, te, af, seed)
+        m.update(B.binary_scores(te["y"].to_numpy(), p), n_context=len(tr))
+
+    arms["flat_tabular"] = run_arm(af, flat)
+    ar = dict(spec["arms"]["relational"])
+
+    def rel(m):
+        def tt(df, stypes):
+            return sdm.TableTensor.from_pandas(df=df.reset_index(drop=True), stypes=stypes, device=C.DEVICE)
+        v = tabs["vendors"].drop(columns=["current_risk_rating"])
+        data = sdm.RelationalData(
+            tables={"vendors": tt(v, sdm.infer_stypes(v, overrides={"vendor_id": "id"})),
+                    "incidents": tt(tabs["incidents"], sdm.infer_stypes(tabs["incidents"], overrides={
+                        "vendor_id": "id", "incident_id": "id"})),
+                    "spend": tt(tabs["spend"], sdm.infer_stypes(tabs["spend"], overrides={
+                        "vendor_id": "id", "invoice_id": "id"})),
+                    "assessments": tt(tabs["assessments"], sdm.infer_stypes(tabs["assessments"], overrides={
+                        "vendor_id": "id", "assessment_id": "id"}))},
+            relationships=[{"left_table": t, "left_columns": "vendor_id", "right_table": "vendors",
+                            "right_columns": "vendor_id"} for t in ("incidents", "spend", "assessments")])
+        sampler = sdm.relational.RelationalSampler(data, time_columns={
+            "incidents": "opened_at", "spend": "invoice_date", "assessments": "assessed_at"})
+        link = {"task_columns": "vendor_id", "table": "vendors", "table_columns": "vendor_id"}
+
+        def task(frame):
+            df = frame[["vendor_id", "anchor", "y"]].copy()
+            df["y"] = df["y"].astype(int)
+            t = tt(df, sdm.infer_stypes(df, overrides={"vendor_id": "id", "y": "categorical"}))
+            return sampler.sample(t, link, num_neighbors=[64], task_time_column="anchor")
+
+        with C.timed(m):
+            sc, sq = task(tr), task(te.assign(y=False))
+            model = C.model("KumoRelational", task="classification")
+            with torch.no_grad():
+                out = model(x_context=sc.task_table.drop_columns("y"), y_context=sc.task_table[:, "y"],
+                            x_query=sq.task_table.drop_columns("y"),
+                            related_context_tables=sc.related_tables, related_query_tables=sq.related_tables,
+                            num_estimators=1, generator=C.gen(seed))
+        p = out.to_arrow().to_pandas()["1"].to_numpy()
+        m.update(B.binary_scores(te["y"].to_numpy(), p), n_context=len(tr))
+
+    arms["relational"] = run_arm(ar, rel)
+    gbm = B.vendor_gbm_baseline(tabs, anchors, TEST_ANCHOR, leak=False, seed=seed)
+    return {"data_sha": kb.data_sha(tr), "arms": arms, "baseline": {"gbm_same_anchors": gbm}}
+
+
+# ---------------------------------------------------------------- forecasting
+def weekly(spec, seed):
+    return GEN.make_weekly_series(n_weeks=spec["generator"]["n_weeks"], seed=seed)
+
+
+ORIGINS = [587 + 13 * k for k in range(8)]
+H = 13
+
+
+def kf_forecast(y, x, alpha, cc, horizon=H, x_future=None):
+    import torch
+    m = C.model("KumoForecast", cross_channel=cc)
+    xc = torch.tensor(np.asarray(x, np.float32).reshape(len(y), -1))
+    yc = torch.tensor(np.asarray(y, np.float32).reshape(-1, 1))
+    xq = torch.empty(horizon, 0) if x_future is None else torch.tensor(np.asarray(x_future, np.float32).reshape(horizon, -1))
+    with torch.no_grad():
+        out = m(x_context=xc, y_context=yc, x_query=xq, alpha=alpha, k=64)
+    return out.numerical.cpu().numpy()[:, 0]
+
+
+def k1_13(spec, cell, opts):
+    from statsmodels.tsa.holtwinters import ExponentialSmoothing
+    seed = cell["seed"]
+    df, truth = weekly(spec, seed)
+    y, x = df["y"].to_numpy(), df["backlog"].to_numpy()
+    scale = {o: float(np.mean(np.abs(y[52:o] - y[:o - 52]))) for o in ORIGINS}
+    arms = {}
+
+    def mase(pred_fn):
+        errs = []
+        for o in ORIGINS:
+            errs.append(float(np.mean(np.abs(pred_fn(o) - y[o:o + H]))) / scale[o])
+        return float(np.mean(errs))
+
+    for name, a in spec["arms"].items():
+        if name == "covariate_probe":
+            continue
+        if a.get("model") == "KumoForecast":
+            def f(m, a=a):
+                g = guards.retrieval_inactive(a["alpha"], ORIGINS[0], H)
+                m["retrieval_guard_ok"] = g["ok"]
+                with C.timed(m):
+                    m["mase"] = mase(lambda o: kf_forecast(y[:o], x[:o], a["alpha"], a["cross_channel"]))
+        elif name == "seasonal_naive":
+            def f(m):
+                m["mase"] = mase(lambda o: y[o - 52:o - 52 + H])
+        else:
+            def f(m):
+                def ets(o):
+                    fit = ExponentialSmoothing(y[:o], trend="add", seasonal="add", seasonal_periods=52).fit()
+                    return fit.forecast(H)
+                with C.timed(m):
+                    m["mase"] = mase(ets)
+        arms[name] = run_arm(dict(a), f)
+
+    def probe(m):
+        o = ORIGINS[0]
+        perm = np.random.default_rng(seed).permutation(x[:o])
+        diffs = {}
+        for cc in (True, False):
+            f1 = kf_forecast(y[:o], x[:o], 1.0, cc)
+            f2 = kf_forecast(y[:o], perm, 1.0, cc)
+            diffs[cc] = float(np.max(np.abs(f1 - f2)))
+        m.update(max_diff_cross_channel_on=diffs[True], max_diff_cross_channel_off=diffs[False],
+                 matters_only_with_cross_channel=diffs[False] < 1e-6 and diffs[True] > 1e-6)
+
+    arms["covariate_probe"] = run_arm(dict(spec["arms"]["covariate_probe"]), probe)
+    return {"data_sha": kb.data_sha(df), "arms": arms,
+            "baseline": {"seasonal_naive": arms["seasonal_naive"]["metrics"].get("mase"),
+                         "ets": arms["ets"]["metrics"].get("mase")}}
+
+
+def k1_14(spec, cell, opts):
+    import torch
+    seed = cell["seed"]
+    df, truth = weekly(spec, seed)
+    y, x = df["y"].to_numpy(), df["backlog"].to_numpy()
+    o = 600
+    base_path = x[o:o + H]
+    shock = 2 * float(np.std(x[:o]))
+    shocked = base_path + shock
+    expected = truth["beta"] * shock                       # effect from step lead + 1 onward
+    later = slice(truth["lead"], H)
+    arms = {}
+
+    def chronos(m):
+        c2 = C.model("Chronos2")
+        t = lambda a: torch.tensor(np.asarray(a, np.float32).reshape(len(a), -1))
+        with torch.no_grad():
+            fb = c2(x_context=t(x[:o]), y_context=t(y[:o]), x_query=t(base_path)).to_arrow().to_pandas()
+            fs = c2(x_context=t(x[:o]), y_context=t(y[:o]), x_query=t(shocked)).to_arrow().to_pandas()
+        med = [c for c in fb.columns if c.endswith("__q50")][0]
+        delta = float(np.mean(fs[med].to_numpy()[later] - fb[med].to_numpy()[later]))
+        m.update(mean_shift_after_lead=delta, expected_shift=expected, moved_true_direction=delta > 0,
+                 shift_share_of_expected=delta / expected)
+
+    def kumo(m):
+        fb = kf_forecast(y[:o], x[:o], 1.0, True, x_future=base_path)
+        fs = kf_forecast(y[:o], x[:o], 1.0, True, x_future=shocked)
+        diff = float(np.max(np.abs(fs - fb)))
+        m.update(max_abs_shift=diff, expected_shift=expected, unmoved=diff < 1e-6)
+
+    arms["chronos2"] = run_arm(dict(spec["arms"]["chronos2"]), chronos)
+    arms["kumo_forecast"] = run_arm(dict(spec["arms"]["kumo_forecast"]), kumo)
+    return {"data_sha": kb.data_sha(df), "arms": arms, "baseline": None}
+
+
+# ---------------------------------------------------------------- explanation
+def k1_16(spec, cell, opts):
+    import torch
+    from sdm.explain import GradientExplainer
+    seed = cell["seed"]
+    noise = [f"noise_{i}" for i in range(1, spec["generator"]["noise_columns"] + 1)]
+
+    def add_noise(hist, truth, rng):
+        for c in noise:
+            hist[c] = rng.normal(0, 1, len(hist))
+
+    hist, truth, ctx, qry, is_test = panel(spec, seed, add_noise)
+    a = dict(spec["arms"]["kumo"])
+    feats = GEN.FEATS + noise
+
+    def f(m):
+        xc, yc, xq = C.tables_one_frame(ctx, qry, feats, "y", PANEL_OV)
+        mdl = C.model("KumoTabular", task="regression", size=a["size"])
+        with C.timed(m):
+            res = GradientExplainer().explain(mdl, xq[:a["query_rows"]], x_context=xc[:a["context_rows"]],
+                                              y_context=yc[:a["context_rows"]], generator=C.gen(seed))
+        attr = res[0] if isinstance(res, tuple) else res
+        names = _attr_names(res, xq)
+        arr = attr.numerical if hasattr(attr, "numerical") else attr
+        arr = arr.detach().cpu().numpy() if hasattr(arr, "detach") else np.asarray(arr)
+        imp = np.abs(arr).reshape(-1, arr.shape[-1]).mean(axis=0)
+        order = [names[i] for i in np.argsort(-imp)] if names else []
+        m.update(attribution_shape=list(arr.shape), feature_order=order, names_source=_attr_names.source,
+                 importance={n: float(v) for n, v in zip(names or [], imp)})
+        if names and "gdp_g" in names:
+            m["noise_below_gdp_g"] = all(order.index(c) > order.index("gdp_g") for c in noise)
+            m["gdp_g_rank"] = order.index("gdp_g") + 1
+            m["best_noise_rank"] = min(order.index(c) for c in noise) + 1
+
+    return {"data_sha": kb.data_sha(ctx[feats + ["y"]]), "arms": {"kumo": run_arm(a, f)}, "baseline": None}
+
+
+def _attr_names(res, xq):
+    """Feature names for the attribution's last axis, from the result when it carries them."""
+    _attr_names.source = None
+    if isinstance(res, tuple):
+        for part in res[1:]:
+            if isinstance(part, (list, tuple)) and part and all(isinstance(s, str) for s in part):
+                _attr_names.source = "explainer result"
+                return list(part)
+    attr = res[0] if isinstance(res, tuple) else res
+    if hasattr(attr, "columns") and isinstance(attr.columns, dict):
+        names = [c for group in attr.columns.values() for c in group]
+        if names:
+            _attr_names.source = "attribution TableTensor.columns"
+            return names
+    return None
+
+
+# ---------------------------------------------------------------- ops
+def k1_18(spec, cell, opts):
+    code = ("import sdm; "
+            "sdm.models.KumoTabular(task='regression', size='small'); print('ok KumoTabular small'); "
+            "sdm.models.KumoTabular(task='regression', size='large'); print('ok KumoTabular large'); "
+            "sdm.models.KumoForecast(); print('ok KumoForecast'); "
+            "sdm.models.Chronos2(); print('ok Chronos2')")
+
+    def f(m):
+        p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600,
+                           env={**os.environ, "HF_HUB_OFFLINE": "1"})
+        loaded = [x[3:] for x in p.stdout.splitlines() if x.startswith("ok ")]
+        m.update(loaded=loaded, all_loaded=p.returncode == 0 and len(loaded) == 4,
+                 stderr_tail=p.stderr.strip().splitlines()[-1][:300] if p.returncode else "")
+
+    return {"data_sha": None, "arms": {"offline": run_arm(dict(spec["arms"]["offline"]), f)}, "baseline": None}
+
+
+REGISTRY = {"K1-00": k1_00, "K1-01": k1_01, "K1-02": k1_02, "K1-03": k1_03, "K1-04": k1_04, "K1-05": k1_05,
+            "K1-06": k1_06, "K1-07": k1_07, "K1-08": k1_08, "K1-09": k1_09, "K1-10": k1_10, "K1-11": k1_11,
+            "K1-12": k1_12, "K1-13": k1_13, "K1-14": k1_14, "K1-15": k1_15, "K1-16": k1_16, "K1-17": k1_17,
+            "K1-18": k1_18}

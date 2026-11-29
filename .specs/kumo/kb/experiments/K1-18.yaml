@@ -1,0 +1,23 @@
+id: K1-18
+phase: 1
+needs:
+- weights
+question: Do the models load with HF_HUB_OFFLINE=1 from a seeded cache?
+factors:
+  seed:
+  - 0
+arms:
+  offline:
+    models:
+    - KumoTabular small
+    - KumoTabular large
+    - KumoForecast
+    - Chronos2
+checks:
+- claim: ops-airgap
+  rule:
+    type: all_true
+    arm: offline
+    metric: all_loaded
+  on_pass: verified
+  on_fail: refuted

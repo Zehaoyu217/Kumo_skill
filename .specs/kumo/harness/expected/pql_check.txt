@@ -1,0 +1,11 @@
+as expected  vendor_binary: parses 
+as expected  vendor_count: parses 
+as expected  vendor_high_severity: parses 
+as expected  vendor_forecast: parses 
+as expected  revenue_forecast: parses 
+as expected  single_entity: parses 
+as expected  months_unit: parses 
+as expected  static_filter: parses 
+as expected  forecast_clause_after_entity: refused ValueError: Encountered the following issues during parsing: Invalid Syntax. Specific error: 
+as expected  missing_comma: refused ValueError: Encountered the following issues during parsing: Invalid Syntax. The target (PREDICT) clause in this query is empty or invalid.
+== 10 as expected, 0 unexpected ==

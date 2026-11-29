@@ -1,0 +1,32 @@
+id: K1-16
+phase: 1
+needs:
+- weights
+question: Do gradient attributions rank true drivers above noise columns?
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+  noise_columns: 3
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+arms:
+  kumo:
+    model: KumoTabular
+    task: regression
+    size: small
+    num_estimators: 1
+    query_rows: 16
+    context_rows: 300
+checks:
+- claim: xai-gradient-rank
+  rule:
+    type: all_true
+    arm: kumo
+    metric: noise_below_gdp_g
+  on_pass: verified
+  on_fail: refuted

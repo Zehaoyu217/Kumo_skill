@@ -1,0 +1,45 @@
+id: K1-14
+phase: 1
+needs:
+- weights
+question: Does a scenario path move the forecast?
+generator:
+  name: make_weekly_series
+  n_weeks: 700
+  horizon: 13
+  origins: 587 + 13k, k = 0..7
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+arms:
+  chronos2:
+    model: Chronos2
+    shock: future backlog path +2 sd
+  kumo_forecast:
+    model: KumoForecast
+    cross_channel: true
+    shock: same
+checks:
+- claim: route-chronos-future
+  rule:
+    type: all_true
+    arm: chronos2
+    metric: moved_true_direction
+  on_pass: verified
+  on_fail: refuted
+- claim: route-forecast-nofuture
+  rule:
+    type: all_true
+    arm: kumo_forecast
+    metric: unmoved
+  on_pass: verified
+  on_fail: refuted

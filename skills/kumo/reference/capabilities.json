@@ -1,0 +1,392 @@
+{
+ "generated_by": "skills/kumo/tools/capabilities.py",
+ "versions": {
+  "structured-data-models": "0.3.0",
+  "kumo-relational-client": "1.0.2",
+  "kumo-relational-engine": "1.0.2",
+  "torch": "2.15.0"
+ },
+ "python": "3.13.12",
+ "models": {
+  "Callback": {
+   "module": "sdm.models.base.callback",
+   "summary": "Base class for callbacks attached to a model.",
+   "init": "(self, /, *args, **kwargs)",
+   "forward": null,
+   "fit": null,
+   "predict": null,
+   "metadata": null
+  },
+  "Chronos2": {
+   "module": "sdm.models.chronos2.model",
+   "summary": "The time series forecasting foundation model from the",
+   "init": "(self, pretrained: 'bool' = True, device: 'torch.device | str | None' = None) -> 'None'",
+   "forward": "(self, x_context: 'Tensor | TableTensor', y_context: 'Tensor | TableTensor', *args: 'Any', cross_learning: 'bool' = False, **kwargs: 'Any') -> 'TableTensor'",
+   "fit": "(self, x: 'Tensor | TableTensor', y: 'Tensor | TableTensor', *args: 'Any', cross_learning: 'bool' = False, **kwargs: 'Any') -> 'None'",
+   "predict": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None) -> sdm.tensor.table.TableTensor",
+   "metadata": {
+    "Output": "21 quantiles per target and time step named ``\"{target}__q01\"``, ``\"{target}__q05\"`` through ``\"{target}__q95\"``, ``\"{target}__q99\"``",
+    "Missing Values": "Handled natively",
+    "Pretraining Scope": "Up to 8,192 rows and 32 columns"
+   }
+  },
+  "ECOC": {
+   "module": "sdm.models.base.ecoc",
+   "summary": "Extend a classifier with `error-correcting output codes <https://arxiv.org/abs/cs/9501101>`_.",
+   "init": "(self, max_classes: int) -> None",
+   "forward": "(self, model: torch.nn.modules.module.Module, x: torch.Tensor, y: torch.Tensor, *, num_classes: int, num_members: int = 1, cache: sdm.cache.Cache | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> torch.Tensor",
+   "fit": null,
+   "predict": null,
+   "metadata": null
+  },
+  "ICLModel": {
+   "module": "sdm.models.base.icl",
+   "summary": "Base model for in-context foundation models on structured data.",
+   "init": "(self, task: sdm.task.Task | str | collections.abc.Iterable[sdm.task.Task | str] | None = None) -> None",
+   "forward": "(self, x_context: torch.Tensor | sdm.tensor.table.TableTensor, y_context: torch.Tensor | sdm.tensor.table.TableTensor, x_query: torch.Tensor | sdm.tensor.table.TableTensor, related_context_tables: sdm.relational.task.RelatedTables | None = None, related_query_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> sdm.tensor.table.TableTensor",
+   "fit": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, y: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, context_only_columns: collections.abc.Sequence[str] | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> None",
+   "predict": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None) -> sdm.tensor.table.TableTensor",
+   "metadata": null
+  },
+  "KumoAnomaly": {
+   "module": "sdm.models.kumo.timeseries.anomaly.model",
+   "summary": "The time series anomaly detection foundation model from the",
+   "init": "(self, pretrained: 'bool' = True, device: 'torch.device | str | None' = None) -> 'None'",
+   "forward": "(self, x: 'Tensor | TableTensor', *, recipe: 'Recipe | None' = None, num_samples: 'int' = 30, num_steps: 'int' = 20, callbacks: 'Sequence[Callback] | None' = None, generator: 'torch.Generator | None' = None) -> 'TableTensor'",
+   "fit": null,
+   "predict": null,
+   "metadata": {
+    "Output": "Reconstruction scores named ``\"mae\"`` and boolean anomaly labels named ``\"scs\"`` and ``\"macs\"`` per time step",
+    "Missing Values": "Mean imputation in the default recipe",
+    "Pretraining Scope": "Up to 40 columns"
+   }
+  },
+  "KumoForecast": {
+   "module": "sdm.models.kumo.timeseries.forecast.model",
+   "summary": "The time series forecasting foundation model from the",
+   "init": "(self, cross_channel: 'bool' = True, pretrained: 'bool' = True, device: 'torch.device | str | None' = None) -> 'None'",
+   "forward": "(self, x_context: 'Tensor | TableTensor', y_context: 'Tensor | TableTensor', x_query: 'Tensor | TableTensor', *args: 'Any', alpha: 'float' = 1.0, k: 'int' = 64, temperature: 'float | None' = 0.05, **kwargs: 'Any') -> 'TableTensor'",
+   "fit": "(self, *args: 'Any', **kwargs: 'Any') -> 'None'",
+   "predict": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None) -> sdm.tensor.table.TableTensor",
+   "metadata": {
+    "Output": "Point predictions per target and time step",
+    "Missing Values": "Zero imputation in the default recipe",
+    "Pretraining Scope": "Up to 512 rows"
+   }
+  },
+  "KumoRelational": {
+   "module": "sdm.models.kumo.relational.model",
+   "summary": "An adapted version of the relational foundation model",
+   "init": "(self, task: 'TaskLike | Iterable[TaskLike] | None' = None, pretrained: 'bool' = True, device: 'torch.device | str | None' = None) -> 'None'",
+   "forward": "(self, x_context: torch.Tensor | sdm.tensor.table.TableTensor, y_context: torch.Tensor | sdm.tensor.table.TableTensor, x_query: torch.Tensor | sdm.tensor.table.TableTensor, related_context_tables: sdm.relational.task.RelatedTables | None = None, related_query_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> sdm.tensor.table.TableTensor",
+   "fit": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, y: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, context_only_columns: collections.abc.Sequence[str] | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> None",
+   "predict": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None) -> sdm.tensor.table.TableTensor",
+   "metadata": {
+    "Classification Output": "Class probabilities; hierarchical classification for more than 10 classes",
+    "Regression Output": "999 quantiles named ``\"q001\"`` through ``\"q999\"``",
+    "Missing Values": "Mean imputation in the default recipe",
+    "Pretraining Scope": "Up to 10,000 examples"
+   }
+  },
+  "KumoTabular": {
+   "module": "sdm.models.kumo.tabular.model",
+   "summary": "The tabular foundation model from the `\"NVIDIA Kumo Tabular: Pushing",
+   "init": "(self, task: 'TaskLike | Iterable[TaskLike] | None' = None, size: \"Literal['small', 'medium', 'large']\" = 'large', pretrained: 'bool' = True, device: 'torch.device | str | None' = None) -> 'None'",
+   "forward": "(self, x_context: torch.Tensor | sdm.tensor.table.TableTensor, y_context: torch.Tensor | sdm.tensor.table.TableTensor, x_query: torch.Tensor | sdm.tensor.table.TableTensor, related_context_tables: sdm.relational.task.RelatedTables | None = None, related_query_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> sdm.tensor.table.TableTensor",
+   "fit": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, y: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, context_only_columns: collections.abc.Sequence[str] | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> None",
+   "predict": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None) -> sdm.tensor.table.TableTensor",
+   "metadata": {
+    "Classification Output": "Class probabilities; ECOC for more than 10 classes",
+    "Regression Output": "999 quantiles named ``\"q001\"`` through ``\"q999\"``",
+    "Missing Values": "Handled natively",
+    "Pretraining Scope": "Up to 60,000 rows and 100 columns"
+   }
+  },
+  "Model": {
+   "module": "sdm.models.base.model",
+   "summary": "Base model for foundation models on structured data.",
+   "init": "(self) -> None",
+   "forward": "(self, *input: Any) -> None",
+   "fit": null,
+   "predict": null,
+   "metadata": null
+  },
+  "TabFM": {
+   "module": "sdm.models.tabfm.model",
+   "summary": "The tabular foundation model from the `\"TabFM: A Zero-Shot Foundation",
+   "init": "(self, task: 'TaskLike | Iterable[TaskLike] | None', pretrained: 'bool' = True, accept_license: 'bool' = False, device: 'torch.device | str | None' = None) -> 'None'",
+   "forward": "(self, x_context: torch.Tensor | sdm.tensor.table.TableTensor, y_context: torch.Tensor | sdm.tensor.table.TableTensor, x_query: torch.Tensor | sdm.tensor.table.TableTensor, related_context_tables: sdm.relational.task.RelatedTables | None = None, related_query_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> sdm.tensor.table.TableTensor",
+   "fit": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, y: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, context_only_columns: collections.abc.Sequence[str] | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> None",
+   "predict": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None) -> sdm.tensor.table.TableTensor",
+   "metadata": {
+    "Classification Output": "Class probabilities; up to 10 classes",
+    "Regression Output": "Point predictions named ``\"pred\"``",
+    "Missing Values": "Mean imputation in the default recipe",
+    "Pretraining Scope": "Unknown"
+   }
+  },
+  "TabICLv2": {
+   "module": "sdm.models.tabiclv2.model",
+   "summary": "The tabular foundation model from the `\"TabICLv2: A Better, Faster,",
+   "init": "(self, task: 'TaskLike | Iterable[TaskLike] | None' = None, pretrained: 'bool' = True, device: 'torch.device | str | None' = None) -> 'None'",
+   "forward": "(self, x_context: torch.Tensor | sdm.tensor.table.TableTensor, y_context: torch.Tensor | sdm.tensor.table.TableTensor, x_query: torch.Tensor | sdm.tensor.table.TableTensor, related_context_tables: sdm.relational.task.RelatedTables | None = None, related_query_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> sdm.tensor.table.TableTensor",
+   "fit": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, y: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, context_only_columns: collections.abc.Sequence[str] | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> None",
+   "predict": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None) -> sdm.tensor.table.TableTensor",
+   "metadata": {
+    "Classification Output": "Class probabilities; hierarchical classification for more than 10 classes",
+    "Regression Output": "999 quantiles named ``\"q001\"`` through ``\"q999\"``",
+    "Missing Values": "Mean imputation in the default recipe",
+    "Pretraining Scope": "Up to 60,000 rows and 100 columns"
+   }
+  },
+  "TimesFM3": {
+   "module": "sdm.models.timesfm3.model",
+   "summary": "The time series forecasting foundation model from",
+   "init": "(self, pretrained: 'bool' = True, accept_license: 'bool' = False, device: 'torch.device | str | None' = None) -> 'None'",
+   "forward": "(self, x_context: torch.Tensor | sdm.tensor.table.TableTensor, y_context: torch.Tensor | sdm.tensor.table.TableTensor, x_query: torch.Tensor | sdm.tensor.table.TableTensor, related_context_tables: sdm.relational.task.RelatedTables | None = None, related_query_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> sdm.tensor.table.TableTensor",
+   "fit": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, y: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, recipe: sdm.processing.recipe.Recipe | None = None, num_estimators: int | None = None, context_only_columns: collections.abc.Sequence[str] | None = None, estimator_batch_size: int | None = 1, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> None",
+   "predict": "(self, x: torch.Tensor | sdm.tensor.table.TableTensor, related_tables: sdm.relational.task.RelatedTables | None = None, *, callbacks: collections.abc.Sequence[sdm.models.base.callback.Callback] | None = None) -> sdm.tensor.table.TableTensor",
+   "metadata": {
+    "Output": "9 quantiles per target and time step named ``\"{target}__q10\"`` through ``\"{target}__q90\"``",
+    "Missing Values": "Interpolation in the default recipe",
+    "Pretraining Scope": "Up to 15,360 rows and 32 columns"
+   }
+  }
+ },
+ "explainers": {
+  "GradientExplainer": {
+   "init": "(self, /, *args, **kwargs)",
+   "explain": "(self, model: sdm.models.base.icl.ICLModel, x_query: torch.Tensor | sdm.tensor.table.TableTensor, related_query_tables: Optional[sdm.relational.task.RelatedTables[sdm.tensor.table.TableTensor]] = None, *, x_context: torch.Tensor | sdm.tensor.table.TableTensor | None = None, y_context: torch.Tensor | sdm.tensor.table.TableTensor | None = None, related_context_tables: Optional[sdm.relational.task.RelatedTables[sdm.tensor.table.TableTensor]] = None, recipe: sdm.processing.recipe.Recipe | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> +T"
+  },
+  "ICLExplainer": {
+   "init": "(self, /, *args, **kwargs)",
+   "explain": "(self, model: sdm.models.base.icl.ICLModel, x_query: torch.Tensor | sdm.tensor.table.TableTensor, related_query_tables: Optional[sdm.relational.task.RelatedTables[sdm.tensor.table.TableTensor]] = None, *, x_context: torch.Tensor | sdm.tensor.table.TableTensor | None = None, y_context: torch.Tensor | sdm.tensor.table.TableTensor | None = None, related_context_tables: Optional[sdm.relational.task.RelatedTables[sdm.tensor.table.TableTensor]] = None, recipe: sdm.processing.recipe.Recipe | None = None, generator: torch._C.Generator | None = None, **kwargs: Any) -> +T"
+  }
+ },
+ "relational_engine": {
+  "RunMode": [
+   "fast",
+   "normal",
+   "best",
+   "debug"
+  ],
+  "_MAX_CONTEXT_SIZE": {
+   "debug": 100,
+   "fast": 1000,
+   "normal": 5000,
+   "best": 10000
+  },
+  "_DEFAULT_NUM_NEIGHBORS": {
+   "debug": [
+    16,
+    16,
+    4,
+    4,
+    1,
+    1
+   ],
+   "fast": [
+    32,
+    32,
+    8,
+    8,
+    4,
+    4
+   ],
+   "normal": [
+    64,
+    64,
+    8,
+    8,
+    4,
+    4
+   ],
+   "best": [
+    64,
+    64,
+    8,
+    8,
+    4,
+    4
+   ]
+  },
+  "_MAX_PRED_SIZE": {
+   "default": 1000,
+   "temporal_link_prediction": 200
+  },
+  "_MAX_TEST_SIZE": {
+   "default": 2000,
+   "temporal_link_prediction": 400
+  },
+  "_MAX_SIZE": 31457280,
+  "_MAX_HOPS": 6,
+  "_MAX_SUBGRAPH_TABLES": 15,
+  "_RANDOM_SEED": 42,
+  "_MAX_INVALID_PARAMS": 5,
+  "inference_configs": {
+   "InferenceConfig": {
+    "num_estimators": {
+     "annotation": "<class 'int'>",
+     "default": 1,
+     "constraints": [
+      "None",
+      "Interval(gt=0, ge=None, lt=None, le=4)",
+      "None"
+     ]
+    },
+    "column_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    },
+    "category_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    },
+    "hop_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    }
+   },
+   "ClassificationInferenceConfig": {
+    "num_estimators": {
+     "annotation": "<class 'int'>",
+     "default": 1,
+     "constraints": [
+      "None",
+      "Interval(gt=0, ge=None, lt=None, le=4)",
+      "None"
+     ]
+    },
+    "column_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    },
+    "category_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    },
+    "hop_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    },
+    "class_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    }
+   },
+   "RegressionInferenceConfig": {
+    "num_estimators": {
+     "annotation": "<class 'int'>",
+     "default": 1,
+     "constraints": [
+      "None",
+      "Interval(gt=0, ge=None, lt=None, le=4)",
+      "None"
+     ]
+    },
+    "column_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    },
+    "category_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    },
+    "hop_shuffle": {
+     "annotation": "<class 'bool'>",
+     "default": false,
+     "constraints": []
+    },
+    "target_transforms": {
+     "annotation": "list[typing.Optional[typing.Literal['clip', 'power', 'quantile']]]",
+     "default": "PydanticUndefined",
+     "constraints": []
+    },
+    "output_type": {
+     "annotation": "typing.Literal['mean', 'median', 'quantiles']",
+     "default": "median",
+     "constraints": []
+    }
+   }
+  },
+  "pql_literals": [
+   "(",
+   ")",
+   ","
+  ],
+  "pql_symbols": [
+   "BOOL",
+   "FQN_COLUMN",
+   "WILDCARD_COLUMN",
+   "PREDICT",
+   "CLASSIFY",
+   "RANK",
+   "TOP",
+   "FORECAST",
+   "TIMEFRAMES",
+   "FOR_EACH",
+   "FOR",
+   "WHERE",
+   "ASSUMING",
+   "AND",
+   "OR",
+   "NOT",
+   "AGGR",
+   "REL_OP",
+   "NULL",
+   "NEG_INFTY",
+   "TIME_UNIT",
+   "ID",
+   "QUOTED_ID",
+   "INT",
+   "DECIMAL",
+   "STR",
+   "DATE",
+   "TIME",
+   "WS"
+  ]
+ },
+ "relational_client": {
+  "kumo_relational_client.RelationalClient": {
+   "init": "(self, url: 'str', api_key: 'str | None' = None, *, verify_ssl: 'bool' = True, timeout: 'float' = 60.0, max_retries: 'int' = 3) -> 'None'",
+   "methods": {
+    "models": "(self) -> 'list[str]'",
+    "capabilities": "(self, model: 'str') -> 'ModelCapabilities'",
+    "health_ready": "(self) -> 'bool'",
+    "relational": "(self, graph: 'Any') -> 'RelationalModel'",
+    "close": "(self) -> 'None'"
+   }
+  },
+  "kumo_relational_client.relational.Graph": {
+   "init": "(self, tables: 'Sequence[Table]', edges: 'Sequence[EdgeLike] | None' = None) -> 'None'",
+   "methods": {
+    "has_table": "(self, name: 'str') -> 'bool'",
+    "table": "(self, name: 'str') -> 'Table'",
+    "add_table": "(self, table: 'Table') -> 'Self'",
+    "remove_table": "(self, name: 'str') -> 'Self'",
+    "print_metadata": "(self) -> 'None'",
+    "infer_metadata": "(self, verbose: 'bool' = True) -> 'Self'",
+    "print_links": "(self) -> 'None'",
+    "link": "(self, src_table: 'str | Table', fkey: 'str | Sequence[str]', dst_table: 'str | Table') -> 'Self'",
+    "unlink": "(self, src_table: 'str | Table', fkey: 'str | Sequence[str]', dst_table: 'str | Table') -> 'Self'",
+    "infer_links": "(self, verbose: 'bool' = True) -> 'Self'",
+    "validate": "(self) -> 'Self'",
+    "visualize": "(self, path: 'Path | str | io.BytesIO | None' = None, show_columns: 'bool' = True, height: 'int' = 540) -> 'None'",
+    "update_connection": "(self, connection: 'AdbcSqliteConnection | DuckDBPyConnection | SnowflakeConnection | DatabricksConnection | PostgresConnection') -> 'None'"
+   }
+  },
+  "kumo_relational_client.relational.LocalTable": {
+   "init": "(self, df: pandas.DataFrame, name: str, primary_key: kumo_relational_engine.runmode.MissingType | str | None = ???, time_column: str | None = None, end_time_column: str | None = None) -> None",
+   "methods": {}
+  }
+ }
+}

@@ -1,0 +1,46 @@
+id: K1-12
+phase: 1
+needs:
+- weights
+question: Oversampled positives in the context
+generator:
+  name: make_vendor_tables
+  n_vendors: 3000
+  months: 48
+  train_anchors: 2024-07-01..2025-10-01 quarterly
+  test_anchor: '2026-04-01'
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+arms:
+  natural:
+    model: KumoTabular
+    task: classification
+    size: large
+    num_estimators: 8
+  oversampled:
+    model: KumoTabular
+    task: classification
+    size: large
+    num_estimators: 8
+    positive_share: 0.3
+    recalibration: isotonic, fit on the held-out last train anchor
+checks:
+- claim: tab-oversample-calibration
+  rule:
+    type: beats
+    a: oversampled
+    b: natural
+    metric: mean_pred
+    direction: max
+  on_pass: verified
+  on_fail: refuted

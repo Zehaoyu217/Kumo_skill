@@ -1,0 +1,52 @@
+id: K1-09
+phase: 1
+needs:
+- weights
+question: 'Context size curve: last 10, 25, 50, 84 quarters per line'
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+arms:
+  last_10:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+    context_quarters: 10
+  last_25:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+    context_quarters: 25
+  last_50:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+    context_quarters: 50
+  last_84:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+    context_quarters: 84
+checks: []

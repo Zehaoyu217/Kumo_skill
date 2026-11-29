@@ -1,0 +1,54 @@
+id: K1-08
+phase: 1
+needs:
+- weights
+question: 'Model size: small, medium, large'
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+arms:
+  small:
+    model: KumoTabular
+    task: regression
+    size: small
+    num_estimators: 8
+    point: q500
+    size_fixed: true
+  medium:
+    model: KumoTabular
+    task: regression
+    size: medium
+    num_estimators: 8
+    point: q500
+    size_fixed: true
+  large:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+    size_fixed: true
+checks:
+- claim: tab-size
+  rule:
+    type: beats
+    a: large
+    b: small
+    metric: rmse_y
+    direction: min
+  on_pass: verified
+  on_fail: refuted

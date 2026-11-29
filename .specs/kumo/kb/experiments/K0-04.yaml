@@ -1,0 +1,27 @@
+id: K0-04
+phase: 0
+needs: []
+question: Is the class column order unstable without a seed and constant with one?
+factors:
+  weights:
+  - random
+  - pretrained
+arms:
+  order:
+    unseeded: 20
+    seeded: 10
+checks:
+- claim: api-class-order
+  rule:
+    type: all_true
+    arm: order
+    metric: unstable_unseeded_stable_seeded
+  on_pass: verified
+  on_fail: refuted
+- claim: api-seeded-order-unsorted
+  rule:
+    type: all_true
+    arm: order
+    metric: seeded_not_sorted
+  on_pass: verified
+  on_fail: refuted

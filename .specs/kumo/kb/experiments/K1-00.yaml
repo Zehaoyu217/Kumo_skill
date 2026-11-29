@@ -1,0 +1,43 @@
+id: K1-00
+phase: 1
+needs:
+- weights
+question: Is the install sound? Nvidia quickstart numbers
+factors:
+  seed:
+  - 0
+arms:
+  breast_cancer:
+    model: KumoTabular
+    task: classification
+    size: small
+    context_rows: 300
+    num_estimators: 8
+    seed: 0
+    nvidia_accuracy: 0.974
+  diabetes:
+    model: KumoTabular
+    task: regression
+    size: small
+    context_rows: 300
+    seed: 0
+    nvidia_mae: 41.23
+  summary:
+    accuracy_min: 0.96
+    mae_rel_tol: 0.1
+stop_on_fail: true
+checks:
+- claim: ops-macos-install
+  rule:
+    type: all_true
+    arm: summary
+    metric: smoke_pass
+  on_pass: verified
+  on_fail: refuted
+- claim: api-to-class-indices
+  rule:
+    type: all_true
+    arm: breast_cancer
+    metric: used_to_class_indices
+  on_pass: verified
+  on_fail: refuted

@@ -1,0 +1,18 @@
+== A. baselines on synthetic data (no Kumo) ==
+panel: context rows=1008 query rows=192 lines=12
+panel RMSE of quarterly log growth: {'mean_by_line': 0.03709, 'oracle': 0.02668, 'ridge_linear': 0.02931, 'ridge_with_kink': 0.02777}
+vendor tables: {'vendors': 3000, 'incidents': 4207, 'spend': 103205, 'assessments': 10152, 'contracts': 3000}
+vendor GBM, clean  : {'base_rate': 0.0903, 'auroc': 0.7497, 'pr_auc': 0.3171, 'lift_top_decile': 3.2841, 'n_train': 18000, 'n_test': 3000}
+vendor GBM, leaking: {'base_rate': 0.0903, 'auroc': 0.8426, 'pr_auc': 0.3987, 'lift_top_decile': 4.059, 'n_train': 18000, 'n_test': 3000}
+== B. structured-data-models contracts (pretrained=True) ==
+sdm 0.3.0 | torch 2.15.0 | device cpu | python 3.13.12
+PASS  B1 tabular regression quantiles: output (192, 999), columns q001..q999, q050<=q500<=q950 on every row: True | RMSE q500 vs y = 0.02769  [0.8s]
+PASS  B2 tabular classification probabilities: context 6000 rows x 10 features, output (3000, 2), column labels ['0', '1'] (order varies), rows sum to 1: True | scores {'base_rate': 0.09033333333333333, 'auroc': 0.7616579610281263, 'pr_auc': 0.34507130289707866, 'lift_top_decile': 3.5424354243542435}  [8.7s]
+PASS  B3 fit/predict cache: fit once, predict twice, max abs diff 0.00e+00  [0.5s]
+PASS  B4 forecast refuses short history: 400 rows refused: Expected at least 512 context rows (got 400)  [14.4s]
+PASS  B5 forecast shapes, future covariates dropped: 700 rows -> point forecast (13, 1); future covariates warned and ignored  [0.7s]
+PASS  B6 chronos2 takes a scenario path: 100 quarterly rows + 8-step scenario path -> output (8, 21), first columns ['0__q01', '0__q05', '0__q10', '0__q15']  [4.5s]
+PASS  B7 gradient explainer: returned tuple; attribution table size (999, 16, 8)  [10.1s]
+== C. relational client, offline ==
+PASS  C1 vendor graph builds and validates: client 1.0.2: 5 tables, 4 links, validate() passed  [0.1s]
+== 8 passed, 0 failed ==

@@ -1,0 +1,42 @@
+id: K1-10
+phase: 1
+needs:
+- weights
+question: 'Vendors, flat: Kumo Tabular on as-of features against the GBM baseline'
+generator:
+  name: make_vendor_tables
+  n_vendors: 3000
+  months: 48
+  train_anchors: 2024-07-01..2025-10-01 quarterly
+  test_anchor: '2026-04-01'
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+arms:
+  kumo:
+    model: KumoTabular
+    task: classification
+    size: large
+    num_estimators: 8
+    context: all six train anchors, same rows as the GBM
+  gbm:
+    baseline: vendor_gbm_baseline
+checks:
+- claim: tab-vendor-vs-gbm
+  rule:
+    type: within
+    a: kumo
+    b: gbm
+    metric: auroc
+    tol: 0.02
+  on_pass: verified
+  on_fail: refuted

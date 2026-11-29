@@ -1,0 +1,21 @@
+id: K2-07
+phase: 2
+needs:
+- nim
+question: Same call twice with and without random_seed
+generator:
+  name: make_vendor_tables
+  n_vendors: 3000
+  months: 48
+  train_anchors: 2024-07-01..2025-10-01 quarterly
+  test_anchor: '2026-04-01'
+factors:
+  seed:
+  - 0
+note: Table level only; full arms are written once a NIM is reachable.
+checks:
+- claim: pql-seed
+  rule:
+    type: record
+  on_pass: verified
+  on_fail: refuted

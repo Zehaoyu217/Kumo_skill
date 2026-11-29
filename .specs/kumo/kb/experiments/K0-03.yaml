@@ -1,0 +1,31 @@
+id: K0-03
+phase: 0
+needs: []
+question: 'One-core cost structure: estimators linear, large 3-7x small, RSS within 25%'
+factors:
+  seed:
+  - 0
+arms:
+  structure: {}
+checks:
+- claim: cost-linear-estimators
+  rule:
+    type: all_true
+    arm: structure
+    metric: estimators_linear
+  on_pass: verified
+  on_fail: refuted
+- claim: cost-rss-platform
+  rule:
+    type: all_true
+    arm: structure
+    metric: rss_outside_25pct_any
+  on_pass: verified
+  on_fail: refuted
+- claim: cost-one-core
+  rule:
+    type: all_true
+    arm: structure
+    metric: panel_scale_minutes_under_3gb
+  on_pass: verified
+  on_fail: refuted

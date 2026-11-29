@@ -1,0 +1,54 @@
+id: K0-01
+phase: 0
+needs: []
+question: Does the reference check reproduce (8 contracts, part A baselines)?
+factors:
+  seed:
+  - 0
+arms:
+  summary: {}
+  B1: {}
+  B2: {}
+  B3: {}
+  B4: {}
+  B5: {}
+  B6: {}
+  B7: {}
+  C1: {}
+checks:
+- claim: route-forecast-512
+  rule:
+    type: all_true
+    arm: B4
+    metric: pass
+  on_pass: verified
+  on_fail: refuted
+- claim: route-forecast-nofuture
+  rule:
+    type: all_true
+    arm: B5
+    metric: pass
+  on_pass: verified
+  on_fail: refuted
+- claim: route-forecast-point
+  rule:
+    type: all_true
+    arm: B5
+    metric: pass
+  on_pass: verified
+  on_fail: refuted
+- claim: api-cache
+  rule:
+    type: all_true
+    arm: B3
+    metric: pass
+  on_pass: verified
+  on_fail: refuted
+- claim: ops-macos-install
+  rule:
+    type: all_true
+    arm: summary
+    metric: all_passed
+  on_pass: verified
+  on_fail: refuted
+pass: all eight lines PASS and part A matches to 4 decimals (or keeps its ordering)

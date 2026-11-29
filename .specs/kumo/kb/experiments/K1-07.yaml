@@ -1,0 +1,63 @@
+id: K1-07
+phase: 1
+needs:
+- weights
+question: Ensemble size curve
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+arms:
+  est_1:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 1
+    point: q500
+  est_2:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 2
+    point: q500
+  est_4:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 4
+    point: q500
+  est_8:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+  est_16:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 16
+    point: q500
+checks:
+- claim: tab-estimators
+  rule:
+    type: beats
+    a: est_8
+    b: est_1
+    metric: rmse_y
+    direction: min
+  on_pass: verified
+  on_fail: refuted

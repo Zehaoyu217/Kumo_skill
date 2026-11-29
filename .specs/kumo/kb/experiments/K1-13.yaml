@@ -1,0 +1,68 @@
+id: K1-13
+phase: 1
+needs:
+- weights
+question: 'Kumo Forecast on a long weekly series: retrieval and cross-channel'
+generator:
+  name: make_weekly_series
+  n_weeks: 700
+  horizon: 13
+  origins: 587 + 13k, k = 0..7
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+arms:
+  alpha_1.0:
+    model: KumoForecast
+    alpha: 1.0
+    cross_channel: true
+  alpha_0.7:
+    model: KumoForecast
+    alpha: 0.7
+    cross_channel: true
+  alpha_0.4:
+    model: KumoForecast
+    alpha: 0.4
+    cross_channel: true
+  alpha_1.0_nocc:
+    model: KumoForecast
+    alpha: 1.0
+    cross_channel: false
+  alpha_0.7_nocc:
+    model: KumoForecast
+    alpha: 0.7
+    cross_channel: false
+  seasonal_naive:
+    baseline: seasonal_naive_52
+  ets:
+    baseline: statsmodels ExponentialSmoothing, additive trend and 52-week season
+  covariate_probe:
+    model: KumoForecast
+    alpha: 1.0
+    probe: backlog vs permuted backlog, cross_channel on and off
+checks:
+- claim: fc-darr
+  rule:
+    type: beats
+    a: alpha_0.7
+    b: alpha_1.0
+    metric: mase
+    direction: min
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-cross-channel
+  rule:
+    type: all_true
+    arm: covariate_probe
+    metric: matters_only_with_cross_channel
+  on_pass: verified
+  on_fail: refuted

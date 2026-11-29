@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kumo Playbook</title>
+<style>
+/* Layout idea: one reading column, phone first. Code and output tables scroll inside their own boxes.
+   Chips encode provenance (docs / source / paper / judgment); a left stripe encodes trick level. */
+:root{
+  --bg:#f5f6f9; --surface:#ffffff; --ink:#141a24; --muted:#5a6475; --line:#dbe0e8;
+  --accent:#2447c6; --accent-soft:#e6ebfb;
+  --code-bg:#eef1f6; --code-ink:#1b2433;
+  --docs:#1f5fbf; --docs-bg:#e3eefc; --source:#0c7a6b; --source-bg:#dcf3ee;
+  --paper:#6b3fb8; --paper-bg:#ece4fa; --judg:#8a5a00; --judg-bg:#fbefd2;
+  --warn:#a13a1a; --warn-bg:#fdebe3;
+  --lv1:#3b8f5a; --lv2:#2447c6; --lv3:#8a3fb8;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0e1218; --surface:#161c26; --ink:#e7ebf2; --muted:#98a3b5; --line:#2a3342;
+    --accent:#8fa8ff; --accent-soft:#1d2744;
+    --code-bg:#0b0f15; --code-ink:#d7deea;
+    --docs:#8fbcff; --docs-bg:#15263f; --source:#6fd6c4; --source-bg:#10302b;
+    --paper:#c3a6f5; --paper-bg:#281d3f; --judg:#f0c56a; --judg-bg:#3a2d10;
+    --warn:#ffab8c; --warn-bg:#3d1d12;
+    --lv1:#6cc48a; --lv2:#8fa8ff; --lv3:#c3a6f5;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0e1218; --surface:#161c26; --ink:#e7ebf2; --muted:#98a3b5; --line:#2a3342;
+  --accent:#8fa8ff; --accent-soft:#1d2744;
+  --code-bg:#0b0f15; --code-ink:#d7deea;
+  --docs:#8fbcff; --docs-bg:#15263f; --source:#6fd6c4; --source-bg:#10302b;
+  --paper:#c3a6f5; --paper-bg:#281d3f; --judg:#f0c56a; --judg-bg:#3a2d10;
+  --warn:#ffab8c; --warn-bg:#3d1d12;
+  --lv1:#6cc48a; --lv2:#8fa8ff; --lv3:#c3a6f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans)}
+main{max-width:760px;margin:0 auto;padding:20px 16px 64px;display:flex;flex-direction:column;gap:36px}
+h1{font-size:1.9rem;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:1.35rem;line-height:1.2;margin:0;text-wrap:balance}
+h3{font-size:1.05rem;line-height:1.3;margin:0;text-wrap:balance}
+p{margin:0}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);color:var(--code-ink);padding:.08em .32em;border-radius:4px}
+section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:60px}
+.lede{color:var(--muted);max-width:62ch}
+.eyebrow{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -16px;padding:8px 16px;display:flex;gap:6px;overflow-x:auto}
+nav a{flex:none;text-decoration:none;font-size:.86rem;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink);background:var(--surface)}
+nav a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.9rem}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+ul{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:6px}
+.note{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 14px;border-radius:0 8px 8px 0;display:flex;flex-direction:column;gap:8px}
+.note.warn{border-color:var(--warn);background:var(--warn-bg)}
+.note strong{font-weight:650}
+.chip{display:inline-block;font-size:.7rem;font-weight:650;letter-spacing:.03em;text-transform:uppercase;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.chip.docs{color:var(--docs);background:var(--docs-bg)}
+.chip.source{color:var(--source);background:var(--source-bg)}
+.chip.paper{color:var(--paper);background:var(--paper-bg)}
+.chip.judgment{color:var(--judg);background:var(--judg-bg)}
+.chip.illus{color:var(--warn);background:var(--warn-bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.pair{white-space:nowrap;font-size:.88rem}
+.codebox{position:relative;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;min-width:0}
+.codebox pre{margin:0;padding:12px 14px;overflow-x:auto;font:.8rem/1.5 var(--mono);color:var(--code-ink);tab-size:4}
+.codebox pre code{background:none;padding:0;font-size:1em}
+.codebox .cap{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line);font-size:.76rem;color:var(--muted)}
+button.copy{font:inherit;font-size:.74rem;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:3px 9px;cursor:pointer}
+.out{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{padding:6px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:650;color:var(--muted);font-size:.76rem}
+.out td,.out th{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.out td.n,.out th.n{text-align:right}
+table.wrap td,table.wrap th{white-space:normal;vertical-align:top}
+tr:last-child td{border-bottom:0}
+.steps{counter-reset:s;display:flex;flex-direction:column;gap:18px}
+.step{display:flex;flex-direction:column;gap:10px;min-width:0}
+.step>h3::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:1.55em;height:1.55em;margin-right:.5em;border-radius:50%;background:var(--accent);color:var(--bg);font-size:.8em;font-weight:700}
+/* history / horizon diagram */
+.span{display:flex;height:34px;border-radius:6px;overflow:hidden;border:1px solid var(--line);font-size:.74rem;font-weight:650}
+.span div{display:grid;place-items:center;padding:0 6px;white-space:nowrap}
+.span .hist{flex:512;background:var(--accent-soft);color:var(--accent)}
+.span .hor{flex:72;background:var(--accent);color:var(--bg)}
+/* tricks */
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filters button{font:inherit;font-size:.84rem;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.trick{border-left:4px solid var(--lv1)}
+.trick[data-level="2"]{border-left-color:var(--lv2)}
+.trick[data-level="3"]{border-left-color:var(--lv3)}
+.trick .lv{font-size:.72rem;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.trick p{font-size:.93rem}
+#tricks-list{display:flex;flex-direction:column;gap:10px}
+.count{font-size:.84rem;color:var(--muted)}
+math{font-size:1.1em}
+.mathbox{overflow-x:auto;padding:6px 0}
+footer{color:var(--muted);font-size:.84rem;display:flex;flex-direction:column;gap:6px}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="eyebrow">NVIDIA Kumo · worked examples</p>
+  <h1>Kumo Playbook</h1>
+  <p class="lede">How to run the Kumo models on two problems: revenue driven by macro variables, and incident prediction across a vendor base. Basic usage first, then the tricks in rising order of effort.</p>
+</header>
+
+<nav aria-label="Sections">
+  <a href="#pick">Pick a model</a>
+  <a href="#setup">Setup</a>
+  <a href="#revenue">Revenue</a>
+  <a href="#vendors">Vendors</a>
+  <a href="#tricks">Tricks</a>
+  <a href="#explain">Explain</a>
+  <a href="#limits">Limits</a>
+</nav>
+
+<section aria-label="How to read this page">
+  <div class="note warn">
+    <p><strong>What is verified and what is not.</strong> Every call signature, default and limit below was read from the published packages (<code>structured-data-models 0.3.0</code>, <code>kumo-relational-client 1.0.2</code>, <code>kumo-relational-engine 1.0.2</code>) or Nvidia's docs on 28 Nov 2026. Nothing was executed: the model weights were not reachable from where this page was built.</p>
+    <p>So output tables show the real column names with <span class="chip illus">illustrative values</span>. The two results marked "documented" are Nvidia's own published numbers.</p>
+  </div>
+  <div class="chips" aria-label="Provenance legend">
+    <span class="pair"><span class="chip docs">docs</span> Nvidia documentation</span>
+    <span class="pair"><span class="chip source">source</span> read from package code</span>
+    <span class="pair"><span class="chip paper">paper</span> independent study</span>
+    <span class="pair"><span class="chip judgment">judgment</span> my modelling advice</span>
+  </div>
+</section>
+
+<section id="pick">
+  <p class="eyebrow">1 · Routing</p>
+  <h2>Pick the model before you write code</h2>
+  <p class="lede">Four Kumo models ship in one library, alongside reference copies of Chronos-2, TimesFM-3 and TabICLv2. The right one depends on whether your drivers are known in the future.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Kumo Tabular</h3>
+      <p>One flat table. Labelled rows are the context, unlabelled rows are the query.</p>
+      <dl class="kv">
+        <dt>Output</dt><dd>Class probabilities, or 999 quantiles <code>q001…q999</code></dd>
+        <dt>Scope</dt><dd>Pretrained up to 60,000 rows × 100 columns</dd>
+        <dt>Sizes</dt><dd>small / medium / large, 27M to 216M params</dd>
+      </dl>
+      <p><strong>Use for:</strong> scenario-conditional forecasts, because scenario values sit in the query rows.</p>
+    </div>
+    <div class="card">
+      <h3>Kumo Relational</h3>
+      <p>Several linked tables. You state the task in PQL; it samples its own context.</p>
+      <dl class="kv">
+        <dt>Tasks</dt><dd>Binary, multiclass, regression, forecasting, link prediction</dd>
+        <dt>Scope</dt><dd>Up to 15 tables, 6 hops, 10,000 context examples</dd>
+        <dt>Size</dt><dd>About 30M params</dd>
+      </dl>
+      <p><strong>Use for:</strong> vendor incidents, where signal lives in event tables around each vendor.</p>
+    </div>
+    <div class="card">
+      <h3>Kumo Forecast</h3>
+      <p>Pure time-series forecaster with optional retrieval from history.</p>
+      <dl class="kv">
+        <dt>Needs</dt><dd>At least 512 time steps, numeric only</dd>
+        <dt>Horizon</dt><dd>72 steps natively, autoregressive beyond</dd>
+        <dt>Output</dt><dd>Point forecasts only</dd>
+      </dl>
+      <p><strong>Use for:</strong> long weekly or daily series. Past covariates only.</p>
+    </div>
+    <div class="card">
+      <h3>Chronos-2 (same library)</h3>
+      <p>Not a Kumo model, but it runs through the same interface.</p>
+      <dl class="kv">
+        <dt>Covariates</dt><dd>Past and future-known</dd>
+        <dt>Context</dt><dd>Up to 8,192 steps; 1,024-step horizon in one pass</dd>
+        <dt>Output</dt><dd>21 quantiles</dd>
+      </dl>
+      <p><strong>Use for:</strong> a time-series model that accepts a macro scenario path.</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <p><strong>Kumo Forecast cannot do a macro-conditional forecast.</strong> Three facts from its source: <span class="chip source">source</span></p>
+    <ul>
+      <li>It raises an error below 512 context rows. That is 9.8 years of weekly data, 42.7 years monthly, 128 years quarterly.</li>
+      <li>Columns passed for the forecast horizon are dropped with a warning: "does not support future covariates".</li>
+      <li>It returns one number per step, so no likelihood of hitting a budget.</li>
+    </ul>
+    <div class="span" role="img" aria-label="Kumo Forecast reads a 512-step history and predicts 72 steps natively">
+      <div class="hist">512-step history required</div><div class="hor">72</div>
+    </div>
+    <p>For scenario work use Kumo Tabular or Chronos-2. For a weekly tracker with a long history, Kumo Forecast is usable.</p>
+  </div>
+</section>
+
+<section id="setup">
+  <p class="eyebrow">2 · Setup</p>
+  <h2>Two ways to run it</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>In your Python process</h3>
+      <p>Package <code>structured-data-models</code>, imported as <code>sdm</code>. Python 3.11+, PyTorch 2.7+. A GPU is optional. Covers Tabular, Relational, Forecast, Anomaly.</p>
+    </div>
+    <div class="card">
+      <h3>Against a NIM server</h3>
+      <p>Package <code>kumo-relational-client</code>. The server holds the model; the client samples context from your tables and sends it. Covers Kumo Relational only, with PQL.</p>
+    </div>
+  </div>
+  <div class="codebox">
+    <div class="cap"><span>Install</span><button class="copy" type="button">Copy</button></div>
+<pre><code>pip install structured-data-models scikit-learn
+pip install "kumo-relational-client[relational,duckdb]"
+
+# Weights download from Hugging Face on first use. In a closed network,
+# copy the Hugging Face cache across and set HF_HUB_OFFLINE=1.</code></pre>
+  </div>
+  <div class="codebox">
+    <div class="cap"><span>Smoke test · Kumo Tabular, from Nvidia's quickstart</span><button class="copy" type="button">Copy</button></div>
+<pre><code>from sklearn.datasets import load_breast_cancer
+import torch, sdm
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+df = load_breast_cancer(as_frame=True).frame
+
+table = sdm.TableTensor.from_pandas(
+    df=df,
+    stypes=sdm.infer_stypes(df, overrides={"target": "categorical"}),
+    device=device,
+)
+model = sdm.models.KumoTabular(task="classification", size="small", device=device)
+
+probs = model(
+    x_context=table[:300].drop_columns("target"),   # 300 labelled rows
+    y_context=table[:300, "target"],
+    x_query=table[300:].drop_columns("target"),     # 269 rows to score
+    num_estimators=8,
+)</code></pre>
+  </div>
+  <p><span class="chip docs">documented</span> Nvidia reports accuracy 0.974 for this exact setup, and MAE 41.23 for the same pattern on the scikit-learn diabetes regression set. If you match those, the install is sound.</p>
+</section>
+
+<section id="revenue">
+  <p class="eyebrow">3 · Example A</p>
+  <h2>Macro drivers and revenue</h2>
+  <p class="lede">Three routes, each answering a different question. Route 1 is the one that takes a scenario.</p>
+
+  <div class="steps">
+
+    <div class="step">
+      <h3>Scenario-conditional forecast with Kumo Tabular</h3>
+      <p>Turn the panel into rows: one per business line per quarter, with the target and its drivers on the same row. History is the context. Future quarters with scenario macro values are the query.</p>
+      <div class="codebox">
+        <div class="cap"><span>Build rows, then predict</span><button class="copy" type="button">Copy</button></div>
+<pre><code>import numpy as np, pandas as pd, torch, sdm
+
+# hist: line, quarter_end, revenue, gdp_g, rate_10y, equity_vol, credit_spread
+hist = hist.sort_values(["line", "quarter_end"])
+by_line = hist.groupby("line")
+hist["y"]          = by_line["revenue"].transform(lambda s: np.log(s).diff())
+hist["y_lag4"]     = hist.groupby("line")["y"].shift(4)
+hist["gdp_g_lag1"] = by_line["gdp_g"].shift(1)
+hist["qtr"]        = hist["quarter_end"].dt.quarter
+
+feats = ["line", "qtr", "gdp_g", "gdp_g_lag1", "rate_10y",
+         "equity_vol", "credit_spread", "y_lag4"]
+ctx = hist.dropna(subset=feats + ["y"])
+
+# scen: same feature columns for the next 4 quarters, one block per scenario.
+# Macro columns hold the scenario path; y_lag4 is already known history.
+both = pd.concat([ctx[feats + ["y"]], scen[feats].assign(y=np.nan)],
+                 ignore_index=True)
+
+table = sdm.TableTensor.from_pandas(
+    df=both,
+    stypes=sdm.infer_stypes(
+        both, overrides={"line": "categorical", "qtr": "categorical"}),
+    device=device,
+)
+n = len(ctx)
+model = sdm.models.KumoTabular(task="regression", device=device)
+
+out = model(
+    x_context=table[:n].drop_columns("y"),
+    y_context=table[:n, "y"],
+    x_query=table[n:].drop_columns("y"),
+    num_estimators=8,
+    generator=torch.Generator(device=device).manual_seed(7),
+)
+q = out.to_arrow().to_pandas()[["q050", "q500", "q950"]]
+res = pd.concat([scen[["scenario", "line", "quarter_end"]]
+                 .reset_index(drop=True), q], axis=1)</code></pre>
+      </div>
+      <div class="chips"><span class="chip illus">illustrative values</span><span>Columns <code>q050 q500 q950</code> are real: 5th, 50th, 95th percentile of quarterly log growth.</span></div>
+      <div class="out">
+        <table>
+          <thead><tr><th>scenario</th><th>line</th><th>quarter_end</th><th class="n">q050</th><th class="n">q500</th><th class="n">q950</th></tr></thead>
+          <tbody>
+            <tr><td>base</td><td>advisory</td><td>2027-03-31</td><td class="n">-0.061</td><td class="n">0.018</td><td class="n">0.094</td></tr>
+            <tr><td>base</td><td>advisory</td><td>2027-06-30</td><td class="n">-0.070</td><td class="n">0.012</td><td class="n">0.101</td></tr>
+            <tr><td>adverse</td><td>advisory</td><td>2027-03-31</td><td class="n">-0.148</td><td class="n">-0.052</td><td class="n">0.031</td></tr>
+            <tr><td>adverse</td><td>advisory</td><td>2027-06-30</td><td class="n">-0.171</td><td class="n">-0.066</td><td class="n">0.024</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>Why log growth:</strong> the model learns from the range of targets in its context. A level outside anything it has seen is extrapolation it was not built for. <span class="chip judgment">judgment</span></li>
+        <li><strong>Why <code>y_lag4</code>, not <code>y_lag1</code>:</strong> with a four-quarter horizon, only lags of four or more are known for every query row. That keeps the forecast direct, with no recursion.</li>
+        <li><strong>Why pool lines:</strong> 25 years of quarters is 100 rows per line. Twenty lines stacked gives 2,000 context rows, with <code>line</code> as a category.</li>
+        <li><strong>Budget likelihood:</strong> with 999 quantiles, the share of quantile columns above your threshold approximates the probability of beating it.</li>
+      </ul>
+      <div class="note">
+        <p><strong>What to expect.</strong> A credible nonlinear challenger in minutes, with no fitted coefficients. It has no long-run equilibrium term and no sign constraints, and it will not hand you an elasticity. Test the scenario response before trusting it: one independent study found KumoRFM-2 sometimes ignored a decisive feature entirely. <span class="chip paper">paper</span></p>
+      </div>
+    </div>
+
+    <div class="step">
+      <h3>Unconditional baseline with Kumo Relational and PQL</h3>
+      <p>Keep revenue as an event table and ask for a forecast per line. This gives a baseline with no scenario input.</p>
+      <div class="codebox">
+        <div class="cap"><span>Graph, query, predict</span><button class="copy" type="button">Copy</button></div>
+<pre><code>import pandas as pd
+from kumo_relational_client import RelationalClient, relational
+
+T = relational.LocalTable
+graph = relational.Graph(tables=[
+    T(lines,   name="lines",   primary_key="line_id"),
+    T(revenue, name="revenue", primary_key="rev_id",  time_column="week_end"),
+    T(backlog, name="backlog", primary_key="deal_id", time_column="updated_at"),
+])
+graph.link("revenue", "line_id", "lines")
+graph.link("backlog", "line_id", "lines")
+graph.validate()
+
+query = ("PREDICT SUM(revenue.amount, 0, 1, weeks) "
+         "FORECAST 13 TIMEFRAMES "
+         "FOR EACH lines.line_id")
+
+with RelationalClient(url="http://localhost:8000") as client:
+    fc = client.relational(graph).predict(
+        query,
+        indices=["advisory", "ficc", "equities"],
+        anchor_time=pd.Timestamp("2026-09-26"),
+        run_mode="normal",          # up to 5,000 context examples
+        lag_timesteps=8,            # last 8 weekly targets as features
+        use_prediction_time=True,   # lets it see quarter-end position
+        random_seed=7,
+    )</code></pre>
+      </div>
+      <div class="chips"><span class="chip illus">illustrative values</span><span>One row per entity per step. Column set read from the client code; confirm the step column on your version.</span></div>
+      <div class="out">
+        <table>
+          <thead><tr><th>ENTITY</th><th>ANCHOR_TIMESTAMP</th><th>TIME</th><th class="n">PREDICTION</th></tr></thead>
+          <tbody>
+            <tr><td>advisory</td><td>2026-09-26</td><td>2026-10-03</td><td class="n">41.8</td></tr>
+            <tr><td>advisory</td><td>2026-09-26</td><td>2026-10-10</td><td class="n">39.2</td></tr>
+            <tr><td>ficc</td><td>2026-09-26</td><td>2026-10-03</td><td class="n">118.5</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note warn">
+        <p><strong>Why a macro table does not make this conditional.</strong> Rows dated after the anchor time are hidden from the model. That is how it prevents leakage, and it also hides your scenario path. PQL forecasts are "given everything up to today". <span class="chip judgment">judgment</span></p>
+      </div>
+    </div>
+
+    <div class="step">
+      <h3>Weekly tracker with Kumo Forecast, or Chronos-2 with a scenario</h3>
+      <p>Rows are time steps. Targets go in <code>y_context</code>, past covariates in <code>x_context</code>, and the number of query rows sets the horizon.</p>
+      <div class="codebox">
+        <div class="cap"><span>Kumo Forecast · shape contract from the forward signature</span><button class="copy" type="button">Copy</button></div>
+<pre><code>f32 = dict(dtype=torch.float32, device=device)
+y  = torch.tensor(weekly[["revenue"]].values, **f32)             # [R, 1], R &gt;= 512
+xc = torch.tensor(weekly[["backlog", "pipeline"]].values, **f32) # past only
+H  = 13
+
+kf = sdm.models.KumoForecast(cross_channel=True, device=device)
+out = kf(
+    x_context=xc,
+    y_context=y,
+    x_query=torch.empty(H, 0, **f32),   # no columns: horizon only
+    alpha=0.7,   # 1.0 = direct forecast, lower blends in retrieved history
+    k=64,        # neighbours retrieved
+)
+point = out.numerical                   # [13, 1], no intervals</code></pre>
+      </div>
+      <div class="codebox">
+        <div class="cap"><span>Chronos-2 · scenario path as future-known covariates</span><button class="copy" type="button">Copy</button></div>
+<pre><code>macro = ["gdp_g", "rate_10y", "equity_vol"]
+c2 = sdm.models.Chronos2(device=device)
+out = c2(
+    x_context=torch.tensor(hist_q[macro].values, **f32),   # history of drivers
+    y_context=torch.tensor(hist_q[["revenue"]].values, **f32),
+    x_query=torch.tensor(scen_q[macro].values, **f32),     # scenario path
+)                                       # 21 quantiles per step</code></pre>
+      </div>
+      <ul>
+        <li>Retrieval only switches on when history is at least 512 plus the larger of 72 and your horizon. Below that, <code>alpha</code> is silently ignored. <span class="chip source">source</span></li>
+        <li>Past covariates do nothing unless <code>cross_channel=True</code> or retrieval is active. <span class="chip source">source</span></li>
+        <li>Missing values are zero-filled by the default recipe. Impute first. <span class="chip source">source</span></li>
+        <li>For a budget probability from point forecasts, backtest and build intervals from the residuals. <span class="chip judgment">judgment</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="vendors">
+  <p class="eyebrow">4 · Example B</p>
+  <h2>Vendor incident prediction</h2>
+  <p class="lede">This is the shape Kumo Relational was built for: one entity table, several event tables hanging off it, and a question about the next window.</p>
+
+  <div class="steps">
+    <div class="step">
+      <h3>Describe the tables</h3>
+      <div class="codebox">
+        <div class="cap"><span>Graph</span><button class="copy" type="button">Copy</button></div>
+<pre><code>T = relational.LocalTable
+graph = relational.Graph(tables=[
+    T(vendors,     name="vendors",     primary_key="vendor_id"),
+    T(incidents,   name="incidents",   primary_key="incident_id",
+      time_column="opened_at"),
+    T(contracts,   name="contracts",   primary_key="contract_id",
+      time_column="start_date", end_time_column="end_date"),
+    T(assessments, name="assessments", primary_key="assessment_id",
+      time_column="assessed_at"),
+    T(spend,       name="spend",       primary_key="invoice_id",
+      time_column="invoice_date"),
+])
+for child in ["incidents", "contracts", "assessments", "spend"]:
+    graph.link(child, "vendor_id", "vendors")
+
+graph.print_metadata()   # check inferred column types
+graph.validate()
+
+# Also available: relational.Graph.from_duckdb("vendor.duckdb"),
+# from_sqlite, from_snowflake, from_databricks, from_postgres</code></pre>
+      </div>
+      <div class="note warn">
+        <p><strong>The leak to look for.</strong> <code>vendors</code> has no time column, so every column on it is visible at every anchor time. A "current risk rating" that was updated after an incident will leak the answer into your backtest. Move such fields into a dated table, or exclude them. <span class="chip judgment">judgment</span></p>
+      </div>
+    </div>
+
+    <div class="step">
+      <h3>Write the question in PQL</h3>
+      <p>Shape: <code>PREDICT &lt;target&gt; FOR EACH &lt;entity key&gt; WHERE &lt;who&gt;</code>. Windows are <code>(column, start, end, unit)</code> relative to the anchor time. Units: seconds, minutes, hours, days, weeks, months.</p>
+      <div class="codebox">
+        <div class="cap"><span>Four useful targets</span><button class="copy" type="button">Copy</button></div>
+<pre><code># 1. Any incident in the next 90 days, vendors with recent spend
+PREDICT COUNT(incidents.*, 0, 90, days) &gt; 0
+FOR EACH vendors.vendor_id
+WHERE SUM(spend.amount, -180, 0, days) &gt; 0
+
+# 2. How many incidents
+PREDICT COUNT(incidents.*, 0, 90, days)
+FOR EACH vendors.vendor_id
+
+# 3. High-severity only
+PREDICT COUNT(incidents.* WHERE incidents.severity = 'high', 0, 90, days) &gt; 0
+FOR EACH vendors.vendor_id
+
+# 4. Monthly counts for the next quarter
+PREDICT COUNT(incidents.*, 0, 30, days)
+FORECAST 3 TIMEFRAMES
+FOR EACH vendors.vendor_id</code></pre>
+      </div>
+      <p>Supported aggregations: <code>SUM AVG MIN MAX COUNT</code>, plus <code>LIST_DISTINCT</code> on a foreign key for link prediction. <code>FIRST</code>, <code>LAST</code> and <code>COUNT_DISTINCT</code> are rejected by the foundation model. <span class="chip source">source</span></p>
+    </div>
+
+    <div class="step">
+      <h3>Predict</h3>
+      <div class="codebox">
+        <div class="cap"><span>Score every vendor</span><button class="copy" type="button">Copy</button></div>
+<pre><code>Q1 = ("PREDICT COUNT(incidents.*, 0, 90, days) &gt; 0 "
+      "FOR EACH vendors.vendor_id "
+      "WHERE SUM(spend.amount, -180, 0, days) &gt; 0")
+
+with RelationalClient(url="http://localhost:8000") as client:
+    model = client.relational(graph)
+    risk = model.predict(
+        Q1,
+        indices=vendors["vendor_id"].tolist(),   # all 9,000+
+        anchor_time=pd.Timestamp("2026-10-01"),
+        run_mode="fast",
+        batch_size="max",
+        num_retries=2,
+        random_seed=7,
+    )</code></pre>
+      </div>
+      <div class="chips"><span class="chip illus">illustrative values</span><span>Probability columns are named after the class, upper-cased, with <code>_PROB</code>.</span></div>
+      <div class="out">
+        <table>
+          <thead><tr><th>ENTITY</th><th>ANCHOR_TIMESTAMP</th><th>PREDICTION</th><th class="n">TRUE_PROB</th><th class="n">FALSE_PROB</th></tr></thead>
+          <tbody>
+            <tr><td>V-00412</td><td>2026-10-01</td><td>True</td><td class="n">0.71</td><td class="n">0.29</td></tr>
+            <tr><td>V-03877</td><td>2026-10-01</td><td>False</td><td class="n">0.18</td><td class="n">0.82</td></tr>
+            <tr><td>V-08120</td><td>2026-10-01</td><td>False</td><td class="n">0.03</td><td class="n">0.97</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><code>indices</code> overrides the <code>WHERE</code> clause: every id you pass is scored, whether or not it meets the filter. The filter still shapes which examples become context. <span class="chip source">source</span></li>
+        <li>For the count query, do not ask for the mean. On zero-inflated targets the server returns exactly 0.0 for everyone once about 40% of the predicted quantile grid sits at zero, with no error. Use the median, quantiles, or the binary target. <span class="chip source">source</span></li>
+      </ul>
+    </div>
+
+    <div class="step">
+      <h3>Backtest before you believe it</h3>
+      <p>Pick past anchor dates, compute the true label yourself, predict as of each date, and join on the key.</p>
+      <div class="codebox">
+        <div class="cap"><span>Rolling-origin backtest</span><button class="copy" type="button">Copy</button></div>
+<pre><code>from sklearn.metrics import roc_auc_score, average_precision_score
+
+def label(incidents, anchor, days=90):
+    end = anchor + pd.Timedelta(days=days)
+    hit = incidents[incidents["opened_at"].between(anchor, end, inclusive="right")]
+    return hit.groupby("vendor_id").size().gt(0)
+
+rows = []
+for anchor in pd.date_range("2025-01-01", "2026-04-01", freq="QS"):
+    pred = model.predict(Q1, indices=ids, anchor_time=anchor,
+                         run_mode="fast", random_seed=7)
+    y = (pred["ENTITY"].map(label(incidents, anchor))
+                       .fillna(False).astype(bool))
+    rows.append(dict(anchor=anchor, base_rate=y.mean(),
+                     auroc=roc_auc_score(y, pred["TRUE_PROB"]),
+                     pr_auc=average_precision_score(y, pred["TRUE_PROB"])))
+bt = pd.DataFrame(rows)</code></pre>
+      </div>
+      <p>Compare against the base rate and against a plain gradient-boosted model on hand-built aggregates. With rare events, read PR-AUC and lift in the top decile before AUROC. <span class="chip judgment">judgment</span></p>
+    </div>
+
+    <div class="step">
+      <h3>Bring your own labels</h3>
+      <p>When the label is not expressible in PQL, such as a "material incident" defined by a risk taxonomy, pass the labelled rows yourself. The graph still supplies the features.</p>
+      <div class="codebox">
+        <div class="cap"><span>predict_task</span><button class="copy" type="button">Copy</button></div>
+<pre><code># train_df: ENTITY, TARGET, ANCHOR_TIMESTAMP   (labelled history)
+# score_df: ENTITY, ANCHOR_TIMESTAMP           (what to score)
+risk = model.predict_task(
+    context=train_df,
+    predict=score_df,
+    task_type="binary_classification",
+    entity_table="vendors",
+    time_column="ANCHOR_TIMESTAMP",
+    exclude_cols_dict={"vendors": ["current_risk_rating"]},
+    run_mode="normal",
+)</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tricks">
+  <p class="eyebrow">5 · Tricks</p>
+  <h2>From basic to advanced</h2>
+  <p class="lede">Each card says what to do, why, and where the claim comes from. Filter by level.</p>
+  <div class="filters" role="group" aria-label="Filter tricks by level">
+    <button type="button" data-f="0" aria-pressed="true">All</button>
+    <button type="button" data-f="1" aria-pressed="false">Basic</button>
+    <button type="button" data-f="2" aria-pressed="false">Intermediate</button>
+    <button type="button" data-f="3" aria-pressed="false">Advanced</button>
+  </div>
+  <p class="count" id="tricks-count" aria-live="polite"></p>
+  <div id="tricks-list"></div>
+</section>
+
+<section id="explain">
+  <p class="eyebrow">6 · Explainability</p>
+  <h2>What you can get out of it</h2>
+  <div class="codebox">
+    <div class="cap"><span>Server route · one vendor at a time</span><button class="copy" type="button">Copy</button></div>
+<pre><code>ex = model.predict(
+    "PREDICT COUNT(incidents.*, 0, 90, days) &gt; 0 FOR vendors.vendor_id='V-00412'",
+    explain=dict(skip_summary=True),   # keeps raw cell values on your network
+)
+ex.prediction    # the usual prediction frame
+ex.cohorts       # global: per column and hop, value buckets with
+                 #         population share and average target
+ex.subgraphs     # local: sampled rows and cells, each scored 0 to 1</code></pre>
+  </div>
+  <p>Kumo's suggested column importance is the population-weighted variance of the bucket targets:</p>
+  <div class="mathbox">
+    <math display="block" aria-label="Importance of column c equals the sum over buckets b of population share p b times the squared difference between bucket target and overall target">
+      <msub><mi>I</mi><mi>c</mi></msub><mo>=</mo>
+      <munder><mo>&sum;</mo><mi>b</mi></munder>
+      <msub><mi>p</mi><mi>b</mi></msub>
+      <msup><mrow><mo>(</mo><msub><mover><mi>y</mi><mo>&macr;</mo></mover><mi>b</mi></msub><mo>&minus;</mo><mover><mi>y</mi><mo>&macr;</mo></mover><mo>)</mo></mrow><mn>2</mn></msup>
+    </math>
+  </div>
+  <div class="codebox">
+    <div class="cap"><span>In-process route · gradients for many rows at once</span><button class="copy" type="button">Copy</button></div>
+<pre><code>from sdm.explain import GradientExplainer
+
+attr, _ = GradientExplainer().explain(
+    model, x_query,
+    x_context=x_context, y_context=y_context,
+)   # one attribution table per output column, shape [C, ..., rows, features]</code></pre>
+  </div>
+  <table class="wrap">
+    <thead><tr><th>Fact</th><th>Consequence</th></tr></thead>
+    <tbody>
+      <tr><td>Server explanations cover exactly one entity, and only in fast mode. Higher modes are downgraded. <span class="chip source">source</span></td><td>Loop over a sample of vendors to build a global picture.</td></tr>
+      <tr><td>The text summary posts the query, predictions and raw subgraph cell values to an OpenAI-compatible endpoint, OpenAI's by default. It only fires when <code>KUMO_RELATIONAL_EXPLAIN_LLM_API_KEY</code> is set. <span class="chip source">source</span></td><td>Pass <code>skip_summary=True</code>, or point the base URL at an internal model.</td></tr>
+      <tr><td>Gradients are taken against preprocessed inputs and need exactly one estimator. <span class="chip source">source</span></td><td>Good for ranking drivers. Not in the units of your raw columns.</td></tr>
+      <tr><td>Nvidia says to read all of it as association, not cause. <span class="chip docs">docs</span></td><td>Nothing sums to the prediction, so there is no additive decomposition like an EBM shape function or SHAP.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="limits">
+  <p class="eyebrow">7 · Reference</p>
+  <h2>Hard limits</h2>
+  <div class="out">
+    <table class="wrap">
+      <thead><tr><th>Model</th><th>Limit</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Relational</td><td>Context examples by run mode</td><td>debug 100 · fast 1,000 · normal 5,000 · best 10,000</td></tr>
+        <tr><td>Relational</td><td>Default fan-out per hop</td><td>debug [16,16,4,4,1,1] · fast [32,32,8,8,4,4] · normal and best [64,64,8,8,4,4]</td></tr>
+        <tr><td>Relational</td><td>Hops / tables</td><td>6 / 15</td></tr>
+        <tr><td>Relational</td><td>Ensemble size on the server</td><td>1 to 4 estimators</td></tr>
+        <tr><td>Relational</td><td>Forecast or ranking steps</td><td>200 calls</td></tr>
+        <tr><td>Relational</td><td>Request body</td><td>30 MiB per call</td></tr>
+        <tr><td>Relational</td><td>Explanation</td><td>1 entity, fast mode</td></tr>
+        <tr><td>Tabular</td><td>Pretraining scope</td><td>60,000 rows × 100 columns</td></tr>
+        <tr><td>Tabular</td><td>Columns used per estimator</td><td>500</td></tr>
+        <tr><td>Forecast</td><td>Minimum history</td><td>512 steps</td></tr>
+        <tr><td>Forecast</td><td>Native horizon</td><td>72 steps</td></tr>
+        <tr><td>Forecast</td><td>Future covariates / intervals</td><td>None / none</td></tr>
+        <tr><td>Chronos-2</td><td>Context / single-pass horizon</td><td>8,192 / 1,024 steps</td></tr>
+        <tr><td>All</td><td>Runtime</td><td>Python 3.11+, PyTorch 2.7+ in process; server GPUs A10G, L4, L40S, H100</td></tr>
+        <tr><td>All</td><td>Licences</td><td>Code Apache-2.0. Tabular and Relational weights OpenMDW-1.1; Forecast weights Apache-2.0. The NIM container has its own Nvidia terms.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <p>Sources: package code for structured-data-models 0.3.0, kumo-relational-client 1.0.2 and kumo-relational-engine 1.0.2 on PyPI; Nvidia Kumo documentation at docs.nvidia.com/sdgm; "Why Tabular Foundation Models Excel on Relational Data They Have Never Seen" (arXiv 2611.02936).</p>
+  <p>Built 28 Nov 2026. Package APIs move quickly: recheck signatures against the version you install.</p>
+</footer>
+
+</main>
+
+<script type="application/json" id="tricks-data">
+[
+ {"l":1,"t":"Declare keys and time columns yourself","w":"Inference guesses from names and values. A wrong time column silently changes what the model is allowed to see.","c":"T(incidents, name=\"incidents\", primary_key=\"incident_id\", time_column=\"opened_at\")\ngraph.print_metadata(); graph.print_links()","s":"source"},
+ {"l":1,"t":"Give every event table a time column","w":"Only rows dated at or before the anchor are visible. A table with no time column is visible in full at every anchor, including state that was written later.","c":"","s":"judgment"},
+ {"l":1,"t":"Use end_time_column for things that expire","w":"Contracts, assessments and ratings have a validity window. Declaring the end stops an expired row from counting as live.","c":"T(contracts, name=\"contracts\", primary_key=\"contract_id\",\n  time_column=\"start_date\", end_time_column=\"end_date\")","s":"source"},
+ {"l":1,"t":"Start in debug mode","w":"100 context examples returns in seconds. Use it to check that the query parses and the output looks sane, then scale up.","c":"model.predict(query, indices=ids[:20], run_mode=\"debug\")","s":"source"},
+ {"l":1,"t":"Match the query population to who you score","w":"Context examples are sampled using the query's own filter. Leave the filter off and the model learns from dormant entities you will never score. Nvidia's tuning guide lists this first.","c":"... FOR EACH vendors.vendor_id\nWHERE SUM(spend.amount, -180, 0, days) > 0","s":"docs"},
+ {"l":1,"t":"Fix the seed","w":"Context and neighbours are sampled. Without a seed, two runs differ and you cannot tell a tuning gain from noise. The SQLite and Snowflake backends cannot seed their row sampling.","c":"model.predict(query, indices=ids, random_seed=7)","s":"source"},
+ {"l":1,"t":"Choose the point statistic on purpose","w":"Regression returns the median by default. If you will add predictions up to a total, the mean is the right statistic, except on zero-heavy targets where it collapses to 0.0.","c":"inference_config=dict(output_type=\"mean\")   # or \"median\", \"quantiles\"","s":"source"},
+ {"l":1,"t":"Model growth, not levels","w":"In-context models predict within the range of targets they are shown. Log differences or ratios to budget keep next year's number inside that range.","c":"hist[\"y\"] = hist.groupby(\"line\")[\"revenue\"].transform(lambda s: np.log(s).diff())","s":"judgment"},
+
+ {"l":2,"t":"Climb the run-mode ladder","w":"Run mode sets how many labelled examples the model sees: 100, 1,000, 5,000 or 10,000. More context usually helps rare-event tasks most, at the cost of latency and request size.","c":"for mode in [\"fast\", \"normal\", \"best\"]:\n    model.predict(query, indices=ids, run_mode=mode, random_seed=7)","s":"source"},
+ {"l":2,"t":"Set the neighbourhood explicitly","w":"Each list entry is one hop and its fan-out. Wider is not reliably better: Nvidia's guide warns against assuming so and asks you to measure. For vendors, one wide hop covers every event table.","c":"model.predict(query, indices=ids, num_neighbors=[64])        # one wide hop\nmodel.predict(query, indices=ids, num_neighbors=[32, 8])     # two hops","s":"docs"},
+ {"l":2,"t":"Add lagged targets","w":"Feeds the last k target windows in as features. For a count or sum over a rolling window this is the single most informative input, the same idea as an autoregressive term.","c":"model.predict(query, indices=ids, lag_timesteps=4)","s":"source"},
+ {"l":2,"t":"Expose the calendar","w":"Adds the anchor timestamp as a feature. Worth testing when quarter-end or year-end position matters; leave it off otherwise.","c":"model.predict(query, indices=ids, use_prediction_time=True)","s":"docs"},
+ {"l":2,"t":"Cap the context date","w":"Limits how recent the labelled examples may be, independently of the prediction date. Use it for honest backtests and to exclude a regime you do not want learned.","c":"model.predict(query, indices=ids,\n    anchor_time=pd.Timestamp(\"2026-10-01\"),\n    context_anchor_time=pd.Timestamp(\"2026-06-30\"))","s":"source"},
+ {"l":2,"t":"Ensemble","w":"Several estimators with shuffled columns, hops and classes, then averaged. The server allows 1 to 4, and a deployment may reject any value other than its configured one. In process, the quickstart uses 8.","c":"inference_config=dict(num_estimators=4, column_shuffle=True,\n                      hop_shuffle=True, class_shuffle=True)","s":"source"},
+ {"l":2,"t":"Ask for the distribution","w":"Quantiles turn a point forecast into a likelihood. The server adds Q_ columns; in process you get q001 to q999, so the share of columns above a threshold approximates the chance of exceeding it.","c":"inference_config=dict(output_type=\"quantiles\")\n# in process:\np_beat = (out.to_arrow().to_pandas() > budget_growth).mean(axis=1)","s":"source"},
+ {"l":2,"t":"Give strict filters more sampling passes","w":"A narrow WHERE clause or a rare label means few valid context examples per pass. Raising the iteration cap lets the sampler keep looking.","c":"model.predict(query, indices=ids, max_pq_iterations=30)","s":"source"},
+ {"l":2,"t":"Batch large entity sets","w":"Scoring 9,000 vendors in one request can exceed the body limit. Batching uploads the context once and reuses it, provided a seed is set.","c":"model.predict(query, indices=ids, batch_size=\"max\", num_retries=2, random_seed=7)","s":"source"},
+ {"l":2,"t":"Drop leaky or noisy columns","w":"Free-text notes, post-event status fields and surrogate ids add noise or leak. Remove them from the frame, or exclude them per table.","c":"model.predict_task(..., exclude_cols_dict={\"vendors\": [\"current_risk_rating\"]})","s":"source"},
+ {"l":2,"t":"Pool related series","w":"One business line gives about 100 quarterly rows. Stacking lines with the line as a category gives the model thousands of rows and lets it share structure across lines.","c":"","s":"judgment"},
+ {"l":2,"t":"Mind wide tables","w":"Each estimator uses at most 500 columns. With more, some columns are never seen unless you raise the estimator count.","c":"num_estimators = math.ceil(n_columns / 500)","s":"source"},
+
+ {"l":3,"t":"Curate the context yourself","w":"predict_task takes your own labelled rows. That lets you stratify by tier, use several anchor dates, or oversample the rare positives. Oversampling shifts the base rate, so recalibrate the probabilities afterwards.","c":"model.predict_task(context=train_df, predict=score_df,\n    task_type=\"binary_classification\", entity_table=\"vendors\")","s":"source"},
+ {"l":3,"t":"Build a rolling-origin harness","w":"One anchor date is one draw. Loop over quarters, compute labels in pandas, join on the key and record every setting. Nvidia's guide asks for the same: fixed evaluation set, one factor changed at a time.","c":"","s":"docs"},
+ {"l":3,"t":"Calibrate on the backtest","w":"Raw probabilities from an in-context model track the context base rate, not necessarily yours. Fit isotonic or Platt scaling on backtest predictions; for point forecasts, build conformal intervals from backtest residuals.","c":"from sklearn.isotonic import IsotonicRegression\ncal = IsotonicRegression(out_of_bounds=\"clip\").fit(p_backtest, y_backtest)","s":"judgment"},
+ {"l":3,"t":"Run a scenario sensitivity test","w":"Shock one driver up and down with everything else fixed and check the sign and size of the response. An independent study found KumoRFM-2 gained little from an added decisive feature and in some settings did not use it at all.","c":"up, dn = scen.copy(), scen.copy()\nup[\"gdp_g\"] += 0.01; dn[\"gdp_g\"] -= 0.01   # then predict all three","s":"paper"},
+ {"l":3,"t":"Use it on residuals","w":"Keep the structural model for the long-run relationship and the coefficient story. Fit Kumo on its residuals to pick up nonlinear or cross-line effects, and report the two parts separately.","c":"","s":"judgment"},
+ {"l":3,"t":"Take the embeddings","w":"Each prediction can return the model's embedding of that entity. Feed them to a transparent model as features, or cluster vendors to find look-alikes of a known problem vendor.","c":"emb = model.predict(query, indices=ids, return_embeddings=True)[\"EMBEDDINGS\"]","s":"source"},
+ {"l":3,"t":"Cache the context for repeated scoring","w":"In process, fit once on the context and call predict on each batch. The context is encoded a single time. Kumo Forecast does not support fit.","c":"model.fit(x=x_context, y=y_context, num_estimators=8)\nfor batch in batches: model.predict(batch)\nmodel.clear()","s":"source"},
+ {"l":3,"t":"Bridge date-keyed tables","w":"A macro table keyed by date has no foreign key to a business line. Add a periods table and link both to it. Each bridge costs a hop, so raise the hop count to reach it.","c":"graph.link(\"revenue\", \"period_id\", \"periods\")\ngraph.link(\"macro\",   \"period_id\", \"periods\")","s":"judgment"},
+ {"l":3,"t":"Vary context per estimator","w":"In process, leaving num_estimators unset lets a leading dimension of the inputs act as the ensemble axis, so each estimator can see a different context sample. A bagging scheme you control.","c":"","s":"source"},
+ {"l":3,"t":"Fine-tune only when context tuning plateaus","w":"Kumo Engine trains or fine-tunes on your own data and needs a GPU Linux environment. Kumo claims 10 to 30 percent gains from fine-tuning; treat that as a vendor figure and measure on your backtest.","c":"pip install kumo-engine","s":"docs"},
+ {"l":3,"t":"Plan for a closed network","w":"Weights are fetched from Hugging Face on first use, and the explanation summary calls an outside model. Mirror the weights, run offline, and skip or redirect the summary.","c":"HF_HUB_OFFLINE=1\nexplain=dict(skip_summary=True)","s":"judgment"}
+]
+</script>
+
+<script>
+(function () {
+  var names = {1: "Basic", 2: "Intermediate", 3: "Advanced"};
+  var data = [];
+  try { data = JSON.parse(document.getElementById("tricks-data").textContent); } catch (e) { data = []; }
+  var list = document.getElementById("tricks-list");
+  var count = document.getElementById("tricks-count");
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function codebox(text) {
+    var box = el("div", "codebox");
+    var pre = el("pre");
+    pre.appendChild(el("code", null, text));
+    box.appendChild(pre);
+    return box;
+  }
+  function render(level) {
+    list.textContent = "";
+    var shown = 0;
+    data.forEach(function (d) {
+      if (level && d.l !== level) return;
+      shown++;
+      var card = el("article", "card trick");
+      card.dataset.level = d.l;
+      var head = el("div", "chips");
+      head.appendChild(el("span", "lv", names[d.l]));
+      head.appendChild(el("span", "chip " + d.s, d.s));
+      card.appendChild(head);
+      card.appendChild(el("h3", null, d.t));
+      card.appendChild(el("p", null, d.w));
+      if (d.c) card.appendChild(codebox(d.c));
+      list.appendChild(card);
+    });
+    count.textContent = shown + " of " + data.length + " tricks shown";
+  }
+  var buttons = document.querySelectorAll(".filters button");
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      buttons.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      render(Number(b.dataset.f));
+    });
+  });
+  render(0);
+
+  document.querySelectorAll("button.copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var code = b.closest(".codebox").querySelector("code").textContent;
+      var done = function (msg) { b.textContent = msg; setTimeout(function () { b.textContent = "Copy"; }, 1400); };
+      try {
+        navigator.clipboard.writeText(code).then(function () { done("Copied"); }, function () { done("Select to copy"); });
+      } catch (e) { done("Select to copy"); }
+    });
+  });
+})();
+</script>
+</body>
+</html>

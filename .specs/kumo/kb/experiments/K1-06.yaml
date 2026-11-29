@@ -1,0 +1,50 @@
+id: K1-06
+phase: 1
+needs:
+- weights
+question: Do the quantile bands cover at their nominal rate?
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+arms:
+  kumo:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+checks:
+- claim: tab-quantile-coverage
+  rule:
+    type: threshold
+    arm: kumo
+    metric: coverage_90_abs_err
+    op: le
+    value: 0.05
+    agg: mean
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-quantile-coverage
+  rule:
+    type: threshold
+    arm: kumo
+    metric: coverage_50_abs_err
+    op: le
+    value: 0.05
+    agg: mean
+  on_pass: verified
+  on_fail: refuted

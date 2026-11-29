@@ -1,0 +1,53 @@
+# Kumo skill runbook
+
+Everything runs from `.specs/kumo/harness/` with the environment in `~/.venvs/kumo-sdm`
+(CPython 3.13, the pins in `requirements-tested.txt`, plus statsmodels).
+
+## One command
+
+```bash
+cd .specs/kumo/harness && PY=~/.venvs/kumo-sdm/bin/python
+$PY env_record.py && $PY run.py --all --pass first && $PY run.py --phase 1 --pass full \
+  && $PY promote.py && $PY build.py && $PY lint.py && $PY -m unittest discover -s tests
+```
+
+| Step | Writes | Notes |
+| --- | --- | --- |
+| `env_record.py` | `kb/results/env.jsonl` (append) | versions, cores, RAM, CUDA/MPS, weights load, NIM URL |
+| `run.py` | `kb/results/<experiment>.jsonl` (append) | skips cells already recorded under the same spec hash and versions |
+| `promote.py` | `kb/results/verdicts.jsonl` (append), claim `status` | the only writer of a claim's status |
+| `build.py` | `skills/kumo/SKILL.md`, `skills/kumo/reference/*.md` | from `src/`; keeps a line only when its claims have the status it needs |
+| `lint.py` | nothing | exit 1 on an uncited or stale line, R9, root markdown, stale capability cards |
+| `../../../skills/kumo/tools/capabilities.py` | `reference/capabilities.json`, `reference/limits.md` | regenerate after any package upgrade |
+
+First install: `uv venv --python 3.13 ~/.venvs/kumo-sdm && uv pip install --python ~/.venvs/kumo-sdm/bin/python -r requirements-tested.txt statsmodels`.
+
+## Passes
+
+- `--pass first`: seeds 0 to 2, `size="small"` for every arm whose size is not the factor under test.
+- `--pass full`: every seed and the sizes in the spec. `promote.py` prefers full-pass records.
+- Phase 0 always runs as one pass. K1-00 stops the run if Nvidia's quickstart numbers are missed.
+- Threads: `KUMO_THREADS` (default 4 in Phase 1, 1 for `bench.py` and K0-04). Every record carries it.
+
+## Add an experiment
+
+1. Write `kb/experiments/<ID>.yaml` before running it: `needs`, `question`, `generator`, `factors`,
+   `arms`, and `checks`, each with a claim, a rule and both outcomes. Rule types are listed at the top
+   of `seed_kb.py` (`beats`, `within`, `greater`, `threshold`, `all_true`, `record`).
+2. Add a new claim as `kb/claims/<id>.md` with `status: seed` (never set any other status by hand).
+3. Implement `def k1_xx(spec, cell, opts)` in `experiments/k1.py` (or a new module) returning
+   `{"data_sha", "arms": {name: {"arm", "metrics", "warnings", "error"}}, "baseline"}`, and register it.
+   Use `experiments/common.py` for every model call: one-frame encoding, seeded generators, labels.
+4. `run.py --experiment <ID> --pass first`, then `promote.py`.
+
+Editing a spec changes its hash, so its next run records afresh; old records stay as history.
+
+## Rules this harness keeps
+
+- Results are append-only. A rerun appends; nothing is edited or deleted.
+- Every generator call is seeded and the context frame's hash goes in the record (`data_sha`).
+- No Kumo score without the baseline on the same rows in the same record (`baseline`).
+- Nothing is tuned on query rows. K1-12's recalibration fits on the held-out last training anchor.
+- `KUMO_RELATIONAL_EXPLAIN_LLM_API_KEY` is never set; explanations pass `skip_summary=True`.
+- `check_skills.py` is not in this repository; `lint.py` checks R9 (15,000 body characters), the
+  root-markdown rule and the front matter by hand. Run the real script when it is available.

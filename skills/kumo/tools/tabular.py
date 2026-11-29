@@ -1,0 +1,143 @@
+"""Kumo Tabular wrappers that run the guards. Import with the skill's tools/ folder on sys.path:
+
+    import sys; sys.path.insert(0, "<skill>/tools")
+    import tabular as T
+    xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"})
+    q = T.regress(xc, yc, xq, size="large", num_estimators=8, seed=0)           # 999 quantiles
+    p = T.classify(xc, yc, xq, seed=0)                                           # Probabilities
+    p["1"]                                                                       # by label only
+    T.report({"auroc": 0.76}, baseline={"auroc": 0.75}, rows_sha=a, baseline_rows_sha=a)
+
+Every wrapper takes allow=[...] or allow={guard: reason} to override a guard; overrides are logged.
+"""
+from __future__ import annotations
+
+import hashlib
+
+import numpy as np
+import pandas as pd
+
+import guards as G
+
+_SIGN_CHECKS: set[str] = set()
+
+
+def _sdm():
+    import sdm
+    return sdm
+
+
+def _torch():
+    import torch
+    return torch
+
+
+def frame_sha(df: pd.DataFrame) -> str:
+    return hashlib.sha256(df.to_csv(index=False).encode()).hexdigest()[:16]
+
+
+def tables(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: str, overrides: dict | None = None,
+           device: str = "cpu"):
+    """Encode context and query from ONE frame, then slice, so both share category encodings."""
+    sdm = _sdm()
+    both = pd.concat([ctx[feats + [target]], qry[feats].assign(**{target: np.nan})], ignore_index=True)
+    if overrides and overrides.get(target) == "categorical":
+        both[target] = both[target].astype("Int64")
+    t = sdm.TableTensor.from_pandas(df=both, stypes=sdm.infer_stypes(both, overrides=overrides or {}),
+                                    device=device)
+    n = len(ctx)
+    return t[:n].drop_columns(target), t[:n, target], t[n:].drop_columns(target)
+
+
+def _generator(seed, device="cpu"):
+    return None if seed is None else _torch().Generator(device=device).manual_seed(int(seed))
+
+
+def regress(xc, yc, xq, *, size="large", num_estimators=8, seed=0, y_reference=None, allow=None,
+            device="cpu") -> pd.DataFrame:
+    """999 quantiles q001..q999. Pass y_reference (backtest targets or latest observed values)
+    to run the level_target guard."""
+    if y_reference is not None:
+        y_ctx = yc.to_arrow().to_pandas().iloc[:, 0].to_numpy() if hasattr(yc, "to_arrow") else yc
+        G.enforce(G.level_target(y_ctx, y_reference), allow)
+    m = _sdm().models.KumoTabular(task="regression", size=size, device=device)
+    with _torch().no_grad():
+        out = m(x_context=xc, y_context=yc, x_query=xq, num_estimators=num_estimators,
+                generator=_generator(seed, device))
+    return out.to_arrow().to_pandas()
+
+
+class Probabilities:
+    """Class probabilities that can only be read by label."""
+
+    def __init__(self, frame: pd.DataFrame, allow=None):
+        self.frame, self._allow = frame, allow
+        self.labels = [str(c) for c in frame.columns]
+
+    def __getitem__(self, key):
+        G.enforce(G.prob_by_label(key, self.frame.columns), self._allow)
+        return self.frame[str(key)].to_numpy()
+
+    def to_pandas(self):
+        """Columns sorted by label, so a positional read of the copy is at least stable."""
+        return self.frame[sorted(self.frame.columns, key=str)]
+
+
+def classify(xc, yc, xq, *, size="large", num_estimators=8, seed=0, allow=None, device="cpu") -> Probabilities:
+    G.enforce(G.seeded(seed, "classification"), allow)
+    m = _sdm().models.KumoTabular(task="classification", size=size, device=device)
+    with _torch().no_grad():
+        out = m(x_context=xc, y_context=yc, x_query=xq, num_estimators=num_estimators,
+                generator=_generator(seed, device))
+    return Probabilities(out.to_arrow().to_pandas(), allow)
+
+
+def check_features(features: dict, tables_meta: dict, allow_columns: dict | None = None, allow=None):
+    """Leak guard for a feature frame: features maps column -> source table."""
+    return G.enforce(G.undated_table_columns(features, tables_meta, allow_columns), allow)
+
+
+def sign_check(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: str, driver: str,
+               shock: float, expected_sign: int, *, overrides=None, min_share=0.9, group=None, **kw) -> dict:
+    """Shock one driver whose true direction is known; pass if the mean response has that sign in at
+    least min_share of groups (or overall). Registers the context as sign-checked for scenario()."""
+    base = qry.copy()
+    up = qry.copy()
+    up[driver] = up[driver] + shock
+    stacked = pd.concat([base, up], ignore_index=True)
+    xc, yc, xq = tables(ctx, stacked, feats, target, overrides)
+    q = regress(xc, yc, xq, **kw)["q500"].to_numpy()
+    delta = q[len(base):] - q[:len(base)]
+    if group:
+        means = pd.Series(delta).groupby(base[group].to_numpy()).mean()
+        share = float((np.sign(means) == expected_sign).mean())
+    else:
+        share = float(np.sign(delta.mean()) == expected_sign)
+    ok = share >= min_share
+    if ok:
+        _SIGN_CHECKS.add(frame_sha(ctx[feats + [target]]))
+    return {"ok": ok, "share": share, "mean_delta": float(delta.mean()), "driver": driver, "shock": shock}
+
+
+def scenario(ctx: pd.DataFrame, scenarios: dict[str, pd.DataFrame], feats, target, *, overrides=None,
+             allow=None, **kw) -> dict[str, pd.DataFrame]:
+    """Predict each scenario's query rows from one shared encoding. Requires a passing sign_check
+    on the same context first (scenario_sign guard)."""
+    G.enforce(G.scenario_sign(frame_sha(ctx[feats + [target]]), _SIGN_CHECKS), allow)
+    names = list(scenarios)
+    stacked = pd.concat([scenarios[n] for n in names], ignore_index=True)
+    xc, yc, xq = tables(ctx, stacked, feats, target, overrides)
+    q = regress(xc, yc, xq, **kw)
+    out, i = {}, 0
+    for n in names:
+        k = len(scenarios[n])
+        out[n] = q.iloc[i:i + k].reset_index(drop=True)
+        i += k
+    return out
+
+
+def report(score: dict, baseline: dict | None, rows_sha: str | None = None,
+           baseline_rows_sha: str | None = None, allow=None) -> dict:
+    """The only way to print a score: next to its baseline on the same rows."""
+    G.enforce(G.baseline_present(score, baseline, rows_sha, baseline_rows_sha), allow)
+    return {"kumo": score, "baseline": baseline, "rows_sha": rows_sha}

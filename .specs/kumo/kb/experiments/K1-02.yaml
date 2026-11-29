@@ -1,0 +1,48 @@
+id: K1-02
+phase: 1
+needs:
+- weights
+question: Growth target or level target?
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+factors:
+  seed:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+arms:
+  growth:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+    target: y
+  level:
+    model: KumoTabular
+    task: regression
+    size: large
+    num_estimators: 8
+    point: q500
+    target: log revenue, mapped back to growth with the known prior level
+    extra_feature: lrev_lag1
+checks:
+- claim: tab-growth-not-level
+  rule:
+    type: beats
+    a: growth
+    b: level
+    metric: rmse_y
+    direction: min
+  on_pass: verified
+  on_fail: refuted
