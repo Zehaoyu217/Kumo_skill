@@ -1,0 +1,51 @@
+id: K1-22
+phase: 1
+needs:
+- weights
+question: "One long weekly series with a past covariate and no future path for it: does Chronos-2 with the covariate shifted by the lead found on the history (tools/forecast.py: chronos2_lead) beat Chronos-2 alone on MASE over the K1-13 rolling origins, and does the same tool leave an unrelated covariate out?"
+revision: 1
+revision_note: "Added on 2026-11-29 after round 3 of the cost-and-effect benchmark: on the 13-week task the skill's route (Chronos-2 alone) lost to seasonal naive on the hidden horizon, while Opus found that backlog leads y by 4 weeks and used it. Same generator, seeds and origins as K1-13 and K1-21; written before it ran."
+generator:
+  name: make_weekly_series
+  n_weeks: 700
+  horizon: 13
+  origins: 587 + 13k, k = 0..7
+  lead: 4 (planted; the tool is not told)
+  null_covariate: AR(1) around 10, phi 0.85, sd 2, seed 10000 + seed, independent of y
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  chronos2:
+    model: Chronos2
+    covariates: none
+  chronos2_lead:
+    model: Chronos2
+    tool: forecast.chronos2_lead
+    covariate: backlog
+    max_lag: 13
+    gate: 3.0
+  chronos2_oracle:
+    model: Chronos2
+    covariate: backlog shifted by the true lead, true future values (an upper bound; measured only)
+  null_lead:
+    model: Chronos2
+    tool: forecast.chronos2_lead
+    covariate: unrelated AR(1)
+    max_lag: 13
+    gate: 3.0
+  seasonal_naive:
+    baseline: seasonal_naive
+primary: mase
+checks:
+- claim: fc-chronos-lead-covariate
+  rule: {type: beats, a: chronos2_lead, b: chronos2, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-lead-xcorr
+  rule: {type: all_true, arm: chronos2_lead, metric: lead_found}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-lead-null-gated
+  rule: {type: within, a: null_lead, b: chronos2, metric: mase, tol: 0.02}
+  on_pass: verified
+  on_fail: refuted

@@ -144,6 +144,18 @@ class ForecastWrappers(unittest.TestCase):
         out = F.chronos2(y, x_hist=np.ones((120, 1)), x_future=np.ones((8, 1)))
         self.assertEqual(out.shape, (8, 21))
 
+    def test_lead_found_and_gated(self):             # K1-22: lead() finds a planted lead, gates out noise
+        import forecast as F
+        rng = np.random.default_rng(3)
+        x = np.cumsum(rng.normal(size=400))
+        y = np.r_[np.zeros(3), x[:-3]] + rng.normal(0, 0.5, 400)          # x leads y by 3
+        info = F.lead(y, x, max_lag=8)
+        self.assertEqual((info["lag"], info["use"]), (3, True))
+        self.assertIs(type(info["use"]), bool)
+        self.assertFalse(F.lead(y, rng.normal(size=400), max_lag=8)["use"])
+        bands, info = F.chronos2_lead(y, x, horizon=8)
+        self.assertEqual((bands.shape, info["lag"]), ((8, 21), 3))
+
 
 if __name__ == "__main__":
     unittest.main()

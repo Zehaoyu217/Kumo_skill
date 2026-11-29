@@ -2,7 +2,7 @@
 # Limits read from the installed wheels
 
 Versions: structured-data-models 0.3.0, kumo-relational-client 1.0.2, kumo-relational-engine 1.0.2, torch 2.15.0; Python 3.13.12.
-Every row is read from the module attribute in the last column, not typed by hand.
+Every row is read from the module attribute in the last column, not typed by hand; `python tools/capabilities.py --check` confirms the installed wheels still match, so there is no need to read those attributes again.
 
 | Model | Limit | Value | Source |
 | --- | --- | --- | --- |

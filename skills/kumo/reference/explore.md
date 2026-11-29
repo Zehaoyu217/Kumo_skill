@@ -78,14 +78,18 @@ Script: `examples/timeseries.py` (700 weeks, a 52-week season and a leading cova
 
 1. Count the history: Kumo Forecast refuses fewer than 512 rows; send a shorter series to Kumo Tabular with lag features or to Chronos-2. [claim: route-forecast-512]
 2. Score Chronos-2 over several rolling origins with MASE, next to a 52-week seasonal-naive forecast and ETS on the same origins; add Kumo Forecast only as a comparison. [claim: fc-chronos-beats-kumo, fc-chronos-beats-naive, fc-chronos-beats-ets]
-3. Run Kumo Forecast on CPU. [claim: fc-mps]
-4. Pass past covariates with `cross_channel=True`; Kumo Forecast ignores future covariates, and the wrapper refuses them. [claim: fc-cross-channel, route-forecast-nofuture]
-5. For an interval, or for a scenario path of a covariate, use Chronos-2: 21 quantiles per step and a future covariate path. [claim: route-forecast-point, route-chronos-future]
-6. With several drivers given for future periods, use Kumo Tabular with the scenario values on the query rows. [claim: route-forecast-nofuture, tab-sensitivity-sign]
+3. Before you drop a past covariate that has no future path, check whether it leads the series: `forecast.chronos2_lead()` finds the lag on the history, uses the covariate only when the correlation clears its gate, and returns the lag and r to report; score it on the same origins as a candidate. [claim: fc-chronos-lead-covariate, fc-lead-xcorr, fc-lead-null-gated]
+4. Pick on the validation origins, but a gap smaller than the spread across those origins is noise: then keep Chronos-2 (with the lead when it is used), which won across 10 seeds. [claim: fc-chronos-beats-ets, fc-chronos-lead-covariate, tune-validation-beats-default=mixed]
+5. Run Kumo Forecast on CPU. [claim: fc-mps]
+6. Pass past covariates with `cross_channel=True`; Kumo Forecast ignores future covariates, and the wrapper refuses them. [claim: fc-cross-channel, route-forecast-nofuture]
+7. For an interval, or for a scenario path of a covariate, use Chronos-2: 21 quantiles per step and a future covariate path. [claim: route-forecast-point, route-chronos-future]
+8. With several drivers given for future periods, use Kumo Tabular with the scenario values on the query rows. [claim: route-forecast-nofuture, tab-sensitivity-sign]
 
 ### What the experiments found (a 700-week series with trend, season, a quarter-end spike and a leading covariate, 10 seeds)
 
 - Chronos-2 without covariates had the lowest MASE on every seed: mean 0.80, against ETS 0.95, seasonal naive 1.17 and Kumo Forecast 1.68. [claim: fc-chronos-beats-kumo, fc-chronos-beats-naive, fc-chronos-beats-ets]
+- Backlog shifted by its 4-week lead (found by `forecast.lead` at every origin) cut Chronos-2's mean MASE from 0.80 to 0.68, better on 9 of 10 seeds; the true future backlog would give 0.53. An unrelated covariate passed the gate on 1 seed of 10 and cost 0.017 MASE there. [claim: fc-chronos-lead-covariate, fc-lead-xcorr, fc-lead-null-gated]
+- In `examples/timeseries.py` (seed 0) ETS won the four validation origins by 0.006 over Chronos-2 with the lead and then lost the test origins to it, 0.65 against 0.55. [claim: skill-examples-run, tune-validation-beats-default=mixed]
 - Kumo Forecast lost to both baselines. [claim: fc-beats-naive=refuted, fc-beats-ets=refuted]
 - Retrieval split by seed: alpha 0.7 gave a mean MASE of 1.67 and alpha 0.4 gave 1.74. [claim: fc-darr=mixed]
 - Without `cross_channel`, the past covariate changed nothing (largest change 0, against 0.56 with it). [claim: fc-cross-channel]

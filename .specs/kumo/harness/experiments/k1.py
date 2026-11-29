@@ -852,6 +852,59 @@ def k1_21(spec, cell, opts):
             "baseline": {k: arms[k]["metrics"].get("mase") for k in ("seasonal_naive", "ets")}}
 
 
+# ---------------------------------------------------------------- K1-22 a leading covariate
+def k1_22(spec, cell, opts):
+    """K1-13's series, seeds and origins with no future backlog path: Chronos-2 alone against the
+    skill's tool forecast.chronos2_lead (backlog shifted by the lead found on the history before each
+    origin). null_lead runs the same tool on an AR(1) covariate unrelated to y; chronos2_oracle gives
+    Chronos-2 the true future of the shifted backlog (an upper bound, measured only)."""
+    import forecast as F
+    seed = cell["seed"]
+    df, truth = weekly(spec, seed)
+    y, x = df["y"].to_numpy(), df["backlog"].to_numpy()
+    null = GEN._ar1(np.random.default_rng(10_000 + seed), len(y), 10.0, 0.85, 2.0)
+    lag = int(truth["lead"])
+    scale = {o: float(np.mean(np.abs(y[52:o] - y[:o - 52]))) for o in ORIGINS}
+    dev = C.DEVICE
+
+    def mase(preds):
+        return float(np.mean([np.mean(np.abs(preds[o] - y[o:o + H])) / scale[o] for o in ORIGINS]))
+
+    def alone(m):
+        with C.timed(m):
+            m["mase"] = mase({o: F.median(F.chronos2(y[:o], horizon=H, device=dev)) for o in ORIGINS})
+
+    def with_lead(cov, key):
+        def f(m):
+            preds, infos = {}, []
+            with C.timed(m):
+                for o in ORIGINS:
+                    bands, info = F.chronos2_lead(y[:o], cov[:o], H, max_lag=spec["arms"][key]["max_lag"],
+                                                  gate=spec["arms"][key]["gate"], device=dev)
+                    preds[o] = F.median(bands)
+                    infos.append(info)
+            m["mase"] = mase(preds)
+            m["lags"] = [i["lag"] for i in infos]
+            m["r"] = [round(i["r"], 3) for i in infos]
+            m["used_share"] = float(np.mean([i["use"] for i in infos]))
+            m["lead_found"] = all(i["use"] and i["lag"] == lag for i in infos)
+        return f
+
+    def oracle(m):
+        shifted = np.r_[np.full(lag, x[0]), x[:-lag]]
+        with C.timed(m):
+            m["mase"] = mase({o: F.median(F.chronos2(y[:o], x_hist=shifted[:o], x_future=shifted[o:o + H],
+                                                     device=dev)) for o in ORIGINS})
+
+    def naive(m):
+        m["mase"] = mase({o: y[o - 52:o - 52 + H] for o in ORIGINS})
+
+    fns = {"chronos2": alone, "chronos2_lead": with_lead(x, "chronos2_lead"), "chronos2_oracle": oracle,
+           "null_lead": with_lead(null, "null_lead"), "seasonal_naive": naive}
+    arms = {name: run_arm(dict(spec["arms"][name]), fn) for name, fn in fns.items()}
+    return {"data_sha": kb.data_sha(df), "arms": arms, "baseline": {"seasonal_naive": arms["seasonal_naive"]["metrics"].get("mase")}}
+
+
 # ---------------------------------------------------------------- K1-20 tuning protocol
 def _last_quarters(frame, k):
     qs = np.sort(frame["quarter_end"].unique())
@@ -924,4 +977,4 @@ def k1_20(spec, cell, opts):
 REGISTRY = {"K1-00": k1_00, "K1-01": k1_01, "K1-02": k1_02, "K1-03": k1_03, "K1-04": k1_04, "K1-05": k1_05,
             "K1-06": k1_06, "K1-07": k1_07, "K1-08": k1_08, "K1-09": k1_09, "K1-10": k1_10, "K1-11": k1_11,
             "K1-12": k1_12, "K1-13": k1_13, "K1-14": k1_14, "K1-15": k1_15, "K1-16": k1_16, "K1-17": k1_17,
-            "K1-18": k1_18, "K1-19": k1_01, "K1-20": k1_20, "K1-21": k1_21}     # K1-19: K1-01's protocol on fresh seeds
+            "K1-18": k1_18, "K1-19": k1_01, "K1-20": k1_20, "K1-21": k1_21, "K1-22": k1_22}     # K1-19: K1-01's protocol on fresh seeds

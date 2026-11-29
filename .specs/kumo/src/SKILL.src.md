@@ -5,14 +5,18 @@ description: "Model tabular, relational or time-series data with NVIDIA Kumo's o
 
 # Kumo models
 
-**Use these lines as written: do not read the package source or write probe scripts to confirm them.** Each was tested on the versions in the first check below and cites the claim it rests on. [claim: guards-tested, cap-cards-current]
+## Answering a question about these models
 
-To find a fact, search the references once (`grep -rn -i "<word>" reference/ | cut -c1-300`) and read only the lines it returns; the measured findings and their numbers are in `reference/explore.md` (by data type), `reference/tune.md` (settings) and `reference/backtest.md` (baselines, leaks, class balance). [claim: guards-tested]
+**Answer from the lines in this skill: a question needs no code, no package source and no probe script.** Every line was measured on structured-data-models 0.3.0, kumo-relational-client and kumo-relational-engine 1.0.2 and torch 2.15, and cites the claim it rests on, so a check script only repeats an experiment already recorded. [claim: guards-tested, cap-cards-current]
 
-## Before the first call
+1. Search once per question: `grep -rn -i "<word>" SKILL.md reference/ | cut -c1-300`. [claim: guards-tested]
+2. Quote the lines it returns with their numbers. The measured findings are in `reference/explore.md` (by data type), `reference/tune.md` (settings) and `reference/backtest.md` (baselines, leaks, class balance); every limit, default and output name was read from the installed wheels into `reference/limits.md`. [claim: cap-cards-current, skill-examples-run]
+3. Open the package source only for a question no line answers, and say that the answer was read, not measured. [claim: guards-tested]
 
-- Check the versions: `structured-data-models` 0.3.x, `kumo-relational-client` and `kumo-relational-engine` 1.0.x; the limits in `reference/limits.md` were generated from those wheels. [claim: cap-cards-current]
-- Check what the machine has: weights load (`sdm.models.KumoTabular(task="regression", size="small")`), a GPU (`torch.cuda.is_available()`), Apple MPS (`torch.backends.mps.is_available()`), a NIM URL. [claim: ops-macos-install]
+## Before the first build (not needed to answer a question)
+
+- Run `python tools/capabilities.py --check` once: it says whether the installed wheels still match the ones tested here (`structured-data-models` 0.3.x, `kumo-relational-client` and `kumo-relational-engine` 1.0.x) and prints the devices it finds. [claim: cap-cards-current]
+- The pinned packages install and load real weights on macOS arm64 with Python 3.13; a NIM URL is needed only for PQL. [claim: ops-macos-install]
 - On an Apple-silicon Mac pass `device="mps"` to Kumo Tabular: same score as CPU, several times faster. [claim: ops-mps]
 - Kumo Forecast runs on CPU only: on MPS it raises `TypeError` even with float32 inputs, because `sdm` casts to float64 inside its forward; Chronos-2 runs on MPS and matches CPU. [claim: fc-mps]
 - MPS has no float64: cast float64 columns to float32 before `TableTensor.from_pandas(device="mps")` (`tools/tabular.py: tables(..., device="mps")` does it), or a float-valued categorical column raises `TypeError`; moving a CPU table with `.to("mps")` fails the same way. [claim: ops-mps-float64]
@@ -26,6 +30,7 @@ To find a fact, search the references once (`grep -rn -i "<word>" reference/ | c
 | Rows with features, predict a number or a class (including a forecast with drivers on the row) | Kumo Tabular | `reference/tabular.md`; code: `examples/panel_forecast.py` (a panel), `examples/classification.py`, `examples/regression.py` [claim: tab-quantile-coverage, api-class-order, skill-examples-run]
 | A scenario: drivers given for future periods | Kumo Tabular with the scenario values on the query rows, or Chronos-2 for one series with a future covariate path | `reference/route.md` [claim: route-forecast-nofuture, route-chronos-future]
 | One series, no scenario | Chronos-2 first: on a 700-week seasonal series it beat Kumo Forecast, a seasonal-naive forecast and ETS on every seed; report the seasonal-naive and ETS baselines next to it | `reference/forecast.md`; code: `examples/timeseries.py` [claim: fc-chronos-beats-kumo, fc-chronos-beats-naive, fc-chronos-beats-ets]
+| One series with a past covariate that has no future path | `tools/forecast.py: chronos2_lead()`: it finds the lag at which the covariate leads the series and uses it, or leaves the covariate out (mean MASE 0.68 against 0.80 for Chronos-2 alone) | `reference/forecast.md` [claim: fc-chronos-lead-covariate, fc-lead-xcorr, fc-lead-null-gated]
 | Several linked tables (entities and their events) | Kumo Tabular on as-of features built from the linked tables first; Kumo Relational in process (it scored lower here) or PQL through a NIM only as a comparison | `reference/relational.md`; code: `examples/classification.py` [claim: rel-inprocess=refuted, tab-vendor-vs-gbm]
 | Any score you will report | a baseline on the same rows | `reference/backtest.md` [claim: guards-tested]
 | Why the model predicts what it does | sensitivity checks first, gradient attributions second | `reference/explain.md` [claim: tab-sensitivity-sign]
@@ -52,6 +57,7 @@ import tabular as T, forecast as F, relational as R
 xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"}, device="mps")
 q = T.regress(xc, yc, xq, seed=0, device="mps")          # regression: q001..q999
 p = T.classify(xc, yc, xq, seed=0, device="mps")["1"]    # classification: P(class "1"), by label
+bands, info = F.chronos2_lead(y, backlog, horizon=13, device="mps")  # one series; info: lag, r, use
 T.report({"auroc": a}, baseline={"auroc": b}, rows_sha=h, baseline_rows_sha=h)
 ```
 

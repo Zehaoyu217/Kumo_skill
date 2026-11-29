@@ -5,9 +5,11 @@ The steps follow reference/explore.md, section Time series:
      retrieval (alpha < 1) needs 512 + max(72, horizon).
   2. Rolling origins: forecast 13 weeks from several origins and score MASE (scaled by the
      in-sample seasonal-naive error); one origin is one draw.
-  3. Candidates on the same origins: Chronos-2 without covariates, 52-week seasonal naive, ETS
-     (additive trend and season), and Kumo Forecast on CPU at a few settings (on MPS sdm casts to
-     float64 and fails; past covariates only matter with cross_channel=True).
+  3. Candidates on the same origins: Chronos-2 without covariates; Chronos-2 with backlog shifted
+     by the lead found on the history (forecast.chronos2_lead: the observed backlog covers the first
+     weeks, a Chronos-2 forecast of backlog the rest; an unrelated covariate is gated out); 52-week
+     seasonal naive; ETS (additive trend and season); and Kumo Forecast on CPU at a few settings (on
+     MPS sdm casts to float64 and fails; past covariates only matter with cross_channel=True).
   4. Pick the model and its settings on earlier (validation) origins only.
   5. Read the test origins once, for the pick and for every candidate.
   6. Chronos-2 for a scenario: it takes a future covariate path and returns 21 quantiles.
@@ -68,12 +70,21 @@ def kumo(o, alpha=1.0, cross_channel=True):
 
 
 def chronos(o):
-    q = F.chronos2(y[:o], horizon=H, device=DEVICE)
-    return q[[c for c in q.columns if c.endswith("q50")][0]].to_numpy()
+    return F.median(F.chronos2(y[:o], horizon=H, device=DEVICE))
 
+
+def chronos_lead(o):
+    bands, _ = F.chronos2_lead(y[:o], x[:o], H, device=DEVICE)
+    return F.median(bands)
+
+
+info = F.lead(y[:VALIDATION[0]], x[:VALIDATION[0]], max_lag=H)
+print(f"\nlead on the history before week {VALIDATION[0]}: backlog leads y by {info['lag']} weeks "
+      f"(r {info['r']:.2f}, gate {info['threshold']:.2f}, used: {info['use']})")
 
 # 4. pick the model and its settings on the validation origins only
-models = {"chronos2 (no covariate)": chronos, "seasonal_naive": seasonal_naive, "ets": ets}
+models = {"chronos2 (no covariate)": chronos, "chronos2 + backlog at its lead": chronos_lead,
+          "seasonal_naive": seasonal_naive, "ets": ets}
 models.update({f"kumo_forecast alpha {a} cc {cc}": (lambda o, a=a, cc=cc: kumo(o, a, cc))
                for a in (1.0, 0.7) for cc in (True, False)})
 val = {name: np.mean([mase(f(o), o) for o in VALIDATION]) for name, f in models.items()}
