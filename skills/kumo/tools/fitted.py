@@ -1,0 +1,111 @@
+"""What a wrapper call leaves behind for tools/report.py: the fitted model object, its data and settings.
+
+    import tabular as T, report as R
+    fit = T.fit(ctx, feats, "y", task="regression", device="mps")     # a Fit
+    q = fit.predict(qry)                                               # the wrapper's usual output
+    R.write(fit, "out/report.html", query=qry)                         # truth read from qry["y"]
+
+Every wrapper call (tabular.fit / regress / classify, forecast.chronos2 / chronos2_lead / kumo_forecast)
+also leaves its Fit in fitted.LAST, so R.write(None, ...) reports on the most recent call.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import platform
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+import numpy as np
+import pandas as pd
+
+LAST: "Fit | None" = None
+
+
+def versions() -> dict:
+    out = {"python": platform.python_version()}
+    for name in ("sdm", "torch", "numpy", "pandas", "sklearn", "statsmodels"):
+        try:
+            mod = __import__(name)
+            out[name] = str(getattr(mod, "__version__", "?"))
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        from importlib.metadata import version
+        out["structured-data-models"] = version("structured-data-models")
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def frame_sha(df: pd.DataFrame | None) -> str | None:
+    if df is None:
+        return None
+    return hashlib.sha256(pd.util.hash_pandas_object(df, index=False).values.tobytes()).hexdigest()[:16]
+
+
+@dataclass
+class Fit:
+    """One fitted model and everything needed to read it, re-predict and refit it."""
+    family: str                         # "tabular" | "forecast"
+    task: str                           # "regression" | "classification" | "forecast"
+    model: Any                          # the sdm model object (fitted when the model supports fit())
+    model_name: str
+    settings: dict
+    context: pd.DataFrame | None        # tabular: features + target; forecast: "y" + covariate columns
+    target: str | None = None
+    features: list = field(default_factory=list)
+    stypes: dict = field(default_factory=dict)
+    query: pd.DataFrame | None = None   # rows predicted by the call that made this Fit
+    output: Any = None                  # quantile frame, Probabilities, Chronos-2 bands or a point array
+    extra: dict = field(default_factory=dict)
+    guards: list = field(default_factory=list)
+    seconds: dict = field(default_factory=dict)
+    created: str = field(default_factory=lambda: dt.datetime.now().isoformat(timespec="seconds"))
+    versions: dict = field(default_factory=versions)
+    cache: Any = None                   # the model's fitted cache (tabular), kept with this Fit
+    _predict: Callable | None = None
+    _refit: Callable | None = None
+
+    def predict(self, rows=None, **kw):
+        """Tabular: predict new rows with the same context. Forecast: re-run with new future inputs."""
+        if self._predict is None:
+            raise RuntimeError(f"{self.model_name}: this Fit cannot re-predict (no predict path recorded)")
+        return self._predict(rows, **kw)
+
+    def refit(self, *args, **kw) -> "Fit":
+        """The same call on other context rows (tabular) or another history (forecast)."""
+        if self._refit is None:
+            raise RuntimeError(f"{self.model_name}: this Fit cannot refit (no refit path recorded)")
+        return self._refit(*args, **kw)
+
+    @property
+    def context_sha(self) -> str | None:
+        return frame_sha(self.context)
+
+    def release(self):
+        """Free the fitted cache (device memory); predict() then raises, refit() still works."""
+        self.cache = None
+        self._predict = None
+
+    def summary(self) -> str:
+        n = 0 if self.context is None else len(self.context)
+        return (f"{self.model_name} {self.task}: {n:,} context rows, {len(self.features)} features, "
+                f"settings {self.settings}")
+
+
+def keep(fit: Fit) -> Fit:
+    global LAST
+    LAST = fit
+    return fit
+
+
+def as_frame(t) -> pd.DataFrame:
+    """A TableTensor (or tensor or array) as a pandas frame."""
+    if t is None:
+        return None
+    if hasattr(t, "to_arrow"):
+        return t.to_arrow().to_pandas()
+    a = t.cpu().numpy() if hasattr(t, "cpu") else np.asarray(t)
+    a = a.reshape(len(a), -1)
+    return pd.DataFrame(a, columns=[str(i) for i in range(a.shape[1])])

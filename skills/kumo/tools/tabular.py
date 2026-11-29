@@ -2,6 +2,8 @@
 
     import sys; sys.path.insert(0, "<skill>/tools")
     import tabular as T
+    fit = T.fit(ctx, feats, "y", task="regression", device="mps")               # a fitted model (fitted.Fit)
+    q = fit.predict(qry)                                                         # 999 quantiles
     xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"}, device="mps")
     q = T.regress(xc, yc, xq, seed=0, device="mps")                              # 999 quantiles
     p = T.classify(xc, yc, xq, seed=0, device="mps")                             # Probabilities
@@ -9,18 +11,22 @@
     T.report({"auroc": 0.76}, baseline={"auroc": 0.75}, rows_sha=a, baseline_rows_sha=a)
 
 Every wrapper takes allow=[...] or allow={guard: reason} to override a guard; overrides are logged.
+Every call leaves its fitted model in fitted.LAST for tools/report.py.
 """
 from __future__ import annotations
 
 import hashlib
 import re
+import time
 
 import numpy as np
 import pandas as pd
 
+import fitted as FT
 import guards as G
 
 _SIGN_CHECKS: set[str] = set()
+_WEIGHTS: dict = {}          # one loaded network per (task, size, device); each Fit keeps its own cache
 
 
 def _sdm():
@@ -71,19 +77,125 @@ def _on(device, *tensors):
                         "float64 columns to float32 for MPS.") from error
 
 
+def _model(task: str, size: str, device):
+    key = (task, size, str(device))
+    if key not in _WEIGHTS:                                      # load the weights once per process
+        _WEIGHTS[key] = _sdm().models.KumoTabular(task=task, size=size, device=device)
+    return _WEIGHTS[key]
+
+
+def free():
+    """Drop the loaded networks (fits made before keep their caches but cannot predict)."""
+    _WEIGHTS.clear()
+
+
+def _stypes_of(schema) -> dict:
+    return {c: s for s, cols in schema.columns.items() for c in cols}
+
+
+def _encode(df: pd.DataFrame, stypes: dict, device):
+    if str(device).startswith("mps"):
+        f64 = df.select_dtypes("float64").columns
+        df = df.astype({c: "float32" for c in f64})
+    return _sdm().TableTensor.from_pandas(df=df, stypes={c: stypes[c] for c in df.columns}, device=device)
+
+
+def _fit_tensors(task, xc, yc, *, size, num_estimators, seed, device):
+    m = _model(task, size, device)
+    t0 = time.perf_counter()
+    m.fit(xc, yc, num_estimators=num_estimators, generator=_generator(seed, device))
+    return m, m._cache, time.perf_counter() - t0
+
+
+def _predict_cache(f: FT.Fit, xq, allow=None):
+    if f.cache is None:
+        raise RuntimeError("this Fit was released; call fit.refit(context) for a new one")
+    m = f.model
+    m._cache = f.cache                                           # this Fit's context on the shared network
+    t0 = time.perf_counter()
+    out = m.predict(xq).to_arrow().to_pandas()
+    f.seconds["predict"] = round(time.perf_counter() - t0, 3)
+    return out if f.task == "regression" else Probabilities(out, allow)
+
+
+def fit(ctx: pd.DataFrame, feats: list[str], target: str, *, task: str, overrides: dict | None = None,
+        size="large", num_estimators=1, seed=0, device="cpu", y_reference=None, allow=None) -> FT.Fit:
+    """Fit Kumo Tabular on the context rows and keep the fitted model: fit.predict(rows) scores new
+    rows on the same context, and tools/report.py reads the Fit. task is "regression" or
+    "classification" (the target is then categorical)."""
+    if task not in ("regression", "classification"):
+        raise ValueError(f"task must be 'regression' or 'classification', got {task!r}")
+    start = len(G.RECENT)
+    sdm = _sdm()
+    data = ctx[list(feats) + [target]].reset_index(drop=True).copy()
+    over = dict(overrides or {})
+    if task == "classification":
+        G.enforce(G.seeded(seed, "classification"), allow)
+        if pd.api.types.is_bool_dtype(data[target]):
+            data[target] = data[target].astype(int)
+        if pd.api.types.is_numeric_dtype(data[target]):
+            data[target] = data[target].astype("Int64")          # labels "0", "1", never "0.0", "1.0"
+        over[target] = "categorical"
+    elif y_reference is not None:
+        G.enforce(G.level_target(data[target].to_numpy(float), y_reference), allow)
+    enc = data
+    if str(device).startswith("mps"):
+        enc = data.astype({c: "float32" for c in data.select_dtypes("float64").columns})
+    stypes = sdm.infer_stypes(enc, overrides=over)
+    t = sdm.TableTensor.from_pandas(df=enc, stypes=stypes, device=device)
+    n = len(enc)
+    xc, yc = t[:n].drop_columns(target), t[:n, target]
+    m, cache, secs = _fit_tensors(task, xc, yc, size=size, num_estimators=num_estimators, seed=seed,
+                                  device=device)
+    f = FT.Fit(family="tabular", task=task, model=m, model_name="KumoTabular",
+               settings=dict(size=size, num_estimators=num_estimators, seed=seed, device=str(device)),
+               context=data, target=target, features=list(feats),
+               stypes={c: str(s) for c, s in stypes.items()}, cache=cache,
+               guards=list(G.RECENT[start:]), seconds={"fit": round(secs, 3)},
+               extra={"overrides": {k: str(v) for k, v in (overrides or {}).items()}})
+    feat_st = {c: stypes[c] for c in feats}
+    f._predict = lambda rows, **kw: _predict_cache(f, _encode(rows[list(feats)].reset_index(drop=True),
+                                                              feat_st, device), kw.get("allow", allow))
+    f._refit = lambda rows, **kw: fit(rows, feats, target, task=task, overrides=overrides, size=size,
+                                      num_estimators=kw.get("num_estimators", num_estimators),
+                                      seed=kw.get("seed", seed), device=device, allow=allow)
+    return FT.keep(f)
+
+
+def _tensor_fit(task, m, cache, secs, xc, yc, xq, out, settings, start, allow=None) -> FT.Fit:
+    """The Fit left by regress()/classify(), which take encoded tensors."""
+    st = _stypes_of(xc.schema) if hasattr(xc, "schema") else {}
+    ctx = FT.as_frame(xc)
+    ycol = FT.as_frame(yc)
+    target = str(ycol.columns[0]) if ycol is not None and len(ycol.columns) else "y"
+    if ycol is not None:
+        ctx = ctx.assign(**{target: ycol.iloc[:, 0].to_numpy()})
+    f = FT.Fit(family="tabular", task=task, model=m, model_name="KumoTabular", settings=settings,
+               context=ctx, target=target, features=[c for c in ctx.columns if c != target],
+               stypes={c: str(s) for c, s in st.items()}, query=FT.as_frame(xq), output=out, cache=cache,
+               guards=list(G.RECENT[start:]), seconds={"fit": round(secs, 3)})
+    if st:
+        device = settings["device"]
+        f._predict = lambda rows, **kw: _predict_cache(f, _encode(rows[f.features].reset_index(drop=True),
+                                                                  st, device), kw.get("allow", allow))
+    return FT.keep(f)
+
+
 def regress(xc, yc, xq, *, size="large", num_estimators=1, seed=0, y_reference=None, allow=None,
             device="cpu") -> pd.DataFrame:
     """999 quantiles q001..q999. Pass y_reference (backtest targets or latest observed values)
     to run the level_target guard."""
+    start = len(G.RECENT)
     if y_reference is not None:
         y_ctx = yc.to_arrow().to_pandas().iloc[:, 0].to_numpy() if hasattr(yc, "to_arrow") else yc
         G.enforce(G.level_target(y_ctx, y_reference), allow)
-    m = _sdm().models.KumoTabular(task="regression", size=size, device=device)
     xc, yc, xq = _on(device, xc, yc, xq)
-    with _torch().no_grad():
-        out = m(x_context=xc, y_context=yc, x_query=xq, num_estimators=num_estimators,
-                generator=_generator(seed, device))
-    return out.to_arrow().to_pandas()
+    m, cache, secs = _fit_tensors("regression", xc, yc, size=size, num_estimators=num_estimators, seed=seed,
+                                  device=device)
+    out = m.predict(xq).to_arrow().to_pandas()
+    _tensor_fit("regression", m, cache, secs, xc, yc, xq, out,
+                dict(size=size, num_estimators=num_estimators, seed=seed, device=str(device)), start, allow)
+    return out
 
 
 class Probabilities:
@@ -104,13 +216,15 @@ class Probabilities:
 
 
 def classify(xc, yc, xq, *, size="large", num_estimators=1, seed=0, allow=None, device="cpu") -> Probabilities:
+    start = len(G.RECENT)
     G.enforce(G.seeded(seed, "classification"), allow)
-    m = _sdm().models.KumoTabular(task="classification", size=size, device=device)
     xc, yc, xq = _on(device, xc, yc, xq)
-    with _torch().no_grad():
-        out = m(x_context=xc, y_context=yc, x_query=xq, num_estimators=num_estimators,
-                generator=_generator(seed, device))
-    return Probabilities(out.to_arrow().to_pandas(), allow)
+    m, cache, secs = _fit_tensors("classification", xc, yc, size=size, num_estimators=num_estimators,
+                                  seed=seed, device=device)
+    out = Probabilities(m.predict(xq).to_arrow().to_pandas(), allow)
+    _tensor_fit("classification", m, cache, secs, xc, yc, xq, out,
+                dict(size=size, num_estimators=num_estimators, seed=seed, device=str(device)), start, allow)
+    return out
 
 
 def check_features(features: dict, tables_meta: dict, allow_columns: dict | None = None, allow=None):

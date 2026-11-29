@@ -8,13 +8,37 @@
 
 Kumo Forecast: at least 512 history rows, point forecasts only, future covariates ignored.
 Chronos-2: takes a future covariate path (same columns as x_hist) and returns quantiles.
+Every call leaves a fitted.Fit in fitted.LAST (with a refit path for backtests) for tools/report.py.
 """
 from __future__ import annotations
+
+import time
 
 import numpy as np
 import pandas as pd
 
+import fitted as FT
 import guards as G
+
+
+def _last(_output) -> FT.Fit:
+    """refit() returns the Fit the wrapper call just left in fitted.LAST."""
+    return FT.LAST
+
+
+def _hist_frame(y_hist, x_hist=None) -> pd.DataFrame:
+    """History as one frame: column "y" plus one column per covariate (index kept from y_hist)."""
+    idx = y_hist.index if isinstance(y_hist, (pd.Series, pd.DataFrame)) else None
+    y = np.asarray(y_hist, dtype=float)
+    df = pd.DataFrame({"y": y.reshape(len(y), -1)[:, 0]}, index=idx)
+    if x_hist is not None:
+        names = list(x_hist.columns) if isinstance(x_hist, pd.DataFrame) else (
+            [x_hist.name] if isinstance(x_hist, pd.Series) and x_hist.name is not None else None)
+        x = np.asarray(x_hist, dtype=float).reshape(len(y), -1)
+        names = [str(c) for c in names] if names else [f"x{i}" for i in range(x.shape[1])]
+        for i, c in enumerate(names):
+            df[c if c != "y" else "x_y"] = x[:, i]
+    return df
 
 
 def _t(a, n_cols=None):
@@ -35,6 +59,7 @@ def kumo_forecast(y_hist, horizon: int, *, x_hist=None, x_future=None, alpha: fl
         raise ValueError("Kumo Forecast cannot run on MPS: sdm casts to float64 inside its forward "
                          "(sdm/nn/revin.py) and MPS has no float64; pass device='cpu'. Chronos-2 runs on MPS.")
     y = _t(y_hist)
+    start = len(G.RECENT)
     G.enforce(G.forecast_history(len(y)), allow)
     n_future_cols = 0 if x_future is None else _t(x_future).shape[1]
     G.enforce(G.forecast_future_covariates(n_future_cols), allow)
@@ -43,9 +68,19 @@ def kumo_forecast(y_hist, horizon: int, *, x_hist=None, x_future=None, alpha: fl
     xq = _t(x_future) if x_future is not None else torch.empty(horizon, 0)
     y, xc, xq = y.to(device), xc.to(device), xq.to(device)     # inputs on the model's device
     m = sdm.models.KumoForecast(cross_channel=cross_channel, device=device)
-    with torch.no_grad():
+    t0 = time.perf_counter()
+    with torch.no_grad():                                       # Kumo Forecast has no fit(): one forward
         out = m(x_context=xc, y_context=y, x_query=xq, alpha=alpha, k=k)
-    return out.numerical.cpu().numpy()
+    point = out.numerical.cpu().numpy()
+    settings = dict(alpha=alpha, k=k, cross_channel=cross_channel, device=str(device))
+    f = FT.Fit(family="forecast", task="forecast", model=m, model_name="KumoForecast", settings=settings,
+               context=_hist_frame(y_hist, x_hist), target="y", output=point,
+               extra={"horizon": int(horizon), "x_future": None if x_future is None else np.asarray(x_future, float)},
+               guards=list(G.RECENT[start:]), seconds={"forward": round(time.perf_counter() - t0, 3)})
+    f._refit = lambda y_hist, x_hist=None, x_future=None, horizon=horizon: _last(kumo_forecast(
+        y_hist, horizon, x_hist=x_hist, alpha=alpha, k=k, cross_channel=cross_channel, allow=allow, device=device))
+    FT.keep(f)
+    return point
 
 
 def chronos2(y_hist, *, x_hist=None, x_future=None, horizon: int | None = None, device="cpu") -> pd.DataFrame:
@@ -64,9 +99,20 @@ def chronos2(y_hist, *, x_hist=None, x_future=None, horizon: int | None = None, 
     y, xc, xq = y.to(device), xc.to(device), xq.to(device)     # inputs on the model's device
     if device not in _CHRONOS:                                   # load the weights once per device
         _CHRONOS[device] = sdm.models.Chronos2(device=device)
-    with torch.no_grad():
-        out = _CHRONOS[device](x_context=xc, y_context=y, x_query=xq)
-    return out.to_arrow().to_pandas()
+    m = _CHRONOS[device]
+    t0 = time.perf_counter()
+    m.fit(xc, y)                                                 # same output as one forward (K0-10)
+    bands = m.predict(xq).to_arrow().to_pandas()
+    h = int(xq.shape[0])
+    f = FT.Fit(family="forecast", task="forecast", model=m, model_name="Chronos2",
+               settings={"device": str(device)}, context=_hist_frame(y_hist, x_hist), target="y",
+               output=bands, cache=m._cache, seconds={"fit_predict": round(time.perf_counter() - t0, 3)},
+               extra={"horizon": h, "x_future": None if x_future is None else np.asarray(x_future, float),
+                      "context_length": int(getattr(getattr(m, "model", None), "context_length", 0) or 0)})
+    f._refit = lambda y_hist, x_hist=None, x_future=None, horizon=h: _last(chronos2(
+        y_hist, x_hist=x_hist, x_future=x_future, horizon=horizon if x_hist is None else None, device=device))
+    FT.keep(f)
+    return bands
 
 
 _CHRONOS: dict = {}
@@ -105,10 +151,20 @@ def chronos2_lead(y_hist, x_hist, horizon: int, *, max_lag: int | None = None, g
     x = np.asarray(x_hist, float)
     info = lead(y_hist, x, max_lag or horizon, gate)
     if not info["use"]:
-        return chronos2(y_hist, horizon=horizon, device=device), info
-    lag = info["lag"]
-    shifted = np.r_[np.full(lag, x[0]), x[:-lag]]              # shifted[t] = x[t - lag]
-    known = x[len(x) - lag:][:horizon]                          # the path for steps 1..lag
-    rest = horizon - len(known)
-    path = known if rest == 0 else np.r_[known, median(chronos2(x, horizon=rest, device=device))]
-    return chronos2(y_hist, x_hist=shifted, x_future=path, device=device), info
+        bands = chronos2(y_hist, horizon=horizon, device=device)
+    else:
+        lag = info["lag"]
+        shifted = np.r_[np.full(lag, x[0]), x[:-lag]]              # shifted[t] = x[t - lag]
+        known = x[len(x) - lag:][:horizon]                          # the path for steps 1..lag
+        rest = horizon - len(known)
+        path = known if rest == 0 else np.r_[known, median(chronos2(x, horizon=rest, device=device))]
+        bands = chronos2(y_hist, x_hist=shifted, x_future=path, device=device)
+        info = {**info, "path": [float(v) for v in path], "known_steps": int(len(known))}
+    f = FT.LAST                                                     # the final chronos2() call's Fit
+    name = getattr(x_hist, "name", None) or "covariate"
+    f.model_name, f.context = "Chronos2", _hist_frame(y_hist, pd.Series(x, name=str(name)))
+    f.extra.update(tool="chronos2_lead", lead={k: v for k, v in info.items() if k != "path"},
+                   lead_path=info.get("path"), max_lag=int(max_lag or horizon), gate=gate)
+    f._refit = lambda y_hist, x_hist=None, x_future=None, horizon=horizon: _last(chronos2_lead(
+        y_hist, x_hist, horizon, max_lag=max_lag, gate=gate, device=device))
+    return bands, {k: v for k, v in info.items() if k not in ("path", "known_steps")}

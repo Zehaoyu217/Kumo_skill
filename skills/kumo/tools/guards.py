@@ -135,8 +135,13 @@ def pql_syntax(query: str):
 
 
 # ---------------------------------------------------------------- enforcement
+RECENT: list = []                # every guard result enforced in this process (a Fit keeps its own slice)
+
+
 def enforce(result: dict, allow=None):
     """Raise GuardError on a failed guard unless allowed; log every override."""
+    RECENT.append(result)
+    del RECENT[:-500]
     if result["ok"]:
         return result
     allow = allow or []
@@ -146,6 +151,7 @@ def enforce(result: dict, allow=None):
     reason = allow.get(result["guard"]) if isinstance(allow, Mapping) else None
     entry = {"time": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), **result,
              "reason": reason}
+    result["overridden"], result["reason"] = True, reason
     with open(os.environ.get("KUMO_GUARD_LOG", "kumo_guard_overrides.jsonl"), "a") as f:
         f.write(json.dumps(entry) + "\n")
     return result

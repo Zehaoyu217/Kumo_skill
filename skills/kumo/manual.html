@@ -1505,16 +1505,23 @@ point = F.median(bands)</code></pre>
   <p>Kumo Tabular wrappers that run the guards. Import with the skill's tools/ folder on sys.path:</p>
   <pre class="code"><code class="language-python">    import sys; sys.path.insert(0, "&lt;skill&gt;/tools")
     import tabular as T
+    fit = T.fit(ctx, feats, "y", task="regression", device="mps")               # a fitted model (fitted.Fit)
+    q = fit.predict(qry)                                                         # 999 quantiles
     xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"}, device="mps")
     q = T.regress(xc, yc, xq, seed=0, device="mps")                              # 999 quantiles
     p = T.classify(xc, yc, xq, seed=0, device="mps")                             # Probabilities
     p["1"]                                                                       # by label only
     T.report({"auroc": 0.76}, baseline={"auroc": 0.75}, rows_sha=a, baseline_rows_sha=a)
 
-Every wrapper takes allow=[...] or allow={guard: reason} to override a guard; overrides are logged.</code></pre>
+Every wrapper takes allow=[...] or allow={guard: reason} to override a guard; overrides are logged.
+Every call leaves its fitted model in fitted.LAST for tools/report.py.</code></pre>
   <h4 id="api-tabular-frame-sha"><code>frame_sha(df: pd.DataFrame)</code></h4>
   <h4 id="api-tabular-tables"><code>tables(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: str, overrides: dict | None=None, device: str=&#x27;cpu&#x27;)</code></h4>
   <p>Encode context and query in one frame, then slice. On device="mps" float64 columns are cast to float32 first: MPS has no float64 and from_pandas fails on a float64 categorical column.</p>
+  <h4 id="api-tabular-free"><code>free()</code></h4>
+  <p>Drop the loaded networks (fits made before keep their caches but cannot predict).</p>
+  <h4 id="api-tabular-fit"><code>fit(ctx: pd.DataFrame, feats: list[str], target: str, *, task: str, overrides: dict | None=None, size=&#x27;large&#x27;, num_estimators=1, seed=0, device=&#x27;cpu&#x27;, y_reference=None, allow=None)</code></h4>
+  <p>Fit Kumo Tabular on the context rows and keep the fitted model: fit.predict(rows) scores new rows on the same context, and tools/report.py reads the Fit. task is "regression" or "classification" (the target is then categorical).</p>
   <h4 id="api-tabular-regress"><code>regress(xc, yc, xq, *, size=&#x27;large&#x27;, num_estimators=1, seed=0, y_reference=None, allow=None, device=&#x27;cpu&#x27;)</code></h4>
   <p>999 quantiles q001..q999. Pass y_reference (backtest targets or latest observed values) to run the level_target guard.</p>
   <h4 id="api-tabular-probabilities"><code>class Probabilities</code></h4>
@@ -1539,7 +1546,8 @@ Every wrapper takes allow=[...] or allow={guard: reason} to override a guard; ov
     point = F.median(bands)
 
 Kumo Forecast: at least 512 history rows, point forecasts only, future covariates ignored.
-Chronos-2: takes a future covariate path (same columns as x_hist) and returns quantiles.</code></pre>
+Chronos-2: takes a future covariate path (same columns as x_hist) and returns quantiles.
+Every call leaves a fitted.Fit in fitted.LAST (with a refit path for backtests) for tools/report.py.</code></pre>
   <h4 id="api-forecast-kumo-forecast"><code>kumo_forecast(y_hist, horizon: int, *, x_hist=None, x_future=None, alpha: float=1.0, k: int=64, cross_channel: bool=True, allow=None, device=&#x27;cpu&#x27;)</code></h4>
   <h4 id="api-forecast-chronos2"><code>chronos2(y_hist, *, x_hist=None, x_future=None, horizon: int | None=None, device=&#x27;cpu&#x27;)</code></h4>
   <p>x_future must have the same columns as x_hist; without covariates pass horizon.</p>
