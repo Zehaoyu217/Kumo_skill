@@ -21,7 +21,7 @@ $PY env_record.py && $PY run.py --all --pass first && $PY run.py --phase 1 --pas
 | `lint.py` | nothing | exit 1 on an uncited or stale line, R9, root markdown, stale capability cards, a stale manual |
 | `../../../skills/kumo/tools/capabilities.py` | `reference/capabilities.json`, `reference/limits.md` | regenerate after any package upgrade |
 
-After editing anything in `skills/kumo/examples/`, bump K0-09's `revision`, then `run.py --experiment K0-09 --pass full`, `promote.py` and `build.py`: the manual quotes only output recorded for the current scripts.
+After editing anything in `skills/kumo/examples/`, bump K0-09's `revision`, then `run.py --experiment K0-09 --pass full`, `promote.py` and `build.py`: the manual quotes only output recorded for the current scripts. Run K0-07 after K0-09: its manual test needs a current K0-09 record.
 
 First install: `uv venv --python 3.13 ~/.venvs/kumo-sdm && uv pip install --python ~/.venvs/kumo-sdm/bin/python -r requirements-tested.txt statsmodels`.
 

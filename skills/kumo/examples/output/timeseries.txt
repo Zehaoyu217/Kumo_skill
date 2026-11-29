@@ -1,22 +1,27 @@
-# printed by examples/timeseries.py when K0-09 ran it (run 20261129T135534Z-b4347c, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
+# printed by examples/timeseries.py when K0-09 ran it (run 20261129T184610Z-a17c8e, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
 data: weekly seed 0, sha 13ce936c8cd4dbbe; 700 weeks; Chronos-2 on mps, Kumo Forecast on cpu
 refused with 400 weeks of history: Kumo Forecast needs at least 512 context rows, got 400; route to Kumo Tabular or Chronos-2 ...
 refused with a future covariate path: x_query has 1 columns: Kumo Forecast drops future covariates with a warning, so a scenario path has no ef ...
 refused with device='mps': Kumo Forecast cannot run on MPS: sdm casts to float64 inside its forward (sdm/nn/revin.py) and MPS has no ...
 
 validation MASE (origins 596, 609, 622, 635):
-  alpha 1.0, cross_channel True   2.020
-  alpha 1.0, cross_channel False  1.925
-  alpha 0.7, cross_channel True   1.951
-  alpha 0.7, cross_channel False  1.718
-picked alpha 0.7, cross_channel False; default is alpha 1.0, cross_channel True
+  ets                              0.774
+  chronos2 (no covariate)          0.857
+  seasonal_naive                   0.989
+  kumo_forecast alpha 0.7 cc False 1.718
+  kumo_forecast alpha 1.0 cc False 1.925
+  kumo_forecast alpha 0.7 cc True  1.951
+  kumo_forecast alpha 1.0 cc True  2.020
+picked: ets
 
 test MASE by origin (648, 661, 674, 687), lower is better, below 1 beats in-sample naive:
-  kumo_forecast (picked)    1.82  1.01  1.94  0.84   mean 1.40
-  kumo_forecast (default)   1.79  1.08  2.53  1.49   mean 1.72
-  chronos2 (no covariate)   0.61  0.54  0.59  0.65   mean 0.60
-  seasonal_naive            1.54  1.47  0.96  1.03   mean 1.25
-  ets                       0.73  0.37  0.83  0.68   mean 0.65
+  chronos2 (no covariate)           0.61  0.54  0.59  0.65   mean 0.60
+  seasonal_naive                    1.54  1.47  0.96  1.03   mean 1.25
+  ets                               0.73  0.37  0.83  0.68   mean 0.65   <- picked
+  kumo_forecast alpha 1.0 cc True   1.79  1.08  2.53  1.49   mean 1.72
+  kumo_forecast alpha 1.0 cc False  2.03  1.16  2.17  0.76   mean 1.53
+  kumo_forecast alpha 0.7 cc True   1.72  1.09  2.20  1.64   mean 1.66
+  kumo_forecast alpha 0.7 cc False  1.82  1.01  1.94  0.84   mean 1.40
 
 Chronos-2 scenario, median shift: weeks 1-4 +0.70, weeks 5-13 +4.82 (the series follows backlog with a 4-week lead and a coefficient of 1.5, so about +4.5 from week 5)
 base path, week 13: median 113.4, 90% band 111.5 to 115.5

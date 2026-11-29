@@ -13,6 +13,7 @@ Every wrapper takes allow=[...] or allow={guard: reason} to override a guard; ov
 from __future__ import annotations
 
 import hashlib
+import re
 
 import numpy as np
 import pandas as pd
@@ -41,9 +42,12 @@ def tables(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: str, 
     """Encode context and query in one frame, then slice. On device="mps" float64 columns are cast to
     float32 first: MPS has no float64 and from_pandas fails on a float64 categorical column."""
     sdm = _sdm()
+    if pd.api.types.is_bool_dtype(ctx[target]):        # bool next to the query's NaN would become object
+        ctx = ctx.assign(**{target: ctx[target].astype(int)})
+        overrides = {**(overrides or {}), target: "categorical"}
     both = pd.concat([ctx[feats + [target]], qry[feats].assign(**{target: np.nan})], ignore_index=True)
-    if overrides and overrides.get(target) == "categorical":
-        both[target] = both[target].astype("Int64")
+    if overrides and overrides.get(target) == "categorical" and pd.api.types.is_numeric_dtype(both[target]):
+        both[target] = both[target].astype("Int64")      # integer labels "0", "1", never "0.0", "1.0"
     if str(device).startswith("mps"):
         f64 = both.select_dtypes("float64").columns
         both = both.astype({c: "float32" for c in f64})
@@ -86,7 +90,8 @@ class Probabilities:
     """Class probabilities that can only be read by label."""
 
     def __init__(self, frame: pd.DataFrame, allow=None):
-        self.frame, self._allow = frame, allow
+        whole = {c: str(c)[:-2] for c in frame.columns if re.fullmatch(r"-?\d+\.0", str(c))}
+        self.frame, self._allow = frame.rename(columns=whole), allow       # "1.0" (a float target) reads as "1"
         self.labels = [str(c) for c in frame.columns]
 
     def __getitem__(self, key):

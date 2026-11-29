@@ -77,7 +77,7 @@ Script: `examples/timeseries.py` (700 weeks, a 52-week season and a leading cova
 ### Steps
 
 1. Count the history: Kumo Forecast refuses fewer than 512 rows; send a shorter series to Kumo Tabular with lag features or to Chronos-2. [claim: route-forecast-512]
-2. Score over several rolling origins with MASE, next to a 52-week seasonal-naive forecast and ETS on the same origins. [claim: fc-beats-naive=refuted, fc-beats-ets=refuted]
+2. Score Chronos-2 over several rolling origins with MASE, next to a 52-week seasonal-naive forecast and ETS on the same origins; add Kumo Forecast only as a comparison. [claim: fc-chronos-beats-kumo, fc-chronos-beats-naive, fc-chronos-beats-ets]
 3. Run Kumo Forecast on CPU. [claim: fc-mps]
 4. Pass past covariates with `cross_channel=True`; Kumo Forecast ignores future covariates, and the wrapper refuses them. [claim: fc-cross-channel, route-forecast-nofuture]
 5. For an interval, or for a scenario path of a covariate, use Chronos-2: 21 quantiles per step and a future covariate path. [claim: route-forecast-point, route-chronos-future]
@@ -85,7 +85,8 @@ Script: `examples/timeseries.py` (700 weeks, a 52-week season and a leading cova
 
 ### What the experiments found (a 700-week series with trend, season, a quarter-end spike and a leading covariate, 10 seeds)
 
-- Mean MASE over rolling origins: Kumo Forecast 1.68 (alpha 1.0), seasonal naive 1.17, ETS 0.95; Kumo Forecast lost to both. [claim: fc-beats-naive=refuted, fc-beats-ets=refuted]
+- Chronos-2 without covariates had the lowest MASE on every seed: mean 0.80, against ETS 0.95, seasonal naive 1.17 and Kumo Forecast 1.68. [claim: fc-chronos-beats-kumo, fc-chronos-beats-naive, fc-chronos-beats-ets]
+- Kumo Forecast lost to both baselines. [claim: fc-beats-naive=refuted, fc-beats-ets=refuted]
 - Retrieval split by seed: alpha 0.7 gave a mean MASE of 1.67 and alpha 0.4 gave 1.74. [claim: fc-darr=mixed]
 - Without `cross_channel`, the past covariate changed nothing (largest change 0, against 0.56 with it). [claim: fc-cross-channel]
 - Chronos-2 moved its median by 1.09 times the true effect of a shocked future covariate path; Kumo Forecast did not move. [claim: route-chronos-future, route-forecast-nofuture]

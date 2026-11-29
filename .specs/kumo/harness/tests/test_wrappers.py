@@ -62,6 +62,19 @@ class TabularWrappers(unittest.TestCase):
         with self.assertRaises(G.GuardError):
             T.classify(xc, yc, xq, size="small", num_estimators=1, seed=None)
 
+    def test_classify_bool_and_float_targets(self):  # benchmark round 1: a bool y failed, a float y gave '1.0'
+        import tabular as T
+        rng = np.random.default_rng(0)
+        df = pd.DataFrame({"a": rng.normal(size=300), "b": rng.normal(size=300)})
+        df["y"] = df["a"] + rng.normal(size=300) > 0.5
+        xc, yc, xq = T.tables(df[:250], df[250:], ["a", "b"], "y")                         # bool, no override
+        p = T.classify(xc, yc, xq, size="small", seed=1)
+        self.assertEqual(sorted(p.labels), ["0", "1"])
+        df["y"] = df["y"].astype(float)                                                   # float, no override
+        xc, yc, xq = T.tables(df[:250], df[250:], ["a", "b"], "y")
+        p = T.classify(xc, yc, xq, size="small", seed=1)
+        self.assertEqual(len(p["1"]), 50)
+
     def test_scenario_requires_sign_check(self):
         import tabular as T
         ov = {"line": "categorical", "qtr": "categorical"}

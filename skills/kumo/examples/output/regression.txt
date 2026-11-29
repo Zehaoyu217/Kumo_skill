@@ -1,4 +1,4 @@
-# printed by examples/regression.py when K0-09 ran it (run 20261129T135534Z-b4347c, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
+# printed by examples/regression.py when K0-09 ran it (run 20261129T184610Z-a17c8e, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
 data: severity seed 0, sha 24414f957295ba09; 3000 rows; device mps
 severity: median 657, mean 760, 99th pct 2,216 (skewed: model log_severity)
 

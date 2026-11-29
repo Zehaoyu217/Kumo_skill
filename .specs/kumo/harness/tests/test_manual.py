@@ -14,7 +14,13 @@ import manual  # noqa: E402
 class Manual(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.page = manual.render()
+        try:                                   # a stale K0-09 record raises SystemExit; fail these tests, not the run
+            cls.page, cls.why = manual.render(), ""
+        except SystemExit as error:
+            cls.page, cls.why = "", str(error)
+
+    def setUp(self):
+        self.assertTrue(self.page, self.why)
 
     def test_ids_unique_and_links_resolve(self):
         ids = re.findall(r'\sid="([^"]+)"', self.page)

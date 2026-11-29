@@ -18,6 +18,9 @@ point = F.kumo_forecast(y_hist, horizon=13, x_hist=backlog_hist, alpha=1.0)   # 
 
 ## Chronos-2
 
+- For one series, start here: on the K1-13 series (700 weeks, trend, 52-week season, quarter-end spike), Chronos-2 without covariates had the lowest MASE on every one of 10 seeds, mean 0.80 against 0.95 for ETS, 1.17 for a seasonal-naive forecast and 1.68 for Kumo Forecast. [claim: fc-chronos-beats-kumo, fc-chronos-beats-naive, fc-chronos-beats-ets]
+- Without covariates call `tools/forecast.py: chronos2(y_hist, horizon=H, device="mps")`; the median is the column ending in `q50`. [claim: fc-chronos-beats-kumo, fc-mps]
+
 - It runs on MPS: `tools/forecast.py: chronos2(..., device="mps")` moves its inputs to the device, and the output matched CPU within 1e-4. [claim: fc-mps]
 - `sdm.models.Chronos2()` then `model(x_context=[R, D], y_context=[R, 1], x_query=[H, D])`: the future covariates are the same columns as `x_context`. Output `(H, 21)`, columns `0__q01, 0__q05, ..., 0__q99`. [claim: route-chronos-future]
 - A shocked future covariate path moved the median in the true direction, by about the true size of the effect. [claim: route-chronos-future]

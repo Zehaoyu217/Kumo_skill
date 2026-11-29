@@ -1,0 +1,40 @@
+id: K1-21
+phase: 1
+needs:
+- weights
+question: "One long weekly series: does Chronos-2 (no covariates) beat Kumo Forecast, a seasonal-naive forecast and ETS on MASE over the K1-13 rolling origins?"
+revision: 1
+revision_note: "Added on 2026-11-29 after the cost-and-effect benchmark, where every Haiku session submitted Kumo Forecast's forecast on a seasonal series (MASE 2.0 against 0.57 for seasonal naive) because the skill named no better model. Same generator, seeds and origins as K1-13; written before it ran."
+generator:
+  name: make_weekly_series
+  n_weeks: 700
+  horizon: 13
+  origins: 587 + 13k, k = 0..7
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  chronos2:
+    model: Chronos2
+    covariates: none
+  kumo_forecast:
+    model: KumoForecast
+    alpha: 1.0
+    cross_channel: true
+  seasonal_naive:
+    baseline: seasonal_naive
+  ets:
+    baseline: ets
+primary: mase
+checks:
+- claim: fc-chronos-beats-kumo
+  rule: {type: beats, a: chronos2, b: kumo_forecast, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-chronos-beats-naive
+  rule: {type: beats, a: chronos2, b: seasonal_naive, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-chronos-beats-ets
+  rule: {type: beats, a: chronos2, b: ets, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted

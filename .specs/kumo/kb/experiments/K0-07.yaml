@@ -3,8 +3,8 @@ phase: 0
 needs: []
 question: Do the guard unit tests pass (each guard fires on its planted trap; overrides are logged)?
 origin: added in Phase 0 (DoD item 5)
-revision: 7
-revision_note: "r2 also runs tests/test_wrappers.py: the tools/ wrappers against real weights, guards raised inside them. r3 also runs tests/test_promote.py: a raised arm or a missing metric never counts as evidence. r4 reruns after the wrappers' num_estimators default moved from 8 to 1 and the docstring example builds tables on the model device. r5 adds the MPS forecast wrapper test (chronos2 moves its inputs; kumo_forecast refuses MPS). r6 adds the MPS test for sign_check and scenario, which built their tables on CPU before the fix (found while writing examples/panel_forecast.py). r7 adds tests/test_manual.py: the HTML manual renders, ids are unique, links and citations resolve, and it quotes the current examples."
+revision: 9
+revision_note: "r2 also runs tests/test_wrappers.py: the tools/ wrappers against real weights, guards raised inside them. r3 also runs tests/test_promote.py: a raised arm or a missing metric never counts as evidence. r4 reruns after the wrappers' num_estimators default moved from 8 to 1 and the docstring example builds tables on the model device. r5 adds the MPS forecast wrapper test (chronos2 moves its inputs; kumo_forecast refuses MPS). r6 adds the MPS test for sign_check and scenario, which built their tables on CPU before the fix (found while writing examples/panel_forecast.py). r7 adds tests/test_manual.py: the HTML manual renders, ids are unique, links and citations resolve, and it quotes the current examples. r8 adds the bool and float classification target test (tables() and Probabilities fixes found by the cost-and-effect benchmark). r9 reruns after K0-09 r5: r8 ran while the K0-09 record was stale, and the manual test's SystemExit stopped the runner after 14 tests; the test now fails instead of stopping the run."
 factors:
   seed: [0]
 arms:

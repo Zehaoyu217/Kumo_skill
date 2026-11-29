@@ -817,6 +817,41 @@ def k1_18(spec, cell, opts):
     return {"data_sha": None, "arms": {"offline": run_arm(dict(spec["arms"]["offline"]), f)}, "baseline": None}
 
 
+# ---------------------------------------------------------------- K1-21 Chronos-2 on one long series
+def k1_21(spec, cell, opts):
+    """K1-13's series, seeds and origins: Chronos-2 without covariates against Kumo Forecast and the baselines."""
+    import torch
+    from statsmodels.tsa.holtwinters import ExponentialSmoothing
+    seed = cell["seed"]
+    df, truth = weekly(spec, seed)
+    y, x = df["y"].to_numpy(), df["backlog"].to_numpy()
+    scale = {o: float(np.mean(np.abs(y[52:o] - y[:o - 52]))) for o in ORIGINS}
+
+    def mase(pred_fn):
+        return float(np.mean([np.mean(np.abs(np.asarray(pred_fn(o)).ravel() - y[o:o + H])) / scale[o] for o in ORIGINS]))
+
+    def chronos(o):
+        m = C.model("Chronos2")
+        with torch.no_grad():
+            out = m(x_context=torch.empty(o, 0), y_context=torch.tensor(y[:o], dtype=torch.float32).reshape(-1, 1),
+                    x_query=torch.empty(H, 0)).to_arrow().to_pandas()
+        return out[[c for c in out.columns if c.endswith("q50")][0]].to_numpy()
+
+    def ets(o):
+        return ExponentialSmoothing(y[:o], trend="add", seasonal="add", seasonal_periods=52).fit().forecast(H)
+
+    fns = {"chronos2": chronos, "kumo_forecast": lambda o: kf_forecast(y[:o], x[:o], 1.0, True),
+           "seasonal_naive": lambda o: y[o - 52:o - 52 + H], "ets": ets}
+    arms = {}
+    for name, fn in fns.items():
+        def f(m, fn=fn):
+            with C.timed(m):
+                m["mase"] = mase(fn)
+        arms[name] = run_arm(dict(spec["arms"][name]), f)
+    return {"data_sha": kb.data_sha(df), "arms": arms,
+            "baseline": {k: arms[k]["metrics"].get("mase") for k in ("seasonal_naive", "ets")}}
+
+
 # ---------------------------------------------------------------- K1-20 tuning protocol
 def _last_quarters(frame, k):
     qs = np.sort(frame["quarter_end"].unique())
@@ -889,4 +924,4 @@ def k1_20(spec, cell, opts):
 REGISTRY = {"K1-00": k1_00, "K1-01": k1_01, "K1-02": k1_02, "K1-03": k1_03, "K1-04": k1_04, "K1-05": k1_05,
             "K1-06": k1_06, "K1-07": k1_07, "K1-08": k1_08, "K1-09": k1_09, "K1-10": k1_10, "K1-11": k1_11,
             "K1-12": k1_12, "K1-13": k1_13, "K1-14": k1_14, "K1-15": k1_15, "K1-16": k1_16, "K1-17": k1_17,
-            "K1-18": k1_18, "K1-19": k1_01, "K1-20": k1_20}     # K1-19: K1-01's protocol on fresh seeds
+            "K1-18": k1_18, "K1-19": k1_01, "K1-20": k1_20, "K1-21": k1_21}     # K1-19: K1-01's protocol on fresh seeds

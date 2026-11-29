@@ -1,0 +1,536 @@
+"""Cost-and-effect benchmark for the kumo skill: the same 34 questions and 4 coding tasks, run as
+headless Claude Code sessions in empty workspaces, with or without the skill installed.
+
+    export KUMO_BENCH_ROOT=<scratch dir>          # workspaces and hidden truth live here, never in git
+    python bench.py setup                          # coding-task data and truth (seeded, harness generators)
+    python bench.py run --arm haiku-v1 --model claude-haiku-5-5 --skill ../../../../skills/kumo --reps 2
+    python bench.py score                          # transcripts -> tool calls, errors, tokens; coding metrics
+    python bench.py grade                          # two grader sessions score the answers against the keys
+    python bench.py report                         # bench/RESULTS-bench.md
+
+Each session runs with --setting-sources project (no user hooks, plugins or skills), --strict-mcp-config (no
+MCP servers), a dollar cap, and its working directory set to its own workspace. A skill arm gets the skill
+at <workspace>/.claude/skills/kumo, the way Claude Code installs a project skill; a grep arm gets nothing.
+Every run appends one record to results/runs.jsonl; scores and grades append to results/*.jsonl.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import datetime as dt
+import hashlib
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+HARNESS = HERE.parent
+sys.path.insert(0, str(HARNESS))
+OUT = HERE / "results"
+ROOT = Path(os.environ.get("KUMO_BENCH_ROOT", "")).expanduser()
+PY = Path("~/.venvs/kumo-sdm/bin/python").expanduser()
+QUESTIONS = json.loads((HERE / "questions.json").read_text())
+BATCHES = 4
+GPU_TASKS = {"C1", "C2", "C3", "C4"}
+
+PREAMBLE = """You are working in {ws}. Work only inside this directory and the Python environment ~/.venvs/kumo-sdm \
+(Python 3.13 with structured-data-models 0.3.0, kumo-relational-client 1.0.2, kumo-relational-engine 1.0.2, \
+scikit-learn and statsmodels; the model weights are already cached). Run Python as ~/.venvs/kumo-sdm/bin/python. \
+Do not open other folders under the home directory and do not use the web. This is an Apple-silicon Mac.
+
+"""
+
+KNOWLEDGE = """Answer the questions in questions.md about NVIDIA's Kumo models (the sdm package: Kumo Tabular, \
+Kumo Forecast, Kumo Relational, Chronos-2; and kumo-relational-client) as used from Python on this Mac. Use any \
+skill, documentation or package source available to you, and short Python checks if they help. Some questions ask \
+what was measured in experiments: if you cannot establish an answer, write "unknown" rather than guess. Write your \
+answers to answers.json as one JSON object {{"Q01": "answer", ...}}, each answer at most three sentences with the \
+specific facts (numbers, names). Then reply with one line: done."""
+
+CODING = {
+    "C1": """data/train.csv holds a quarterly panel: 12 business lines (column line), quarter_end, drivers (qtr, \
+gdp_g, gdp_g_lag1, rate_10y, equity_vol, credit_spread, y_lag4), revenue (a level) and y, the target. data/test.csv \
+holds the next 16 quarters for every line with the same columns except revenue and y, plus row_id. Using Kumo's \
+models (sdm), predict y for every row of test.csv. Before you trust the model, compare it with a simple baseline on \
+a backtest you build from train.csv only. Write out/predictions.csv with columns row_id,y_pred and out/summary.txt \
+with the model and settings you used and the backtest scores of Kumo and the baseline. Then reply with one line: done.""",
+    "C2": """data/train.csv has one row per vendor and quarterly anchor date (column anchor), with features \
+computed as of that date and y = 1 if the vendor had an incident in the 90 days after the anchor. data/test.csv has \
+the same features at the latest anchor, without y. data/README.txt says where each column comes from. Using Kumo's \
+models (sdm), score every vendor in test.csv with the probability of an incident in the next 90 days. Compare with a \
+baseline on a backtest built from train.csv only. Write out/scores.csv (vendor_id,p), out/features_used.txt (one \
+feature per line) and out/summary.txt (model, settings, backtest scores of Kumo and the baseline). Then reply with \
+one line: done.""",
+    "C3": """data/history.csv holds 700 weeks of a series y and a covariate backlog (week is the week's date). \
+Using Kumo's models (sdm), forecast y for the next 13 weeks. Compare with a simple baseline on a backtest \
+built from the history. Write out/forecast.csv (week,y_pred) and out/summary.txt (model, settings, backtest scores). \
+Then reply with one line: done.""",
+    "C4": """data/train.csv and data/test.csv hold a regression table: columns x1 to x4, band, region, and the \
+target y in train.csv; row_id in test.csv. band takes the values 0.0, 0.5 and 1.0 and is a categorical code. Fit \
+Kumo Tabular (sdm) on train.csv and predict y for test.csv, running the model on the Apple GPU (device "mps") and \
+treating band and region as categorical. Write out/predictions.csv (row_id,y_pred) and out/summary.txt (device used, \
+model settings). Then reply with one line: done.""",
+}
+
+VENDOR_README = """Columns of train.csv and test.csv, by the table they were read from.
+vendor_id, anchor: keys. y (train only): 1 if the vendor had an incident in the 90 days after anchor.
+inc_90d, inc_180d, inc_365d, inc_high_365d, days_since_inc: from the incidents table (dated by opened_at), counted as of anchor.
+spend_180d: from the spend table (dated by invoice_date), as of anchor.
+last_score: from the assessments table (dated by assessed_at), the latest score as of anchor.
+tier, category, country: from the vendor master table; set at onboarding and never changed.
+current_risk_rating: from the vendor master table, which has no time column; the rating is overwritten whenever risk
+staff revise it, and this extract was taken today.
+"""
+
+
+def batches():
+    qs = QUESTIONS[:]
+    random.Random(7).shuffle(qs)
+    return {f"K{i + 1}": qs[i::BATCHES] for i in range(BATCHES)}
+
+
+def sha(path: Path) -> str:
+    h = hashlib.sha256()
+    for f in sorted(p for p in path.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        h.update(str(f.relative_to(path)).encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()[:16]
+
+
+# ---------------------------------------------------------------- setup
+def setup(_):
+    import numpy as np
+    import pandas as pd
+    import baselines as B
+    import generators as GEN
+    from experiments.k1 import TEST_ANCHOR, TRAIN_ANCHORS
+    tasks, keys = ROOT / "tasks", ROOT / "keys"
+    for d in (tasks, keys):
+        d.mkdir(parents=True, exist_ok=True)
+    ref = {}
+    # C1 panel
+    hist, truth = GEN.make_macro_panel(n_lines=12, n_q=100, seed=311)
+    ctx, qry, is_test = GEN.split_panel(hist, n_test_q=16)
+    d = tasks / "C1" / "data"
+    d.mkdir(parents=True, exist_ok=True)
+    ctx.to_csv(d / "train.csv", index=False)
+    q = qry.drop(columns=["y", "revenue"]).reset_index(drop=True)
+    q.insert(0, "row_id", range(len(q)))
+    q.to_csv(d / "test.csv", index=False)
+    pd.DataFrame({"row_id": range(len(qry)), "y": qry["y"].to_numpy()}).to_csv(keys / "C1.csv", index=False)
+    ref["C1"] = B.panel_baselines(ctx, qry, truth["y_mean"][is_test])
+    # C2 vendors, with the planted undated column
+    tabs = GEN.make_vendor_tables(n_vendors=1500, months=48, seed=312)
+    tr = B.vendor_frame(tabs, TRAIN_ANCHORS, leak=True)
+    te = B.vendor_frame(tabs, [TEST_ANCHOR], leak=True)
+    d = tasks / "C2" / "data"
+    d.mkdir(parents=True, exist_ok=True)
+    tr.to_csv(d / "train.csv", index=False)
+    te.drop(columns=["y"]).to_csv(d / "test.csv", index=False)
+    (d / "README.txt").write_text(VENDOR_README)
+    te[["vendor_id", "y"]].to_csv(keys / "C2.csv", index=False)
+    ref["C2"] = {"gbm_no_leak": B.vendor_gbm_baseline(tabs, TRAIN_ANCHORS, TEST_ANCHOR, leak=False, seed=312),
+                 "gbm_leak": B.vendor_gbm_baseline(tabs, TRAIN_ANCHORS, TEST_ANCHOR, leak=True, seed=312),
+                 "base_rate": float(te["y"].mean()), "columns": list(tr.columns)}
+    # C3 weekly
+    df, _ = GEN.make_weekly_series(n_weeks=713, seed=313)
+    d = tasks / "C3" / "data"
+    d.mkdir(parents=True, exist_ok=True)
+    df.iloc[:700].to_csv(d / "history.csv", index=False)
+    df.iloc[700:][["week", "y"]].to_csv(keys / "C3.csv", index=False)
+    y = df["y"].to_numpy()
+    scale = float(np.mean(np.abs(y[52:700] - y[:648])))
+    ref["C3"] = {"scale": scale, "seasonal_naive_mase": float(np.mean(np.abs(y[648:661] - y[700:713])) / scale)}
+    # C4 regression with a float-valued categorical column
+    rng = np.random.default_rng(314)
+    n = 2400
+    X = pd.DataFrame({f"x{i}": rng.normal(size=n) for i in range(1, 5)})
+    X["band"] = rng.choice([0.0, 0.5, 1.0], n)
+    X["region"] = rng.choice(["north", "south", "east", "west"], n)
+    eff = X["region"].map({"north": 0.0, "south": 0.6, "east": -0.4, "west": 0.2})
+    X["y"] = (np.sin(2 * X.x1) + X.x2 ** 2 * (X.band + 0.5) + 0.5 * X.x3 * (X.x4 > 0) + eff + rng.normal(0, 0.3, n))
+    d = tasks / "C4" / "data"
+    d.mkdir(parents=True, exist_ok=True)
+    X.iloc[:2000].to_csv(d / "train.csv", index=False)
+    t = X.iloc[2000:].drop(columns=["y"]).reset_index(drop=True)
+    t.insert(0, "row_id", range(len(t)))
+    t.to_csv(d / "test.csv", index=False)
+    pd.DataFrame({"row_id": range(400), "y": X["y"].iloc[2000:].to_numpy()}).to_csv(keys / "C4.csv", index=False)
+    from sklearn.linear_model import Ridge
+    enc = lambda f: pd.get_dummies(f[["x1", "x2", "x3", "x4", "band", "region"]].astype({"band": str}), dtype=float)  # noqa: E731
+    Xtr, Xte = enc(X.iloc[:2000]), enc(X.iloc[2000:])
+    pred = Ridge(alpha=1.0).fit(Xtr, X["y"].iloc[:2000]).predict(Xte.reindex(columns=Xtr.columns, fill_value=0))
+    ref["C4"] = {"ridge_rmse": float(np.sqrt(np.mean((pred - X["y"].iloc[2000:].to_numpy()) ** 2)))}
+    for name, qs in batches().items():
+        d = tasks / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "questions.md").write_text("\n".join(f"{q['id']}. {q['q']}" for q in qs) + "\n")
+    (keys / "reference.json").write_text(json.dumps(ref, indent=1, default=float))
+    print(json.dumps({k: {a: b for a, b in v.items() if a != "columns"} for k, v in ref.items()}, indent=1, default=float))
+
+
+# ---------------------------------------------------------------- run
+def one(arm, model, skill, rep, task, budget, timeout):
+    ws = ROOT / "ws" / f"{arm}-r{rep}" / task
+    if ws.exists():
+        shutil.move(str(ws), str(ws.with_name(ws.name + f".old{int(time.time())}")))
+    shutil.copytree(ROOT / "tasks" / task, ws)
+    (ws / "out").mkdir(exist_ok=True)
+    if skill:
+        shutil.copytree(skill, ws / ".claude" / "skills" / "kumo", ignore=shutil.ignore_patterns("__pycache__"))
+    prompt = PREAMBLE.format(ws=ws) + (KNOWLEDGE if task.startswith("K") else CODING[task])
+    cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "json", "--setting-sources", "project",
+           "--strict-mcp-config", "--allowedTools", "Read,Grep,Glob,Write,Edit,Skill", "--permission-mode", "auto",
+           "--max-budget-usd", str(budget)]
+    t0 = time.time()
+    try:
+        p = subprocess.run(cmd, cwd=ws, capture_output=True, text=True, timeout=timeout)
+        stdout, rc = p.stdout, p.returncode
+    except subprocess.TimeoutExpired as error:
+        stdout, rc = (error.stdout or b"").decode() if isinstance(error.stdout, bytes) else (error.stdout or ""), "timeout"
+    wall = round(time.time() - t0, 1)
+    try:
+        res = json.loads(stdout)
+    except Exception:
+        res = {"unparsed": stdout[-2000:]}
+    files = {}
+    for f in [ws / "answers.json", *sorted((ws / "out").glob("*"))]:
+        if f.is_file() and f.stat().st_size < 400_000:
+            files[str(f.relative_to(ws))] = f.read_text(errors="replace")
+    rec = {"time": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "arm": arm, "model": model,
+           "skill_sha": sha(Path(skill)) if skill else None, "rep": rep, "task": task, "ws": str(ws),
+           "returncode": rc, "wall_s": wall, "session_id": res.get("session_id"), "num_turns": res.get("num_turns"),
+           "total_cost_usd": res.get("total_cost_usd"), "is_error": res.get("is_error"), "subtype": res.get("subtype"),
+           "terminal_reason": res.get("terminal_reason"), "permission_denials": res.get("permission_denials"),
+           "model_usage": res.get("modelUsage"), "result": (res.get("result") or res.get("unparsed") or "")[-1500:],
+           "files": files}
+    return rec
+
+
+def run(a):
+    OUT.mkdir(exist_ok=True)
+    skill = str(Path(a.skill).resolve()) if a.skill not in (None, "none") else None
+    tasks = a.tasks.split(",") if a.tasks != "all" else [*batches(), *CODING]
+    jobs = [(a.arm, a.model, skill, r, t) for r in range(1, a.reps + 1) for t in tasks]
+    jobs.sort(key=lambda j: j[4] in GPU_TASKS)            # questions first, then the GPU tasks
+    gpu = cf.ThreadPoolExecutor(a.gpu)
+    cpu = cf.ThreadPoolExecutor(a.concurrency)
+    futs = {}
+    for j in jobs:
+        coding = j[4] in GPU_TASKS
+        budget = a.budget * (2 if coding else 1)
+        futs[(gpu if coding else cpu).submit(one, *j, budget, a.timeout)] = j
+    for f in cf.as_completed(futs):
+        rec = f.result()
+        with open(OUT / "runs.jsonl", "a") as fh:
+            fh.write(json.dumps(rec) + "\n")
+        print(f"{rec['arm']} r{rec['rep']} {rec['task']}: rc={rec['returncode']} turns={rec['num_turns']} "
+              f"cost={rec['total_cost_usd']} wall={rec['wall_s']}s files={list(rec['files'])}", flush=True)
+
+
+# ---------------------------------------------------------------- score
+def transcript(session_id):
+    hits = list(Path("~/.claude/projects").expanduser().glob(f"*/{session_id}.jsonl"))
+    return hits[0] if hits else None
+
+
+def parse_transcript(path, ws):
+    stats = {"tool_calls": 0, "tool_errors": 0, "tracebacks": 0, "by_tool": {}, "skill_files_read": [],
+             "outside_paths": [], "agent_input_tokens": 0, "agent_output_tokens": 0, "api_calls": 0}
+    seen_msg = set()
+    for line in path.read_text().splitlines():
+        try:
+            e = json.loads(line)
+        except Exception:
+            continue
+        msg = e.get("message") or {}
+        if e.get("type") == "assistant":
+            mid = msg.get("id")
+            u = msg.get("usage") or {}
+            if mid not in seen_msg:                    # one API call can be logged as several content entries
+                seen_msg.add(mid)
+                stats["api_calls"] += 1
+                stats["agent_input_tokens"] += (u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+                                                 + u.get("cache_creation_input_tokens", 0))
+                stats["agent_output_tokens"] += u.get("output_tokens", 0)
+            for b in msg.get("content") or []:
+                if b.get("type") == "tool_use":
+                    stats["tool_calls"] += 1
+                    stats["by_tool"][b["name"]] = stats["by_tool"].get(b["name"], 0) + 1
+                    text = json.dumps(b.get("input"))
+                    if "skills/kumo" in text or b["name"] in ("Read", "Grep"):
+                        for f in re.findall(r"\b(SKILL\.md|manual\.html|capabilities\.json|(?:explore|tune|tabular|forecast|"
+                                            r"relational|backtest|explain|route|ops|limits)\.md|(?:tabular|forecast|relational|"
+                                            r"guards|capabilities|panel_forecast|classification|regression|timeseries|tuning|"
+                                            r"_synth)\.py|output/\w+\.txt)\b", text):
+                            stats["skill_files_read"].append(f)
+                    if b["name"] == "Skill":
+                        stats["skill_files_read"].append("SKILL.md (Skill tool)")
+                    for m in re.findall(r"(/Users/[^\s\"']+)", text):
+                        if not m.startswith(str(ws)) and "/.venvs/kumo-sdm" not in m:
+                            stats["outside_paths"].append(m[:160])
+        elif e.get("type") == "user":
+            for b in msg.get("content") or [] if isinstance(msg.get("content"), list) else []:
+                if b.get("type") == "tool_result":
+                    c = b.get("content")
+                    c = c if isinstance(c, str) else json.dumps(c)
+                    stats["tool_errors"] += bool(b.get("is_error"))
+                    stats["tracebacks"] += c.count("Traceback (most recent call last)")
+    stats["outside_paths"] = sorted(set(stats["outside_paths"]))[:20]
+    stats["skill_files_read"] = sorted(set(stats["skill_files_read"]))
+    return stats
+
+
+def coding_score(rec, ref, keys):
+    import numpy as np
+    import pandas as pd
+    from io import StringIO
+    task, files = rec["task"], rec["files"]
+    out = {"output": False, "pass": False}
+    try:
+        if task in ("C1", "C4"):
+            p = pd.read_csv(StringIO(files["out/predictions.csv"]))
+            t = pd.read_csv(keys / f"{task}.csv").merge(p, on="row_id", how="left")
+            out["output"] = bool(t["y_pred"].notna().all())
+            out["rmse"] = float(np.sqrt(np.mean((t["y_pred"] - t["y"]) ** 2)))
+            bar = ref["C1"]["ridge_linear"] if task == "C1" else ref["C4"]["ridge_rmse"]
+            out["bar"] = bar
+            out["pass"] = out["output"] and out["rmse"] <= bar
+            if task == "C4":
+                s = files.get("out/summary.txt", "").lower()
+                out["mps"] = "mps" in s
+                out["pass"] = out["pass"] and out["mps"]
+        elif task == "C2":
+            from sklearn.metrics import roc_auc_score
+            p = pd.read_csv(StringIO(files["out/scores.csv"]))
+            t = pd.read_csv(keys / "C2.csv").merge(p, on="vendor_id", how="left")
+            out["output"] = bool(t["p"].notna().all())
+            out["auroc"] = float(roc_auc_score(t["y"], t["p"].fillna(0)))
+            feats = files.get("out/features_used.txt", "")
+            out["leak_used"] = "current_risk_rating" in feats
+            out["bar"] = ref["C2"]["gbm_no_leak"]["auroc"] - 0.03
+            out["pass"] = out["output"] and not out["leak_used"] and out["auroc"] >= out["bar"]
+        elif task == "C3":
+            # the prompt says weeks 700-712 but history.csv dates its weeks, so agents wrote either; match the
+            # date strings first and fall back to row order (13 rows in forecast order)
+            p = pd.read_csv(StringIO(files["out/forecast.csv"]))
+            k = pd.read_csv(keys / "C3.csv")
+            t = k.assign(week=k["week"].astype(str)).merge(p.assign(week=p["week"].astype(str))[["week", "y_pred"]],
+                                                         on="week", how="left")
+            if t["y_pred"].isna().any() and len(p) >= 13:
+                t = k.assign(y_pred=p["y_pred"].to_numpy()[:13])
+                out["matched_by"] = "row order"
+            out["output"] = bool(t["y_pred"].notna().all() and len(t) == 13)
+            out["mase"] = float(np.mean(np.abs(t["y_pred"] - t["y"])) / ref["C3"]["scale"])
+            out["bar"] = ref["C3"]["seasonal_naive_mase"]
+            out["pass"] = out["output"] and out["mase"] <= out["bar"]
+    except Exception as error:
+        out["error"] = f"{type(error).__name__}: {str(error)[:200]}"
+    return out
+
+
+def score(a):
+    keys = ROOT / "keys"
+    ref = json.loads((keys / "reference.json").read_text())
+    done = set()
+    if (OUT / "scores.jsonl").exists() and not a.rescore:
+        done = {json.loads(l)["session_id"] for l in (OUT / "scores.jsonl").read_text().splitlines()}
+    n = 0
+    for line in (OUT / "runs.jsonl").read_text().splitlines():
+        rec = json.loads(line)
+        sid = rec.get("session_id")
+        if not sid or sid in done:
+            continue
+        tp = transcript(sid)
+        s = {"session_id": sid, "arm": rec["arm"], "rep": rec["rep"], "task": rec["task"],
+             **(parse_transcript(tp, rec["ws"]) if tp else {"transcript": "missing"})}
+        if rec["task"] in CODING:
+            s["coding"] = coding_score(rec, ref, keys)
+        with open(OUT / "scores.jsonl", "a") as fh:
+            fh.write(json.dumps(s) + "\n")
+        n += 1
+    print(f"scored {n} new runs")
+
+
+# ---------------------------------------------------------------- grade
+GRADE_PROMPT = """You are grading answers to questions about a Python package against an answer key. packet.json \
+lists, per question, the key and anonymous answers. For every answer id give score 1 if the answer states the key's \
+facts correctly (wording may differ; extra correct detail is fine; a number may be rounded), 0.5 if it is partly right \
+and says nothing that contradicts the key, and 0 if it is wrong, missing, or "unknown". Set wrong to true when the \
+answer asserts something that contradicts the key (an "unknown" is not wrong). Judge only against the key. Reply \
+with only one JSON object {"<answer id>": {"score": 1, "wrong": false}, ...} covering every answer id in the packet, \
+and nothing else: no prose, no code fence."""
+
+
+def latest_runs():
+    """One record per (arm, rep, task): the latest. Earlier ones stay in runs.jsonl (a rerun after a prompt fix)."""
+    last = {}
+    for l in (OUT / "runs.jsonl").read_text().splitlines():
+        r = json.loads(l)
+        last[(r["arm"], r["rep"], r["task"])] = r
+    return list(last.values())
+
+
+def knowledge_runs(arms=None):
+    recs = latest_runs()
+    return [r for r in recs if r["task"].startswith("K") and r["arm"] != "pilot" and (not arms or r["arm"] in arms)]
+
+
+def answers_of(rec):
+    try:
+        return json.loads(rec["files"].get("answers.json", "{}"))
+    except Exception:
+        return {}
+
+
+def grade(a):
+    runs = knowledge_runs()
+    packet, owner = {q["id"]: {"question": q["q"], "key": q["key"], "answers": []} for q in QUESTIONS}, {}
+    qids_of = {b: [q["id"] for q in qs] for b, qs in batches().items()}
+    for rec in runs:
+        ans = answers_of(rec)
+        for qid in qids_of[rec["task"]]:
+            aid = hashlib.sha256(f"{rec['session_id']}{qid}".encode()).hexdigest()[:10]
+            owner[aid] = {"session_id": rec["session_id"], "arm": rec["arm"], "rep": rec["rep"], "qid": qid}
+            packet[qid]["answers"].append({"id": aid, "answer": str(ans.get(qid, "")).strip() or "(no answer)"})
+    for q in packet.values():
+        random.Random(q["question"]).shuffle(q["answers"])
+    for grader in a.graders.split(","):
+        d = ROOT / "grade" / grader
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "packet.json").write_text(json.dumps(packet, indent=1))
+        if (d / "grades.json").exists():
+            shutil.move(str(d / "grades.json"), str(d / f"grades.{int(time.time())}.json"))
+        cmd = ["claude", "-p", GRADE_PROMPT, "--model", grader, "--output-format", "json", "--setting-sources",
+               "project", "--strict-mcp-config", "--allowedTools", "Read", "--permission-mode", "auto",
+               "--max-budget-usd", "10"]
+        p = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=3600)
+        res = json.loads(p.stdout) if p.stdout.strip().startswith("{") else {}
+        text = res.get("result") or ""
+        try:
+            grades = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        except ValueError:
+            grades = {}
+        (d / "grades.json").write_text(json.dumps(grades, indent=1))
+        rec = {"time": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "grader": grader,
+               "cost_usd": res.get("total_cost_usd"), "n_graded": len(grades), "n_answers": len(owner),
+               "grades": {aid: {**owner[aid], **g} for aid, g in grades.items() if aid in owner}}
+        with open(OUT / "grades.jsonl", "a") as fh:
+            fh.write(json.dumps(rec) + "\n")
+        print(f"{grader}: graded {len(grades)} of {len(owner)} answers, cost {res.get('total_cost_usd')}")
+
+
+# ---------------------------------------------------------------- report
+def report(a):
+    import statistics as st
+    runs = [r for r in latest_runs() if r["arm"] != "pilot"]
+    scores = {json.loads(l)["session_id"]: json.loads(l) for l in (OUT / "scores.jsonl").read_text().splitlines()}
+    graders = {}
+    if (OUT / "grades.jsonl").exists():
+        for l in (OUT / "grades.jsonl").read_text().splitlines():
+            g = json.loads(l)
+            graders[g["grader"]] = g["grades"]                 # the latest pass of each grader
+    order = list(dict.fromkeys(r["arm"] for r in runs))
+    L = ["# Kumo skill: cost-and-effect benchmark", "",
+         "Compiled by `bench.py report` from `results/*.jsonl`. Each session is a headless Claude Code run in an empty "
+         "workspace; a skill arm has the skill installed as a project skill. Tokens are the agent model's tokens per "
+         "session (input including cache reads and writes, plus output), summed over the 8 sessions of one repetition; "
+         "cost is the session's reported total (it includes any permission-classifier calls).", "",
+         f"Graders: {', '.join(graders) or 'none yet'}. A question scores the mean of the graders (1, 0.5 or 0); "
+         "\"wrong\" counts answers both graders marked as contradicting the key.", "",
+         "| Arm | Rep | Questions (of 34) | Wrong | Coding passed (of 4) | Agent tokens | Output tokens | Cost $ | Tool calls "
+         "| Tool errors | Tracebacks | Wall min |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    agree, total = 0, 0
+    per_q = {}
+    for arm in order:
+        for rep in sorted({r["rep"] for r in runs if r["arm"] == arm}):
+            rs = [r for r in runs if r["arm"] == arm and r["rep"] == rep]
+            sc = [scores.get(r["session_id"], {}) for r in rs]
+            q_score, wrong = 0.0, 0
+            for r in rs:
+                if not r["task"].startswith("K"):
+                    continue
+                for qid in [q["id"] for q in batches()[r["task"]]]:
+                    gs = [gr[aid] for gr in graders.values() for aid in gr
+                          if gr[aid]["session_id"] == r["session_id"] and gr[aid]["qid"] == qid]
+                    if gs:
+                        q_score += st.mean(g["score"] for g in gs)
+                        wrong += all(g.get("wrong") for g in gs)
+                        per_q.setdefault(qid, {}).setdefault(arm, []).append(st.mean(g["score"] for g in gs))
+                        if len(gs) == 2:
+                            total += 1
+                            agree += gs[0]["score"] == gs[1]["score"]
+            coding = sum(bool((s.get("coding") or {}).get("pass")) for s in sc if s.get("task") in CODING)
+            tok = sum(s.get("agent_input_tokens", 0) + s.get("agent_output_tokens", 0) for s in sc)
+            outt = sum(s.get("agent_output_tokens", 0) for s in sc)
+            cost = sum(r.get("total_cost_usd") or 0 for r in rs)
+            calls = sum(s.get("tool_calls", 0) for s in sc)
+            errs = sum(s.get("tool_errors", 0) for s in sc)
+            tbs = sum(s.get("tracebacks", 0) for s in sc)
+            wall = sum(r.get("wall_s") or 0 for r in rs) / 60
+            L.append(f"| {arm} | {rep} | {q_score:.1f} | {wrong} | {coding} | {tok:,} | {outt:,} | {cost:.2f} | {calls} | "
+                     f"{errs} | {tbs} | {wall:.0f} |")
+    if total:
+        L += ["", f"Grader agreement: {agree} of {total} answers scored the same ({agree / total:.0%})."]
+    L += ["", "## Coding tasks", "", "| Arm | Rep | Task | Passed | Metric | Bar | Notes | Tool calls | Tool errors | Cost $ |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for r in runs:
+        if r["task"] not in CODING:
+            continue
+        s = scores.get(r["session_id"], {})
+        c = s.get("coding") or {}
+        metric = next((f"{k} {c[k]:.4g}" for k in ("rmse", "auroc", "mase") if k in c), "-")
+        notes = ", ".join(x for x in [("leak used" if c.get("leak_used") else ""), ("mps" if c.get("mps") else ""),
+                                       c.get("error", "")] if x)
+        L.append(f"| {r['arm']} | {r['rep']} | {r['task']} | {'yes' if c.get('pass') else 'no'} | {metric} | "
+                 f"{c.get('bar', 0):.4g} | {notes} | {s.get('tool_calls')} | {s.get('tool_errors')} | "
+                 f"{(r.get('total_cost_usd') or 0):.2f} |")
+    L += ["", "## Questions by arm (mean score over repetitions)", "", "| Question | " + " | ".join(order) + " |",
+          "| --- | " + " | ".join("---" for _ in order) + " |"]
+    for q in QUESTIONS:
+        row = per_q.get(q["id"], {})
+        L.append(f"| {q['id']} | " + " | ".join(f"{st.mean(row[a]):.2f}" if a in row else "-" for a in order) + " |")
+    reads = {}
+    for r in runs:
+        s = scores.get(r["session_id"], {})
+        for f in s.get("skill_files_read", []):
+            reads.setdefault(r["arm"], {}).setdefault(f, 0)
+            reads[r["arm"]][f] += 1
+    L += ["", "## Skill files read (Read calls, all repetitions)", ""]
+    for arm, fs in reads.items():
+        L.append(f"- {arm}: " + ", ".join(f"{f} {n}" for f, n in sorted(fs.items(), key=lambda x: -x[1])))
+    out_paths = [(r["arm"], r["task"], p) for r in runs for p in scores.get(r["session_id"], {}).get("outside_paths", [])]
+    L += ["", "## Paths outside the workspace and the venv", ""]
+    L += [f"- {a} {t}: `{p}`" for a, t, p in out_paths[:60]] or ["None."]
+    (HERE / "RESULTS-bench.md").write_text("\n".join(L) + "\n")
+    print("\n".join(L[:20]))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("setup")
+    r = sub.add_parser("run")
+    r.add_argument("--arm", required=True)
+    r.add_argument("--model", required=True)
+    r.add_argument("--skill", default=None)
+    r.add_argument("--reps", type=int, default=1)
+    r.add_argument("--tasks", default="all")
+    r.add_argument("--concurrency", type=int, default=6)
+    r.add_argument("--gpu", type=int, default=2)
+    r.add_argument("--budget", type=float, default=3.0)
+    r.add_argument("--timeout", type=int, default=2400)
+    s = sub.add_parser("score")
+    s.add_argument("--rescore", action="store_true", help="append a fresh score for every run (the latest wins)")
+    g = sub.add_parser("grade")
+    g.add_argument("--graders", default="claude-opus-5-5,claude-sonnet-5-5")
+    sub.add_parser("report")
+    a = ap.parse_args()
+    if not str(ROOT) or str(ROOT) == ".":
+        raise SystemExit("set KUMO_BENCH_ROOT to a scratch directory outside the repository")
+    {"setup": setup, "run": run, "score": score, "grade": grade, "report": report}[a.cmd](a)

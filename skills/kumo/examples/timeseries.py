@@ -5,10 +5,11 @@ The steps follow reference/explore.md, section Time series:
      retrieval (alpha < 1) needs 512 + max(72, horizon).
   2. Rolling origins: forecast 13 weeks from several origins and score MASE (scaled by the
      in-sample seasonal-naive error); one origin is one draw.
-  3. Baselines on the same origins: 52-week seasonal naive and ETS (additive trend and season).
-  4. Kumo Forecast on CPU (on MPS sdm casts to float64 and fails); past covariates only matter
-     with cross_channel=True; future covariates are ignored (the guard refuses them).
-  5. Tune alpha and cross_channel on earlier origins, then read the test origins once.
+  3. Candidates on the same origins: Chronos-2 without covariates, 52-week seasonal naive, ETS
+     (additive trend and season), and Kumo Forecast on CPU at a few settings (on MPS sdm casts to
+     float64 and fails; past covariates only matter with cross_channel=True).
+  4. Pick the model and its settings on earlier (validation) origins only.
+  5. Read the test origins once, for the pick and for every candidate.
   6. Chronos-2 for a scenario: it takes a future covariate path and returns 21 quantiles.
 
 Run:  python timeseries.py        (about 10 s; Kumo Forecast on CPU, Chronos-2 on MPS; synthetic data, seed 0)
@@ -71,22 +72,23 @@ def chronos(o):
     return q[[c for c in q.columns if c.endswith("q50")][0]].to_numpy()
 
 
-# 5. tune Kumo Forecast's settings on the validation origins only
-grid = [(a, cc) for a in (1.0, 0.7) for cc in (True, False)]
-val = {g: np.mean([mase(kumo(o, *g), o) for o in VALIDATION]) for g in grid}
+# 4. pick the model and its settings on the validation origins only
+models = {"chronos2 (no covariate)": chronos, "seasonal_naive": seasonal_naive, "ets": ets}
+models.update({f"kumo_forecast alpha {a} cc {cc}": (lambda o, a=a, cc=cc: kumo(o, a, cc))
+               for a in (1.0, 0.7) for cc in (True, False)})
+val = {name: np.mean([mase(f(o), o) for o in VALIDATION]) for name, f in models.items()}
 print("\nvalidation MASE (origins " + ", ".join(map(str, VALIDATION)) + "):")
-for (a, cc), v in val.items():
-    print(f"  alpha {a}, cross_channel {cc!s:5s}  {v:.3f}")
+for name, v in sorted(val.items(), key=lambda kv: kv[1]):
+    print(f"  {name:32s} {v:.3f}")
 pick = min(val, key=val.get)
-print(f"picked alpha {pick[0]}, cross_channel {pick[1]}; default is alpha 1.0, cross_channel True")
+print(f"picked: {pick}")
 
-# read the test origins once
-models = {"kumo_forecast (picked)": lambda o: kumo(o, *pick), "kumo_forecast (default)": kumo,
-          "chronos2 (no covariate)": chronos, "seasonal_naive": seasonal_naive, "ets": ets}
+# 5. read the test origins once
 test = {name: [mase(f(o), o) for o in TEST] for name, f in models.items()}
 print("\ntest MASE by origin (" + ", ".join(map(str, TEST)) + "), lower is better, below 1 beats in-sample naive:")
 for name, v in test.items():
-    print(f"  {name:24s} " + " ".join(f"{m:5.2f}" for m in v) + f"   mean {np.mean(v):.2f}")
+    print(f"  {name:32s} " + " ".join(f"{m:5.2f}" for m in v) + f"   mean {np.mean(v):.2f}"
+          + ("   <- picked" if name == pick else ""))
 
 # 6. a scenario through Chronos-2: backlog path +3 for the whole horizon
 base_path = x[-1] * 0.9 ** np.arange(1, H + 1)

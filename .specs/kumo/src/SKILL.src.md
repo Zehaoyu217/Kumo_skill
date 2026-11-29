@@ -5,7 +5,7 @@ description: "Model tabular, relational or time-series data with NVIDIA Kumo's o
 
 # Kumo models
 
-Every line below cites the claim it rests on; the evidence is in `.specs/kumo/` of the repository this skill was built in. Read only the reference file your route names. [claim: guards-tested]
+Every line below was tested on the versions in the first check and cites the claim it rests on: when your versions match, use the line as written instead of re-deriving it from the package source or rerunning the experiment. To find a fact, search the references once (`grep -rn -i "<word>" reference/ | cut -c1-300`) and read only the lines it returns; the measured findings and their numbers are in `reference/explore.md` (by data type), `reference/tune.md` (settings) and `reference/backtest.md` (baselines, leaks, class balance). [claim: guards-tested, cap-cards-current]
 
 ## Before the first call
 
@@ -21,10 +21,10 @@ Every line below cites the claim it rests on; the evidence is in `.specs/kumo/` 
 
 | Task | Model | Read |
 | --- | --- | --- |
-| Rows with features, predict a number or a class (including a forecast with drivers on the row) | Kumo Tabular | `reference/tabular.md` [claim: tab-quantile-coverage, api-class-order]
+| Rows with features, predict a number or a class (including a forecast with drivers on the row) | Kumo Tabular | `reference/tabular.md`; code: `examples/panel_forecast.py` (a panel), `examples/classification.py`, `examples/regression.py` [claim: tab-quantile-coverage, api-class-order, skill-examples-run]
 | A scenario: drivers given for future periods | Kumo Tabular with the scenario values on the query rows, or Chronos-2 for one series with a future covariate path | `reference/route.md` [claim: route-forecast-nofuture, route-chronos-future]
-| One long series, no scenario, at least 512 history rows | Kumo Forecast, next to a seasonal-naive and an ETS baseline | `reference/forecast.md` [claim: route-forecast-512, fc-beats-naive=refuted]
-| Several linked tables (entities and their events) | Kumo Tabular on as-of features built from the linked tables first; Kumo Relational in process (it scored lower here) or PQL through a NIM only as a comparison | `reference/relational.md` [claim: rel-inprocess=refuted, tab-vendor-vs-gbm]
+| One series, no scenario | Chronos-2 first: on a 700-week seasonal series it beat Kumo Forecast, a seasonal-naive forecast and ETS on every seed; report the seasonal-naive and ETS baselines next to it | `reference/forecast.md`; code: `examples/timeseries.py` [claim: fc-chronos-beats-kumo, fc-chronos-beats-naive, fc-chronos-beats-ets]
+| Several linked tables (entities and their events) | Kumo Tabular on as-of features built from the linked tables first; Kumo Relational in process (it scored lower here) or PQL through a NIM only as a comparison | `reference/relational.md`; code: `examples/classification.py` [claim: rel-inprocess=refuted, tab-vendor-vs-gbm]
 | Any score you will report | a baseline on the same rows | `reference/backtest.md` [claim: guards-tested]
 | Why the model predicts what it does | sensitivity checks first, gradient attributions second | `reference/explain.md` [claim: tab-sensitivity-sign]
 | A new dataset: steps in order and what was learned, for a panel, a classification, a regression or one time series | the model the steps name | `reference/explore.md` and the matching script in `examples/` [claim: skill-examples-run, tab-context-more]
@@ -53,7 +53,7 @@ p = T.classify(xc, yc, xq, seed=0, device="mps")["1"]    # classification: P(cla
 T.report({"auroc": a}, baseline={"auroc": b}, rows_sha=h, baseline_rows_sha=h)
 ```
 
-`examples/` has one runnable script per data type (`panel_forecast.py`, `classification.py`, `regression.py`, `timeseries.py`) and `tuning.py`, each on seeded synthetic data; `examples/output/` holds what each printed when last run, and `manual.html` is this skill laid out for people, with those outputs. [claim: skill-examples-run]
+Start code from the example your route names: each runs as it is on seeded synthetic data, and `examples/output/` shows what it prints. `manual.html` is this skill laid out for people (about 50,000 tokens); an agent never needs to open it. [claim: skill-examples-run]
 
 The guards are `forecast_history`, `forecast_future_covariates`, `retrieval_inactive`, `seeded`, `prob_by_label`, `undated_table_columns`, `level_target`, `baseline_present`, `scenario_sign`, `explain_egress` and `pql_syntax`. [claim: guards-tested]
 

@@ -8,7 +8,7 @@ Pick the model from the task, then read its file. Each model below has a hard li
 | --- | --- | --- | --- |
 | Kumo Tabular | context rows with a target, query rows with the same features | 999 quantiles `q001..q999` (regression) or one probability column per class label | read time order on its own; every lag or window must be a column [claim: tab-quantile-coverage, api-class-order]
 | Kumo Forecast | one or more series with at least 512 history rows, past covariates | one point per step and target | take future covariates (dropped with a warning) or give intervals [claim: route-forecast-512, route-forecast-nofuture, route-forecast-point]
-| Chronos-2 | a series plus covariates with a future path for them | 21 quantiles per step, columns `<target>__q01..__q99` | use covariates whose future path you do not pass [claim: route-chronos-future]
+| Chronos-2 | one series, alone (it beat Kumo Forecast, ETS and seasonal naive on every seed here) or with covariates whose future path you pass | 21 quantiles per step, columns `<target>__q01..__q99` | use covariates whose future path you do not pass [claim: route-chronos-future, fc-chronos-beats-kumo]
 | Kumo Relational (in process) | task rows linked to related tables sampled up to each row's time | class probabilities or quantiles | be assumed to beat a flat table: it scored below Kumo Tabular on hand-built as-of features here [claim: rel-inprocess=refuted]
 
 ## Scenario forecasts
