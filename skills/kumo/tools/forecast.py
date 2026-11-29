@@ -29,6 +29,9 @@ def kumo_forecast(y_hist, horizon: int, *, x_hist=None, x_future=None, alpha: fl
                   cross_channel: bool = True, allow=None, device="cpu") -> np.ndarray:
     import sdm
     import torch
+    if str(device).startswith("mps"):
+        raise ValueError("Kumo Forecast cannot run on MPS: sdm casts to float64 inside its forward "
+                         "(sdm/nn/revin.py) and MPS has no float64; pass device='cpu'. Chronos-2 runs on MPS.")
     y = _t(y_hist)
     G.enforce(G.forecast_history(len(y)), allow)
     n_future_cols = 0 if x_future is None else _t(x_future).shape[1]
@@ -36,6 +39,7 @@ def kumo_forecast(y_hist, horizon: int, *, x_hist=None, x_future=None, alpha: fl
     G.enforce(G.retrieval_inactive(alpha, len(y), horizon), allow)
     xc = _t(x_hist) if x_hist is not None else torch.empty(len(y), 0)
     xq = _t(x_future) if x_future is not None else torch.empty(horizon, 0)
+    y, xc, xq = y.to(device), xc.to(device), xq.to(device)     # inputs on the model's device
     m = sdm.models.KumoForecast(cross_channel=cross_channel, device=device)
     with torch.no_grad():
         out = m(x_context=xc, y_context=y, x_query=xq, alpha=alpha, k=k)
@@ -55,6 +59,7 @@ def chronos2(y_hist, *, x_hist=None, x_future=None, horizon: int | None = None, 
         xc, xq = _t(x_hist), _t(x_future)
         if xc.shape[1] != xq.shape[1]:
             raise ValueError(f"x_future has {xq.shape[1]} columns, x_hist has {xc.shape[1]}: they must match")
+    y, xc, xq = y.to(device), xc.to(device), xq.to(device)     # inputs on the model's device
     m = sdm.models.Chronos2(device=device)
     with torch.no_grad():
         out = m(x_context=xc, y_context=y, x_query=xq)

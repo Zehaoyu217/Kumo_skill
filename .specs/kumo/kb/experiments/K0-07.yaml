@@ -3,8 +3,8 @@ phase: 0
 needs: []
 question: Do the guard unit tests pass (each guard fires on its planted trap; overrides are logged)?
 origin: added in Phase 0 (DoD item 5)
-revision: 4
-revision_note: "r2 also runs tests/test_wrappers.py: the tools/ wrappers against real weights, guards raised inside them. r3 also runs tests/test_promote.py: a raised arm or a missing metric never counts as evidence. r4 reruns after the wrappers' num_estimators default moved from 8 to 1 and the docstring example builds tables on the model device."
+revision: 5
+revision_note: "r2 also runs tests/test_wrappers.py: the tools/ wrappers against real weights, guards raised inside them. r3 also runs tests/test_promote.py: a raised arm or a missing metric never counts as evidence. r4 reruns after the wrappers' num_estimators default moved from 8 to 1 and the docstring example builds tables on the model device. r5 adds the MPS forecast wrapper test (chronos2 moves its inputs; kumo_forecast refuses MPS)."
 factors:
   seed: [0]
 arms:

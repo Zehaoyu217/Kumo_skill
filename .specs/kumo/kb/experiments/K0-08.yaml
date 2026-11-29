@@ -2,13 +2,24 @@ id: K0-08
 phase: 0
 needs: [weights]
 question: Does TableTensor.from_pandas fail on Apple MPS for float64 categorical values, and does a float32 cast fix it?
+revision: 2
+revision_note: "r2 adds forecast_on_mps: Kumo Forecast and Chronos-2 on MPS against CPU (fc-mps), after blind agent R found the chronos2 wrapper failed on MPS"
 origin: "added after K1-00's full pass on MPS raised TypeError in sdm/tensor/table.py _move_categories (diabetes: the sex column is float64 and inferred as categorical)"
 factors:
   seed: [0]
 arms:
   float64_on_mps: {data: sklearn load_diabetes, routes: "from_pandas(device='mps'); from_pandas(device='cpu').to('mps'); float32 cast then device='mps'; CPU reference"}
+  forecast_on_mps: {data: 600-step random walk with one covariate, routes: "KumoForecast and Chronos2 on mps and cpu, float32 inputs on the device"}
 checks:
 - claim: ops-mps-float64
   rule: {type: all_true, arm: float64_on_mps, metric: trap_and_fix}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-mps
+  rule: {type: all_true, arm: forecast_on_mps, metric: kumo_forecast_mps_float64_error}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-mps
+  rule: {type: all_true, arm: forecast_on_mps, metric: chronos2_mps_matches_cpu}
   on_pass: verified
   on_fail: refuted

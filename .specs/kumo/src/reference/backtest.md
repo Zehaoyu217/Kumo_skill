@@ -11,7 +11,7 @@
 ## As-of features and leaks
 
 - Compute every feature from rows dated at or before the anchor, and the label from rows strictly after it. [claim: leak-static-table]
-- A planted "current risk rating" on an undated table inflated AUROC by more than 0.05 in a backtest, and the `undated_table_columns` guard flagged it. [claim: leak-static-table]
+- A planted "current risk rating" on an undated table inflated backtest AUROC from 0.764 to 0.854 (10 seeds), and the `undated_table_columns` guard flagged it. [claim: leak-static-table]
 
 ## Rare events and calibration
 

@@ -237,7 +237,41 @@ def k0_08(spec, cell, opts):
     return {"data_sha": None, "arms": {"float64_on_mps": _ok({
         "direct_fails": not direct["ok"], "moved_fails": not moved["ok"], "float32_cast_works": cast["ok"],
         "float32_mae": cast.get("mae"), "cpu_mae": cpu.get("mae"), "direct": direct, "moved": moved,
-        "trap_and_fix": (not direct["ok"]) and (not moved["ok"]) and cast["ok"]})}}
+        "trap_and_fix": (not direct["ok"]) and (not moved["ok"]) and cast["ok"]}),
+        "forecast_on_mps": _ok(forecast_on_mps())}}
+
+
+def forecast_on_mps():
+    """The forecast models on MPS with float32 inputs already on the device: Kumo Forecast against its CPU
+    run, Chronos-2 against its CPU run (same series, same covariate path)."""
+    import numpy as np
+    import torch
+    import sdm
+    rng = np.random.default_rng(0)
+    y = np.cumsum(rng.normal(size=600)).astype(np.float32)[:, None]
+    x = rng.normal(size=(600, 1)).astype(np.float32)
+    xf = rng.normal(size=(8, 1)).astype(np.float32)
+
+    def run(cls, dev, **kw):
+        m = getattr(sdm.models, cls)(device=dev, **kw)
+        t = lambda a: torch.tensor(a).to(dev)
+        with torch.no_grad():
+            if cls == "KumoForecast":
+                return m(x_context=t(x), y_context=t(y), x_query=torch.empty(13, 0).to(dev)).numerical.cpu().numpy()
+            return m(x_context=t(x[-120:]), y_context=t(y[-120:]), x_query=t(xf)).to_arrow().to_pandas().to_numpy()
+
+    out = {}
+    for cls in ("KumoForecast", "Chronos2"):
+        ref = run(cls, "cpu")
+        try:
+            got = run(cls, "mps")
+            out[cls] = {"mps_ok": True, "max_abs_diff_vs_cpu": float(np.abs(got - ref).max())}
+        except Exception as error:
+            out[cls] = {"mps_ok": False, "error": f"{type(error).__name__}: {str(error)[:200]}"}
+    kf, c2 = out["KumoForecast"], out["Chronos2"]
+    return {"kumo_forecast": kf, "chronos2": c2,
+            "kumo_forecast_mps_float64_error": (not kf["mps_ok"]) and "float64" in kf.get("error", ""),
+            "chronos2_mps_matches_cpu": c2["mps_ok"] and c2["max_abs_diff_vs_cpu"] < 1e-3}
 
 
 REGISTRY = {"K0-08": k0_08, "K0-01": k0_01, "K0-02": k0_02, "K0-03": k0_03, "K0-04": k0_04, "K0-05": k0_05, "K0-06": k0_06,

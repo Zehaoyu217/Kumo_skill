@@ -102,6 +102,15 @@ class ForecastWrappers(unittest.TestCase):
             F.kumo_forecast(y, horizon=13, x_hist=y[:, None], x_future=np.ones((13, 1)))
         self.assertEqual(F.kumo_forecast(y, horizon=13).shape, (13, 1))
 
+    @unittest.skipUnless(WEIGHTS and torch.backends.mps.is_available(), "no Apple MPS")
+    def test_forecast_wrappers_on_mps(self):        # blind test R: chronos2 left its inputs on CPU
+        import forecast as F
+        y = np.cumsum(np.random.default_rng(2).normal(size=600))
+        with self.assertRaises(ValueError):            # sdm's Kumo Forecast casts to float64 (fc-mps)
+            F.kumo_forecast(y, horizon=13, device="mps")
+        out = F.chronos2(y[:120], x_hist=np.ones((120, 1)), x_future=np.ones((8, 1)), device="mps")
+        self.assertEqual(out.shape, (8, 21))
+
     def test_chronos2_columns_must_match(self):
         import forecast as F
         y = np.cumsum(np.random.default_rng(1).normal(size=120))

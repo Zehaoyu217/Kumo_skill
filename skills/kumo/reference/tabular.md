@@ -44,3 +44,4 @@ In-context prediction: no training. The context rows carry the target; the model
 Not verified here: stated by Nvidia, a paper or the brief, or measured without a clear verdict. Use only where it changes what you do. [claim: ops-macos-install]
 
 - Large against small on the panel: large had the lower RMSE in 9 of 10 seeds, about 2 percent lower on average, but one seed carried most of the gain and the 2-standard-error test was inconclusive; try small first. [doc: K1-08, inconclusive]
+- Cost: time looked linear in `num_estimators` (8 cost 7.3 to 8.0 times 1) and large cost about 4 times small, in a one-core bench on an oversubscribed machine; untested here (`ops.md`). [doc: K0-03 r2 under load]

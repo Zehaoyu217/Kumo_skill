@@ -4,6 +4,7 @@
 
 - `sdm.models.KumoForecast(cross_channel=True)` then `model(x_context=[R, D], y_context=[R, Y], x_query=torch.empty(H, 0), alpha=, k=)`; `out.numerical` has shape `(H, Y)`. [claim: route-forecast-point]
 - It refuses fewer than 512 history rows with a `ValueError`. [claim: route-forecast-512]
+- Run it on CPU: on MPS its forward raises `TypeError` even with float32 inputs, because `sdm.nn.revin` casts to float64; `tools/forecast.py: kumo_forecast()` refuses `device="mps"` with that reason. [claim: fc-mps]
 - Columns in `x_query` are dropped with a warning: a future covariate path changes nothing. [claim: route-forecast-nofuture]
 - It returns one point per step and target; there are no quantiles to report as an interval. [claim: route-forecast-point]
 - Past covariates changed the forecast only with `cross_channel=True`. [claim: fc-cross-channel]
@@ -17,6 +18,7 @@ point = F.kumo_forecast(y_hist, horizon=13, x_hist=backlog_hist, alpha=1.0)   # 
 
 ## Chronos-2
 
+- It runs on MPS: `tools/forecast.py: chronos2(..., device="mps")` moves its inputs to the device, and the output matched CPU within 1e-4. [claim: fc-mps]
 - `sdm.models.Chronos2()` then `model(x_context=[R, D], y_context=[R, 1], x_query=[H, D])`: the future covariates are the same columns as `x_context`. Output `(H, 21)`, columns `0__q01, 0__q05, ..., 0__q99`. [claim: route-chronos-future]
 - A shocked future covariate path moved the median in the true direction, by about the true size of the effect. [claim: route-chronos-future]
 
