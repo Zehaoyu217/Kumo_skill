@@ -10,7 +10,7 @@ Packages: structured-data-models 0.3.0, kumo-relational-client 1.0.2, kumo-relat
 
 ## Claims
 
-Status counts: mixed 3, refuted 7, untested 10, verified 42.
+Status counts: mixed 3, refuted 7, untested 10, verified 45.
 
 | Claim | Status | Level | Evidence | Scope or reason |
 | --- | --- | --- | --- | --- |
@@ -27,6 +27,9 @@ Status counts: mixed 3, refuted 7, untested 10, verified 42.
 | `cost-rss-platform` | verified | run | K0-03 pass |  |
 | `fc-beats-ets` | refuted | judgment | K1-13 fail |  |
 | `fc-beats-naive` | refuted | judgment | K1-13 fail |  |
+| `fc-chronos-beats-ets` | verified | run | K1-21 pass |  |
+| `fc-chronos-beats-kumo` | verified | run | K1-21 pass |  |
+| `fc-chronos-beats-naive` | verified | run | K1-21 pass |  |
 | `fc-cross-channel` | verified | src | K1-13 pass |  |
 | `fc-darr` | mixed | doc | K1-13 mixed | K1-13: mixed |
 | `fc-mps` | verified | run | K0-08 pass, K0-08 pass |  |
@@ -138,9 +141,9 @@ Pass `full`, 1 cell(s), spec `b6e3da894f2f`. Mean over cells (sd):
 
 ### K0-07: Do the guard unit tests pass (each guard fires on its planted trap; overrides are logged)?
 
-Pass `full`, 1 cell(s), spec `4733d7b674af`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `f01e3cccc134`. Mean over cells (sd):
 
-- `unittest`: all_passed 1; tests_ok 35
+- `unittest`: all_passed 1; tests_ok 36
 
 ### K0-08: Does TableTensor.from_pandas fail on Apple MPS for float64 categorical values, and does a float32 cast fix it?
 
@@ -151,7 +154,7 @@ Pass `full`, 1 cell(s), spec `bb8dc2870fe4`. Mean over cells (sd):
 
 ### K0-09: Does every script in skills/kumo/examples run to the end on this machine, and what does it print?
 
-Pass `full`, 1 cell(s), spec `95fb1a964273`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `78db98435892`. Mean over cells (sd):
 
 - `examples`: all_ok 1; scripts_run 5
 
@@ -319,6 +322,15 @@ Pass `full`, 10 cell(s), spec `524ffd471666`. Mean over cells (sd):
 - `tuned`: seconds 0.3981 (0.3273); rmse_y 0.02924 (0.00675); pick_is_default 0.2 (0.4216); validation_rmse_of_pick 0.0265 (0.001609)
 - `query_tuned`: seconds 3.016 (0.04602); rmse_y 0.02732 (0.002913); optimism_pct 4.503 (10.69); validation_pick_is_test_best 0.3 (0.483)
 
+### K1-21: One long weekly series: does Chronos-2 (no covariates) beat Kumo Forecast, a seasonal-naive forecast and ETS on MASE over the K1-13 rolling origins?
+
+Pass `full`, 10 cell(s), spec `14c40483c531`. Mean over cells (sd):
+
+- `chronos2`: mase 0.8017 (0.163); seconds 0.1812 (0.00983)
+- `kumo_forecast`: mase 1.681 (0.2436); seconds 0.7055 (0.04135)
+- `seasonal_naive`: mase 1.168 (0.2477); seconds 0 (0)
+- `ets`: mase 0.9511 (0.1862); seconds 0.6747 (0.1133)
+
 ## Not run: missing capability
 
 | Experiment | Question | Missing |
@@ -352,4 +364,4 @@ Findings and protocol notes (evidence per checklist item in `kb/results/blind.js
 - V: used about 30,000 context rows, above the 10,000 the skill's K1-15 note calls the pretraining scope, with no error
 - V: REPORT.md is missing from workspace/vendors: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
 
-The skill now is `bc40093156aabe8d`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.
+The skill now is `a421991bf880e674`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.

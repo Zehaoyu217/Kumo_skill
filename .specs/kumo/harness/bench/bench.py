@@ -508,6 +508,19 @@ def report(a):
     out_paths = [(r["arm"], r["task"], p) for r in runs for p in scores.get(r["session_id"], {}).get("outside_paths", [])]
     L += ["", "## Paths outside the workspace and the venv", ""]
     L += [f"- {a} {t}: `{p}`" for a, t, p in out_paths[:60]] or ["None."]
+    L += ["", "## Notes", "",
+          "- One repetition each for opus-grep, haiku-grep and opus-v2; two for the Haiku skill arms. Between two "
+          "repetitions of the same arm, total tokens differed by up to 25 percent, so smaller differences are noise.",
+          "- The C3 prompt first described the weeks as numbers 700 to 712 while history.csv dates them; it was fixed "
+          "after round 1 and C3 was rerun for every round-1 arm. The table keeps the latest run per arm, repetition and "
+          "task; the earlier runs stay in results/runs.jsonl.",
+          "- C3 passes only at or below the seasonal-naive MASE on the hidden 13 weeks (a strong bar on this seed); the "
+          "MASE column shows how far each arm got.",
+          "- One haiku-v2 session wrote its answers to out/answers.json instead of answers.json; they were graded as given.",
+          "- Tool errors include auto-mode classifier refusals of compound shell commands, which every arm met.",
+          "- The Q34 key (TimesFM3 needs accept_license=True) is the claim's wording; agents that read the source said "
+          "the argument is optional and its default prompts for the licence, and lost the point.",
+          "- No opus-v1 arm was run, so the Opus gain is skill against no skill, not v1 against v2."]
     (HERE / "RESULTS-bench.md").write_text("\n".join(L) + "\n")
     print("\n".join(L[:20]))
 

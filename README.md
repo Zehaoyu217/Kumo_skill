@@ -7,7 +7,7 @@ data step by step, how to tune the few settings that matter, and what the models
 known traps: leaks, positional probability reads, scores without a baseline, and Apple-GPU dtype failures.
 
 Every line of the skill ends with the claim it rests on. A claim is verified, refuted or narrowed by experiments on seeded synthetic data,
-and the build drops any line whose claim lost its status. Today that is **42 verified, 7 refuted, 3 mixed and 10 untested** claims. Nine of
+and the build drops any line whose claim lost its status. Today that is **45 verified, 7 refuted, 3 mixed and 10 untested** claims. Nine of
 the untested ones need a NIM server, and one (large against small model size) was inconclusive.
 
 **Open the manual:** [`skills/kumo/manual.html`](skills/kumo/manual.html). Download it and open it in a browser. It holds the whole skill
@@ -66,7 +66,7 @@ cd skills/kumo/examples
 | `panel_forecast.py` | 12 business lines × 99 quarters | growth not level, a time-cut test block, three baselines, pooled Kumo Tabular, bands, sign check, a scenario |
 | `classification.py` | three linked tables (vendors, incidents, spend) | as-of features, the leak guard on a planted column, base rate, a GBM baseline, probabilities by label |
 | `regression.py` | 3,000-row cross-section, skewed target | baselines, 999 quantiles, band coverage, exceedance probabilities |
-| `timeseries.py` | one 700-week series with a leading covariate | the history guards, rolling-origin MASE against seasonal naive and ETS, tuning `alpha`, a Chronos-2 scenario |
+| `timeseries.py` | one 700-week series with a leading covariate | the history guards; Chronos-2, ETS, seasonal naive and Kumo Forecast settings picked on validation origins and scored once on test (MASE); a Chronos-2 scenario |
 | `tuning.py` | the panel again | validation block, data choices first, model settings second, a 2-standard-error rule, test read once |
 
 ## What the experiments found
@@ -85,11 +85,45 @@ These are the lessons that change what you do. The numbers come from 10 seeds pe
   - Duplicating positive rows to rebalance cut AUROC to 0.661, and the mean probability fell from 0.084 to 0.004.
   - A planted undated column inflated AUROC to 0.854; the guard catches it.
 - **Linked tables.** Flat Kumo Tabular on as-of features beat in-process Kumo Relational: AUROC 0.760 against 0.704.
-- **One long series.** Kumo Forecast lost to both a seasonal-naive forecast and ETS on MASE (1.68 against 1.17 and 0.95).
-  - It returns points only and ignores future covariates.
+- **One long series.** Chronos-2 without covariates had the lowest MASE on every seed: mean 0.80 against 0.95
+  for ETS, 1.17 for a seasonal-naive forecast and 1.68 for Kumo Forecast. So the skill routes a single series
+  to Chronos-2, next to both baselines.
+  - Kumo Forecast lost to both baselines; it returns points only and ignores future covariates.
   - Chronos-2 followed a future covariate path by about its true size.
 - **Apple silicon.** Kumo Tabular on `device="mps"` matches CPU and runs several times faster. Kumo Forecast is CPU-only, because `sdm`
   casts to float64 inside it. Float64 columns must be cast to float32. The relational model needs `PYTORCH_ENABLE_MPS_FALLBACK=1`.
+
+## Does the skill save tokens? The cost-and-effect benchmark
+
+Each agent session ran headless (`claude -p`) in an empty workspace. A skill arm had the skill installed as a
+project skill; a grep arm had only the installed packages to read. Every arm got the same 34 questions (in 4
+batches) and 4 coding tasks: a panel forecast, a classification with a planted leak, a 13-week forecast, and a
+Mac GPU regression. Answers were graded against keys taken from the claims, by an Opus and a Sonnet grader, which
+gave the same score to 98% of answers. Coding outputs were scored against hidden truth. Tokens, tool calls and
+errors are counted from each session's transcript. Skill arms are means over two repetitions.
+
+| Arm | Questions (of 34) | Wrong answers | Coding passed (of 4) | Agent tokens | Cost | Tool calls | Tool errors | Minutes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Opus, grep only | 18.5 | 1 | 3 | 4.88M | $4.04 | 128 | 6 | 29 |
+| **Opus + skill (v2)** | **33.5** | 0 | **4** | **1.33M** | **$2.02** | **42** | **0** | **6** |
+| Haiku, grep only | 14.5 | 5 | 3 | 7.65M | $0.25 | 164 | 5 | 13 |
+| Haiku + skill v1 | 32.4 | 1 | 3 | 3.56M | $0.12 | 97 | 3 | 7.5 |
+| Haiku + skill v2 | 33.0 | 0.5 | 3 | 3.90M | $0.13 | 98 | 2.5 | 8.5 |
+| **Haiku + skill v3 (current)** | **33.3** | 0.5 | **3.5** | 3.55M | $0.12 | 91 | 1 | 7 |
+
+- **With the skill, Opus** scored 33.5 instead of 18.5, with 73% fewer tokens, 67% fewer tool calls, half the cost,
+  no errors, and a fifth of the time.
+- **With the skill, Haiku** used 54% fewer tokens and 45% fewer tool calls than Haiku grepping the source, and
+  scored 33.3 instead of 14.5. It beat Opus grepping the source (18.5) at 1/34 of the cost.
+- **What the optimizing changed:**
+  - The single-series route now points to Chronos-2, which took the 13-week task from MASE 2.0 to 0.53–0.76.
+  - The wrappers no longer fail on a boolean or float class target.
+  - Each route names its example script, and the first line says to use the tested lines as written.
+  - For Haiku, tokens stayed level from v1 to v3, inside the 25% run-to-run noise, while tool errors fell from 3 to 1.
+  - Haiku still writes probe scripts on some question batches despite that instruction; Opus does not.
+- Full tables, per-question scores and caveats: [`.specs/kumo/harness/bench/RESULTS-bench.md`](.specs/kumo/harness/bench/RESULTS-bench.md).
+  To rerun: `KUMO_BENCH_ROOT=<scratch> python .specs/kumo/harness/bench/bench.py setup`, then `run`, `score`,
+  `grade` and `report`.
 
 ## How it is built
 
