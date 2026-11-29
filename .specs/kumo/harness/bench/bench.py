@@ -216,7 +216,7 @@ def run(a):
     OUT.mkdir(exist_ok=True)
     skill = str(Path(a.skill).resolve()) if a.skill not in (None, "none") else None
     tasks = a.tasks.split(",") if a.tasks != "all" else [*batches(), *CODING]
-    jobs = [(a.arm, a.model, skill, r, t) for r in range(1, a.reps + 1) for t in tasks]
+    jobs = [(a.arm, a.model, skill, r, t) for r in range(a.first_rep, a.first_rep + a.reps) for t in tasks]
     jobs.sort(key=lambda j: j[4] in GPU_TASKS)            # questions first, then the GPU tasks
     gpu = cf.ThreadPoolExecutor(a.gpu)
     cpu = cf.ThreadPoolExecutor(a.concurrency)
@@ -448,6 +448,7 @@ def report(a):
          "| Tool errors | Tracebacks | Wall min |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     agree, total = 0, 0
     per_q = {}
+    rows = []
     for arm in order:
         for rep in sorted({r["rep"] for r in runs if r["arm"] == arm}):
             rs = [r for r in runs if r["arm"] == arm and r["rep"] == rep]
@@ -476,8 +477,28 @@ def report(a):
             wall = sum(r.get("wall_s") or 0 for r in rs) / 60
             L.append(f"| {arm} | {rep} | {q_score:.1f} | {wrong} | {coding} | {tok:,} | {outt:,} | {cost:.2f} | {calls} | "
                      f"{errs} | {tbs} | {wall:.0f} |")
+            rows.append({"arm": arm, "q": q_score, "wrong": wrong, "coding": coding, "tok": tok, "cost": cost,
+                         "calls": calls, "errs": errs, "wall": wall})
     if total:
         L += ["", f"Grader agreement: {agree} of {total} answers scored the same ({agree / total:.0%})."]
+    L += ["", "## Arm means over repetitions", "",
+          "| Arm | Reps | Questions (of 34) | Wrong | Coding passed (of 4) | Agent tokens | Cost $ | Tool calls | Tool errors "
+          "| Wall min |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for arm in order:
+        rr = [x for x in rows if x["arm"] == arm]
+        m = {k: st.mean(x[k] for x in rr) for k in ("q", "wrong", "coding", "tok", "cost", "calls", "errs", "wall")}
+        L.append(f"| {arm} | {len(rr)} | {m['q']:.1f} | {m['wrong']:.1f} | {m['coding']:.1f} | {m['tok'] / 1e6:.2f}M | "
+                 f"{m['cost']:.2f} | {m['calls']:.0f} | {m['errs']:.1f} | {m['wall']:.0f} |")
+    tasks = [*batches(), *CODING]
+    L += ["", "## Agent tokens per session by task (thousands, mean over repetitions)", "",
+          "| Arm | " + " | ".join(tasks) + " |", "| --- | " + " | ".join("---" for _ in tasks) + " |"]
+    for arm in order:
+        cells = []
+        for t in tasks:
+            v = [scores.get(r["session_id"], {}) for r in runs if r["arm"] == arm and r["task"] == t]
+            v = [x.get("agent_input_tokens", 0) + x.get("agent_output_tokens", 0) for x in v if x]
+            cells.append(f"{st.mean(v) / 1e3:.0f}" if v else "-")
+        L.append(f"| {arm} | " + " | ".join(cells) + " |")
     L += ["", "## Coding tasks", "", "| Arm | Rep | Task | Passed | Metric | Bar | Notes | Tool calls | Tool errors | Cost $ |",
           "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in runs:
@@ -509,8 +530,19 @@ def report(a):
     L += ["", "## Paths outside the workspace and the venv", ""]
     L += [f"- {a} {t}: `{p}`" for a, t, p in out_paths[:60]] or ["None."]
     L += ["", "## Notes", "",
-          "- One repetition each for opus-grep, haiku-grep and opus-v2; two for the Haiku skill arms. Between two "
-          "repetitions of the same arm, total tokens differed by up to 25 percent, so smaller differences are noise.",
+          "- Two repetitions per arm except opus-v1 and opus-v2 (one each). Between two repetitions of the same arm, "
+          "total tokens differed by up to 25 percent, so smaller differences are noise.",
+          "- Every answer of every arm was graded again in one pass per grader after round 4, so the question scores "
+          "of earlier arms moved by up to 0.7 from the round-3 report (opus-v2 33.5 to 34.0, opus-grep r1 18.5 to "
+          "19.2); the order of the arms held, except that haiku-v2 and haiku-v3 now tie at 33.2.",
+          "- Skill versions: v1 the first build; v2 adds Chronos-2 for one series, example scripts per route and the "
+          "wrapper fixes; v3 puts 'use these lines as written' first; v4 opens with how to answer a question (no "
+          "code), folds the build checks into one command, and adds forecast.chronos2_lead (K1-22).",
+          "- The v4 lead step came from the C3 failures in round 3 and was verified (K1-22) on the same generator "
+          "family as C3 (make_weekly_series: seeds 0 to 9 there, seed 313 here), so the v4 C3 passes are "
+          "in-distribution evidence, not a test on new data.",
+          "- Haiku still re-checks some answers in the package source or with probe scripts under v4 (K1 r2: 25 tool "
+          "calls, 1.29M tokens, against 11 calls and 0.42M in r1); Opus does not under any version.",
           "- The C3 prompt first described the weeks as numbers 700 to 712 while history.csv dates them; it was fixed "
           "after round 1 and C3 was rerun for every round-1 arm. The table keeps the latest run per arm, repetition and "
           "task; the earlier runs stay in results/runs.jsonl.",
@@ -520,7 +552,8 @@ def report(a):
           "- Tool errors include auto-mode classifier refusals of compound shell commands, which every arm met.",
           "- The Q34 key (TimesFM3 needs accept_license=True) is the claim's wording; agents that read the source said "
           "the argument is optional and its default prompts for the licence, and lost the point.",
-          "- No opus-v1 arm was run, so the Opus gain is skill against no skill, not v1 against v2."]
+          "- For Opus the skill version barely changed cost (v1 1.36M tokens, v2 1.33M, v4 1.32M); v4 adds the C3 "
+          "pass (v1 0.758 with Chronos-2 alone)."]
     (HERE / "RESULTS-bench.md").write_text("\n".join(L) + "\n")
     print("\n".join(L[:20]))
 
@@ -534,6 +567,7 @@ if __name__ == "__main__":
     r.add_argument("--model", required=True)
     r.add_argument("--skill", default=None)
     r.add_argument("--reps", type=int, default=1)
+    r.add_argument("--first-rep", type=int, default=1, help="number of the first repetition (to add r2 later)")
     r.add_argument("--tasks", default="all")
     r.add_argument("--concurrency", type=int, default=6)
     r.add_argument("--gpu", type=int, default=2)

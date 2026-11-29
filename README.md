@@ -7,7 +7,7 @@ data step by step, how to tune the few settings that matter, and what the models
 known traps: leaks, positional probability reads, scores without a baseline, and Apple-GPU dtype failures.
 
 Every line of the skill ends with the claim it rests on. A claim is verified, refuted or narrowed by experiments on seeded synthetic data,
-and the build drops any line whose claim lost its status. Today that is **45 verified, 7 refuted, 3 mixed and 10 untested** claims. Nine of
+and the build drops any line whose claim lost its status. Today that is **48 verified, 7 refuted, 3 mixed and 10 untested** claims. Nine of
 the untested ones need a NIM server, and one (large against small model size) was inconclusive.
 
 **Open the manual:** [`skills/kumo/manual.html`](skills/kumo/manual.html). Download it and open it in a browser. It holds the whole skill
@@ -90,6 +90,9 @@ These are the lessons that change what you do. The numbers come from 10 seeds pe
   to Chronos-2, next to both baselines.
   - Kumo Forecast lost to both baselines; it returns points only and ignores future covariates.
   - Chronos-2 followed a future covariate path by about its true size.
+  - A past covariate with no future path still helped when it led the series: shifted by the lead found on the
+    history (`forecast.chronos2_lead()`), backlog cut Chronos-2's mean MASE from 0.80 to 0.68 (9 of 10 seeds);
+    an unrelated covariate was gated out on 9 of 10 seeds.
 - **Apple silicon.** Kumo Tabular on `device="mps"` matches CPU and runs several times faster. Kumo Forecast is CPU-only, because `sdm`
   casts to float64 inside it. Float64 columns must be cast to float32. The relational model needs `PYTORCH_ENABLE_MPS_FALLBACK=1`.
 
@@ -98,29 +101,35 @@ These are the lessons that change what you do. The numbers come from 10 seeds pe
 Each agent session ran headless (`claude -p`) in an empty workspace. A skill arm had the skill installed as a
 project skill; a grep arm had only the installed packages to read. Every arm got the same 34 questions (in 4
 batches) and 4 coding tasks: a panel forecast, a classification with a planted leak, a 13-week forecast, and a
-Mac GPU regression. Answers were graded against keys taken from the claims, by an Opus and a Sonnet grader, which
-gave the same score to 98% of answers. Coding outputs were scored against hidden truth. Tokens, tool calls and
-errors are counted from each session's transcript. Skill arms are means over two repetitions.
+Mac GPU regression. Answers were graded against keys taken from the claims, by an Opus and a Sonnet grader in one
+pass over all 544 answers; they gave the same score to 95% of them. Coding outputs were scored against hidden
+truth. Tokens, tool calls and errors are counted from each session's transcript. Rows are means over two
+repetitions, except Opus + v1 (one).
 
 | Arm | Questions (of 34) | Wrong answers | Coding passed (of 4) | Agent tokens | Cost | Tool calls | Tool errors | Minutes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Opus, grep only | 18.5 | 1 | 3 | 4.88M | $4.04 | 128 | 6 | 29 |
-| **Opus + skill (v2)** | **33.5** | 0 | **4** | **1.33M** | **$2.02** | **42** | **0** | **6** |
-| Haiku, grep only | 14.5 | 5 | 3 | 7.65M | $0.25 | 164 | 5 | 13 |
-| Haiku + skill v1 | 32.4 | 1 | 3 | 3.56M | $0.12 | 97 | 3 | 7.5 |
-| Haiku + skill v2 | 33.0 | 0.5 | 3 | 3.90M | $0.13 | 98 | 2.5 | 8.5 |
-| **Haiku + skill v3 (current)** | **33.3** | 0.5 | **3.5** | 3.55M | $0.12 | 91 | 1 | 7 |
+| Opus, grep only | 19.1 | 0.5 | 3 | 5.05M | $4.16 | 132 | 5 | 22 |
+| Opus + skill v1 | 34.0 | 0 | 3 | 1.36M | $2.00 | 41 | 0 | 6 |
+| **Opus + skill v4 (current)** | **34.0** | 0 | **4** | **1.32M** | **$1.99** | **39** | **0** | **5** |
+| Haiku, grep only | 16.0 | 4 | 3 | 8.06M | $0.23 | 170 | 7.5 | 14 |
+| Haiku + skill v1 | 32.6 | 0.5 | 3 | 3.56M | $0.12 | 96 | 3 | 7 |
+| **Haiku + skill v4 (current)** | **33.2** | 0 | **4** | **3.05M** | **$0.11** | **80** | **1** | **7** |
 
-- **With the skill, Opus** scored 33.5 instead of 18.5, with 73% fewer tokens, 67% fewer tool calls, half the cost,
-  no errors, and a fifth of the time.
-- **With the skill, Haiku** used 54% fewer tokens and 45% fewer tool calls than Haiku grepping the source, and
-  scored 33.3 instead of 14.5. It beat Opus grepping the source (18.5) at 1/34 of the cost.
-- **What the optimizing changed:**
-  - The single-series route now points to Chronos-2, which took the 13-week task from MASE 2.0 to 0.53–0.76.
-  - The wrappers no longer fail on a boolean or float class target.
-  - Each route names its example script, and the first line says to use the tested lines as written.
-  - For Haiku, tokens stayed level from v1 to v3, inside the 25% run-to-run noise, while tool errors fell from 3 to 1.
-  - Haiku still writes probe scripts on some question batches despite that instruction; Opus does not.
+- **With the skill, Opus** scored 34.0 instead of 19.1, with 74% fewer tokens, 70% fewer tool calls, half the
+  cost, no tool errors, and a quarter of the time.
+- **With the skill, Haiku** used 62% fewer tokens and 53% fewer tool calls than Haiku grepping the source, made 1
+  tool error instead of 7.5, and scored 33.2 instead of 16.0. It beat Opus grepping the source (19.1) at 1/38 of
+  the cost.
+- **What four rounds of optimizing changed (v1 to v4):**
+  - Coding: 4 of 4 for both models in every v4 repetition (v1: 3). The 13-week task failed under v1 to v3 with
+    Kumo Forecast (MASE 2.0) or Chronos-2 alone (0.76); v4 routes a covariate with no future path through
+    `forecast.chronos2_lead()`, which uses the lead it finds on the history, and every v4 session scored 0.52
+    against the 0.57 bar. K1-22 verified that step on the same generator family, so this pass is in-distribution.
+  - Haiku: tokens 3.56M to 3.05M (-14%, inside the 25% run-to-run noise), tool calls 96 to 80, tool errors 3 to 1.
+    The skill now opens with how to answer a question (no code), and the build checks are one command.
+  - Opus: cost did not move across versions (1.32M to 1.36M tokens); the skill itself is the saving.
+  - Haiku still re-checks some answers in the package source or with probe scripts (one v4 question session:
+    25 tool calls against 11 in the other repetition); Opus does not.
 - Full tables, per-question scores and caveats: [`.specs/kumo/harness/bench/RESULTS-bench.md`](.specs/kumo/harness/bench/RESULTS-bench.md).
   To rerun: `KUMO_BENCH_ROOT=<scratch> python .specs/kumo/harness/bench/bench.py setup`, then `run`, `score`,
   `grade` and `report`.
