@@ -50,6 +50,15 @@ def arm_summary(recs):
     return out
 
 
+def skill_sha():
+    """The recipe recorded with each blind run: from the repository root,
+    find skills/kumo -type f -not -name '*.pyc' | sort | xargs shasum -a 256 | shasum -a 256 (first 16 hex)."""
+    import subprocess
+    out = subprocess.run("find skills/kumo -type f -not -name '*.pyc' | sort | xargs shasum -a 256 | shasum -a 256",
+                         shell=True, cwd=kb.REPO, capture_output=True, text=True)
+    return out.stdout[:16]
+
+
 def latest_verdicts():
     p = kb.RESULTS / "verdicts.jsonl"
     if not p.exists():
@@ -108,8 +117,8 @@ def results_md():
               f"Pass `{pass_used}`, {len(cells)} cell(s), spec `{spec['_sha'][:12]}`. Mean over cells (sd):", ""]
         summ = arm_summary(recs)
         for arm, ms in summ.items():
-            parts = [f"{k} {fmt(m)}" + (f" ({fmt(s)})" if s is not None else "")
-                     for k, (m, s, n) in ms.items() if not k.startswith("_")]
+            parts = [f"{k} {fmt(v[0])}" + (f" ({fmt(v[1])})" if v[1] is not None else "")
+                     for k, v in ms.items() if not k.startswith("_")]
             err = f"; **{ms['_errors']} error(s)**" if ms["_errors"] else ""
             L.append(f"- `{arm}`: " + ("; ".join(parts[:9]) or "no numeric metrics") + err)
         errs = [r for r in recs if r.get("error")]
@@ -121,10 +130,21 @@ def results_md():
     blind = kb.RESULTS / "blind.jsonl"
     L += ["", "## Blind-agent test (Phase 3)", ""]
     if blind.exists():
-        L += ["| Prompt | Seed | Score | Failed items |", "| --- | --- | --- | --- |"]
+        L += ["| Prompt | Seed | Skill | Score | Failed items | Accuracy against truth |", "| --- | --- | --- | --- | --- | --- |"]
+        notes = []
         for line in blind.read_text().splitlines():
             b = json.loads(line)
-            L.append(f"| {b['prompt']} | {b.get('seed')} | {b['score']}/{b['out_of']} | {', '.join(b.get('failed', [])) or 'none'} |")
+            acc = ", ".join(f"{k} {fmt(v)}" for k, v in (b.get("accuracy") or {}).items())
+            L.append(f"| {b['prompt']} | {b.get('seed')} | `{b.get('skill_sha', '')}` | {b['score']}/{b['out_of']} | "
+                     f"{', '.join(b.get('failed', [])) or 'none'} | {acc} |")
+            notes += [f"- {b['prompt']}: {n}" for n in b.get("agent_findings", []) + b.get("protocol_notes", [])]
+        if notes:
+            L += ["", "Findings and protocol notes (evidence per checklist item in `kb/results/blind.jsonl`):", ""] + notes
+        tested = {json.loads(line).get("skill_sha") for line in blind.read_text().splitlines()}
+        now = skill_sha()
+        if tested != {now}:
+            L += ["", f"The skill now is `{now}`; the blind test ran on {', '.join(f'`{t}`' for t in sorted(tested))}. "
+                  "Rerun Phase 3 on the current build before quoting the score for it."]
     else:
         L.append("Not run yet.")
     (kb.SPECS / "RESULTS.md").write_text("\n".join(L) + "\n")

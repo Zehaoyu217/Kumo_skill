@@ -1,0 +1,1 @@
+{"experiment": "K2-02", "spec_sha": "d1a09ed18ea703e15756bc603d5c56b66f80e77aa03926faa49a77a384f73e67", "pass": "first", "sdm": "0.3.0", "client": "1.0.2", "engine": "1.0.2", "torch": "2.15.0", "pyg_lib": "0.9.0", "python": "3.13", "run_id": "20261129T061455Z-df221c", "status": "skipped", "cell": null, "arm": null, "reason": "needs nim", "error": null}

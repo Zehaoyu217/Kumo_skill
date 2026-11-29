@@ -1,0 +1,155 @@
+# Build spec: the claims each skill file relies on
+
+Compiled by `harness/report.py` from the citations in `src/`; do not edit by hand.
+
+## src/SKILL.src.md
+
+Upstream-only lines: 0.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `api-class-order` | 2 | verified |
+| `api-pql-health-first` | 1 | verified |
+| `api-seeded-order-unsorted` | 1 | verified |
+| `cap-cards-current` | 2 | verified |
+| `fc-beats-naive=refuted` | 1 | refuted |
+| `fc-mps` | 1 | verified |
+| `guards-tested` | 5 | verified |
+| `leak-static-table` | 1 | verified |
+| `lim-pred-size` | 1 | verified |
+| `ops-macos-install` | 2 | verified |
+| `ops-mps` | 1 | verified |
+| `ops-mps-float64` | 1 | verified |
+| `ops-pyg-lib` | 1 | verified |
+| `rel-inprocess=refuted` | 1 | refuted |
+| `rel-mps-fallback` | 1 | verified |
+| `route-chronos-future` | 1 | verified |
+| `route-forecast-512` | 1 | verified |
+| `route-forecast-nofuture` | 1 | verified |
+| `route-forecast-point` | 1 | verified |
+| `tab-duplicates-hurt` | 1 | verified |
+| `tab-quantile-coverage` | 2 | verified |
+| `tab-sensitivity-sign` | 2 | verified |
+| `tab-vendor-vs-gbm` | 1 | verified |
+
+## src/reference/backtest.md
+
+Upstream-only lines: 4.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `fc-beats-ets=refuted` | 1 | refuted |
+| `fc-beats-naive=refuted` | 1 | refuted |
+| `fc-darr=mixed` | 1 | mixed |
+| `guards-tested` | 1 | verified |
+| `leak-static-table` | 2 | verified |
+| `tab-duplicates-hurt` | 1 | verified |
+| `tab-estimators=mixed` | 1 | mixed |
+| `tab-kink-ridge-ties=refuted` | 1 | refuted |
+| `tab-panel-vs-linear` | 1 | verified |
+| `tab-vendor-vs-gbm` | 2 | verified |
+
+## src/reference/explain.md
+
+Upstream-only lines: 1.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `guards-tested` | 1 | verified |
+| `route-forecast-point` | 1 | verified |
+| `tab-sensitivity-sign` | 3 | verified |
+| `xai-gradient-rank` | 2 | verified |
+
+## src/reference/forecast.md
+
+Upstream-only lines: 3.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `fc-beats-ets=refuted` | 1 | refuted |
+| `fc-beats-naive=refuted` | 1 | refuted |
+| `fc-cross-channel` | 1 | verified |
+| `fc-mps` | 2 | verified |
+| `guards-tested` | 1 | verified |
+| `route-chronos-future` | 2 | verified |
+| `route-forecast-512` | 1 | verified |
+| `route-forecast-nofuture` | 1 | verified |
+| `route-forecast-point` | 2 | verified |
+
+## src/reference/ops.md
+
+Upstream-only lines: 5.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `cost-rss-platform` | 1 | verified |
+| `fc-mps` | 1 | verified |
+| `guards-tested` | 1 | verified |
+| `ops-airgap` | 1 | verified |
+| `ops-macos-install` | 2 | verified |
+| `ops-mps` | 1 | verified |
+| `ops-mps-float64` | 1 | verified |
+| `ops-pyg-lib` | 1 | verified |
+| `ops-timesfm-licence` | 1 | verified |
+| `rel-mps-fallback` | 1 | verified |
+| `rel-sampler-cpu` | 1 | verified |
+
+## src/reference/relational.md
+
+Upstream-only lines: 9.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `api-pql-grammar` | 1 | verified |
+| `api-pql-health-first` | 1 | verified |
+| `guards-tested` | 2 | verified |
+| `leak-static-table` | 1 | verified |
+| `lim-pred-size` | 1 | verified |
+| `ops-pyg-lib` | 1 | verified |
+| `rel-graph-offline` | 1 | verified |
+| `rel-inprocess=refuted` | 1 | refuted |
+| `rel-mps-fallback` | 1 | verified |
+| `rel-sampler-asof` | 1 | verified |
+| `rel-sampler-cpu` | 1 | verified |
+
+## src/reference/route.md
+
+Upstream-only lines: 2.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `api-class-order` | 1 | verified |
+| `guards-tested` | 2 | verified |
+| `rel-inprocess=refuted` | 1 | refuted |
+| `route-chronos-future` | 3 | verified |
+| `route-forecast-512` | 2 | verified |
+| `route-forecast-nofuture` | 3 | verified |
+| `route-forecast-point` | 1 | verified |
+| `tab-quantile-coverage` | 1 | verified |
+| `tab-sensitivity-sign` | 1 | verified |
+
+## src/reference/tabular.md
+
+Upstream-only lines: 2.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `api-cache` | 2 | verified |
+| `api-class-order` | 1 | verified |
+| `api-one-frame=refuted` | 1 | refuted |
+| `api-seeded-order-unsorted` | 1 | verified |
+| `api-to-class-indices` | 1 | verified |
+| `lim-tabular-small-params` | 1 | verified |
+| `tab-context-more` | 1 | verified |
+| `tab-duplicates-hurt` | 2 | verified |
+| `tab-estimators=mixed` | 1 | mixed |
+| `tab-golden-feature=refuted` | 1 | refuted |
+| `tab-growth-not-level` | 1 | verified |
+| `tab-kink-ridge-ties=refuted` | 1 | refuted |
+| `tab-oversample-calibration=refuted` | 1 | refuted |
+| `tab-panel-vs-linear` | 2 | verified |
+| `tab-pooling` | 1 | verified |
+| `tab-quantile-coverage` | 2 | verified |
+| `tab-undersample-shift` | 1 | verified |
+| `tab-vendor-vs-gbm` | 1 | verified |
+
