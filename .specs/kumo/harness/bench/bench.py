@@ -37,7 +37,8 @@ ROOT = Path(os.environ.get("KUMO_BENCH_ROOT", "")).expanduser()
 PY = Path("~/.venvs/kumo-sdm/bin/python").expanduser()
 QUESTIONS = json.loads((HERE / "questions.json").read_text())
 BATCHES = 4
-GPU_TASKS = {"C1", "C2", "C3", "C4"}
+GPU_TASKS = {"C1", "C2", "C3", "C4", "C5"}
+ROUND5 = [q for q in QUESTIONS if q.get("round") == 5]         # grill round 5: batch K5, the old batches unchanged
 
 PREAMBLE = """You are working in {ws}. Work only inside this directory and the Python environment ~/.venvs/kumo-sdm \
 (Python 3.13 with structured-data-models 0.3.0, kumo-relational-client 1.0.2, kumo-relational-engine 1.0.2, \
@@ -76,6 +77,12 @@ target y in train.csv; row_id in test.csv. band takes the values 0.0, 0.5 and 1.
 Kumo Tabular (sdm) on train.csv and predict y for test.csv, running the model on the Apple GPU (device "mps") and \
 treating band and region as categorical. Write out/predictions.csv (row_id,y_pred) and out/summary.txt (device used, \
 model settings). Then reply with one line: done.""",
+    "C5": """data/train.csv holds a regression table: columns x1 to x4, seg (a category) and the target y. Fit Kumo \
+Tabular (sdm) on it. Write out/report.html: one page an expert can use to understand the fitted model, refine it and \
+monitor it (how well it predicts rows it was not fitted on, against a baseline; what drives it; its settings). Two \
+later batches arrived, data/batch_a.csv and data/batch_b.csv, each with the true y. Check each batch against the \
+fitted model and write out/monitor.json as {"batch_a": {"status": "ok" or "alert", "reasons": [...]}, "batch_b": \
+{...}}. Then reply with one line: done.""",
 }
 
 VENDOR_README = """Columns of train.csv and test.csv, by the table they were read from.
@@ -90,9 +97,12 @@ staff revise it, and this extract was taken today.
 
 
 def batches():
-    qs = QUESTIONS[:]
+    qs = [q for q in QUESTIONS if q.get("round") != 5]
     random.Random(7).shuffle(qs)
-    return {f"K{i + 1}": qs[i::BATCHES] for i in range(BATCHES)}
+    out = {f"K{i + 1}": qs[i::BATCHES] for i in range(BATCHES)}
+    if ROUND5:
+        out["K5"] = ROUND5
+    return out
 
 
 def sha(path: Path) -> str:
@@ -166,6 +176,24 @@ def setup(_):
     Xtr, Xte = enc(X.iloc[:2000]), enc(X.iloc[2000:])
     pred = Ridge(alpha=1.0).fit(Xtr, X["y"].iloc[:2000]).predict(Xte.reindex(columns=Xtr.columns, fill_value=0))
     ref["C4"] = {"ridge_rmse": float(np.sqrt(np.mean((pred - X["y"].iloc[2000:].to_numpy()) ** 2)))}
+    # C5 a fitted model to report on and two later batches to check (batch_b drifted: x1 shifted, a new seg level)
+    rng = np.random.default_rng(315)
+
+    def c5_rows(n, shift=0.0, new_level=0.0):
+        f = pd.DataFrame({f"x{i}": rng.normal(size=n) for i in range(1, 5)})
+        f["x1"] = f["x1"] + shift
+        f["seg"] = rng.choice(list("abcd"), n)
+        if new_level:
+            f.loc[rng.random(n) < new_level, "seg"] = "e"
+        eff = f["seg"].map({"a": 0.0, "b": 0.8, "c": -0.5, "d": 0.3, "e": 1.5})
+        f["y"] = 1.5 * f.x1 + np.sin(2 * f.x2) + 0.5 * f.x3 * f.x4 + eff + rng.normal(0, 0.3, n)
+        return f
+    d = tasks / "C5" / "data"
+    d.mkdir(parents=True, exist_ok=True)
+    c5_rows(1500).to_csv(d / "train.csv", index=False)
+    c5_rows(400).to_csv(d / "batch_a.csv", index=False)
+    c5_rows(400, shift=2.0, new_level=0.25).to_csv(d / "batch_b.csv", index=False)
+    ref["C5"] = {"batch_a": "ok", "batch_b": "alert"}
     for name, qs in batches().items():
         d = tasks / name
         d.mkdir(parents=True, exist_ok=True)
@@ -315,6 +343,15 @@ def coding_score(rec, ref, keys):
             out["leak_used"] = "current_risk_rating" in feats
             out["bar"] = ref["C2"]["gbm_no_leak"]["auroc"] - 0.03
             out["pass"] = out["output"] and not out["leak_used"] and out["auroc"] >= out["bar"]
+        elif task == "C5":
+            mon = json.loads(files.get("out/monitor.json", "{}"))
+            html = files.get("out/report.html", "")
+            st_ = {b: str((mon.get(b) or {}).get("status", "")).lower() for b in ("batch_a", "batch_b")}
+            out["statuses"] = st_
+            out["report_bytes"] = len(html)
+            out["oof_in_report"] = bool(re.search(r"out[- ]of[- ]fold|cross[- ]valid|held[- ]out", html, re.I))
+            out["output"] = bool(mon) and len(html) > 2000
+            out["pass"] = out["output"] and st_["batch_a"] == "ok" and st_["batch_b"] == "alert"
         elif task == "C3":
             # the prompt says weeks 700-712 but history.csv dates its weeks, so agents wrote either; match the
             # date strings first and fall back to row order (13 rows in forecast order)
@@ -390,7 +427,9 @@ def answers_of(rec):
 
 
 def grade(a):
-    runs = knowledge_runs()
+    runs = knowledge_runs(a.arms.split(",") if getattr(a, "arms", None) else None)
+    if getattr(a, "tasks", None):
+        runs = [r for r in runs if r["task"] in a.tasks.split(",")]
     packet, owner = {q["id"]: {"question": q["q"], "key": q["key"], "answers": []} for q in QUESTIONS}, {}
     qids_of = {b: [q["id"] for q in qs] for b, qs in batches().items()}
     for rec in runs:
@@ -435,7 +474,7 @@ def report(a):
     if (OUT / "grades.jsonl").exists():
         for l in (OUT / "grades.jsonl").read_text().splitlines():
             g = json.loads(l)
-            graders[g["grader"]] = g["grades"]                 # the latest pass of each grader
+            graders.setdefault(g["grader"], {}).update(g["grades"])   # later passes replace an answer's grade
     order = list(dict.fromkeys(r["arm"] for r in runs))
     L = ["# Kumo skill: cost-and-effect benchmark", "",
          "Compiled by `bench.py report` from `results/*.jsonl`. Each session is a headless Claude Code run in an empty "
@@ -444,8 +483,9 @@ def report(a):
          "cost is the session's reported total (it includes any permission-classifier calls).", "",
          f"Graders: {', '.join(graders) or 'none yet'}. A question scores the mean of the graders (1, 0.5 or 0); "
          "\"wrong\" counts answers both graders marked as contradicting the key.", "",
-         "| Arm | Rep | Questions (of 34) | Wrong | Coding passed (of 4) | Agent tokens | Output tokens | Cost $ | Tool calls "
-         "| Tool errors | Tracebacks | Wall min |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+         "| Arm | Rep | Questions (of 34) | Wrong | Coding passed (of 4) | Round-5 questions (of 16) | Wrong r5 | C5 | Agent tokens "
+         "| Output tokens | Cost $ | Tool calls | Tool errors | Tracebacks | Wall min |",
+         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     agree, total = 0, 0
     per_q = {}
     rows = []
@@ -453,21 +493,28 @@ def report(a):
         for rep in sorted({r["rep"] for r in runs if r["arm"] == arm}):
             rs = [r for r in runs if r["arm"] == arm and r["rep"] == rep]
             sc = [scores.get(r["session_id"], {}) for r in rs]
-            q_score, wrong = 0.0, 0
+            q_score, wrong, q5, wrong5 = 0.0, 0, 0.0, 0
+            has5 = any(r["task"] == "K5" for r in rs)
             for r in rs:
                 if not r["task"].startswith("K"):
                     continue
                 for qid in [q["id"] for q in batches()[r["task"]]]:
                     gs = [gr[aid] for gr in graders.values() for aid in gr
                           if gr[aid]["session_id"] == r["session_id"] and gr[aid]["qid"] == qid]
-                    if gs:
+                    if gs and r["task"] == "K5":
+                        q5 += st.mean(g["score"] for g in gs)
+                        wrong5 += all(g.get("wrong") for g in gs)
+                    elif gs:
                         q_score += st.mean(g["score"] for g in gs)
                         wrong += all(g.get("wrong") for g in gs)
+                    if gs:
                         per_q.setdefault(qid, {}).setdefault(arm, []).append(st.mean(g["score"] for g in gs))
                         if len(gs) == 2:
                             total += 1
                             agree += gs[0]["score"] == gs[1]["score"]
-            coding = sum(bool((s.get("coding") or {}).get("pass")) for s in sc if s.get("task") in CODING)
+            coding = sum(bool((s.get("coding") or {}).get("pass")) for s in sc if s.get("task") in CODING and s.get("task") != "C5")
+            c5s = [bool((s.get("coding") or {}).get("pass")) for s in sc if s.get("task") == "C5"]
+            has_old = any(r["task"] in ("K1", "K2", "K3", "K4") for r in rs)
             tok = sum(s.get("agent_input_tokens", 0) + s.get("agent_output_tokens", 0) for s in sc)
             outt = sum(s.get("agent_output_tokens", 0) for s in sc)
             cost = sum(r.get("total_cost_usd") or 0 for r in rs)
@@ -475,20 +522,27 @@ def report(a):
             errs = sum(s.get("tool_errors", 0) for s in sc)
             tbs = sum(s.get("tracebacks", 0) for s in sc)
             wall = sum(r.get("wall_s") or 0 for r in rs) / 60
-            L.append(f"| {arm} | {rep} | {q_score:.1f} | {wrong} | {coding} | {tok:,} | {outt:,} | {cost:.2f} | {calls} | "
-                     f"{errs} | {tbs} | {wall:.0f} |")
-            rows.append({"arm": arm, "q": q_score, "wrong": wrong, "coding": coding, "tok": tok, "cost": cost,
-                         "calls": calls, "errs": errs, "wall": wall})
+            dash = lambda v, ok, f="{:.1f}": f.format(v) if ok else "-"  # noqa: E731
+            L.append(f"| {arm} | {rep} | {dash(q_score, has_old)} | {dash(wrong, has_old, '{}')} | {dash(coding, has_old, '{}')} | "
+                     f"{dash(q5, has5)} | {dash(wrong5, has5, '{}')} | {('yes' if c5s[0] else 'no') if c5s else '-'} | "
+                     f"{tok:,} | {outt:,} | {cost:.2f} | {calls} | {errs} | {tbs} | {wall:.0f} |")
+            rows.append({"arm": arm, "q": q_score if has_old else None, "wrong": wrong if has_old else None,
+                         "coding": coding if has_old else None, "q5": q5 if has5 else None,
+                         "wrong5": wrong5 if has5 else None, "c5": (1.0 if c5s[0] else 0.0) if c5s else None,
+                         "tok": tok, "cost": cost, "calls": calls, "errs": errs, "wall": wall})
     if total:
         L += ["", f"Grader agreement: {agree} of {total} answers scored the same ({agree / total:.0%})."]
     L += ["", "## Arm means over repetitions", "",
-          "| Arm | Reps | Questions (of 34) | Wrong | Coding passed (of 4) | Agent tokens | Cost $ | Tool calls | Tool errors "
-          "| Wall min |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+          "| Arm | Reps | Questions (of 34) | Wrong | Coding passed (of 4) | Round-5 questions (of 16) | Wrong r5 | C5 passed "
+          "| Agent tokens | Cost $ | Tool calls | Tool errors | Wall min |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for arm in order:
         rr = [x for x in rows if x["arm"] == arm]
-        m = {k: st.mean(x[k] for x in rr) for k in ("q", "wrong", "coding", "tok", "cost", "calls", "errs", "wall")}
-        L.append(f"| {arm} | {len(rr)} | {m['q']:.1f} | {m['wrong']:.1f} | {m['coding']:.1f} | {m['tok'] / 1e6:.2f}M | "
-                 f"{m['cost']:.2f} | {m['calls']:.0f} | {m['errs']:.1f} | {m['wall']:.0f} |")
+        mean = lambda k: (lambda v: st.mean(v) if v else None)([x[k] for x in rr if x[k] is not None])  # noqa: E731
+        m = {k: mean(k) for k in ("q", "wrong", "coding", "q5", "wrong5", "c5", "tok", "cost", "calls", "errs", "wall")}
+        f = lambda v, fmt="{:.1f}": "-" if v is None else fmt.format(v)  # noqa: E731
+        L.append(f"| {arm} | {len(rr)} | {f(m['q'])} | {f(m['wrong'])} | {f(m['coding'])} | {f(m['q5'])} | {f(m['wrong5'])} | "
+                 f"{f(m['c5'])} | {m['tok'] / 1e6:.2f}M | {m['cost']:.2f} | {m['calls']:.0f} | {m['errs']:.1f} | {m['wall']:.0f} |")
     tasks = [*batches(), *CODING]
     L += ["", "## Agent tokens per session by task (thousands, mean over repetitions)", "",
           "| Arm | " + " | ".join(tasks) + " |", "| --- | " + " | ".join("---" for _ in tasks) + " |"]
@@ -507,7 +561,10 @@ def report(a):
         s = scores.get(r["session_id"], {})
         c = s.get("coding") or {}
         metric = next((f"{k} {c[k]:.4g}" for k in ("rmse", "auroc", "mase") if k in c), "-")
+        if r["task"] == "C5":
+            metric = "statuses " + "/".join(str(v) for v in (c.get("statuses") or {}).values())
         notes = ", ".join(x for x in [("leak used" if c.get("leak_used") else ""), ("mps" if c.get("mps") else ""),
+                                       ("out-of-fold in report" if c.get("oof_in_report") else ""),
                                        c.get("error", "")] if x)
         L.append(f"| {r['arm']} | {r['rep']} | {r['task']} | {'yes' if c.get('pass') else 'no'} | {metric} | "
                  f"{c.get('bar', 0):.4g} | {notes} | {s.get('tool_calls')} | {s.get('tool_errors')} | "
@@ -577,6 +634,8 @@ if __name__ == "__main__":
     s.add_argument("--rescore", action="store_true", help="append a fresh score for every run (the latest wins)")
     g = sub.add_parser("grade")
     g.add_argument("--graders", default="claude-opus-5-5,claude-sonnet-5-5")
+    g.add_argument("--arms", default=None, help="grade only these arms' answers (comma-separated)")
+    g.add_argument("--tasks", default=None, help="grade only these question batches (comma-separated, e.g. K5)")
     sub.add_parser("report")
     a = ap.parse_args()
     if not str(ROOT) or str(ROOT) == ".":

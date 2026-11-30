@@ -4,10 +4,11 @@ An agent skill for **NVIDIA's open structured-data models**. It covers Kumo Tabu
 `structured-data-models` 0.3.0, plus `kumo-relational-client` 1.0.2 for PQL. The skill is built so that every instruction rests on an experiment.
 It tells an agent (or you) which model fits a panel, a classification, a regression or a single time series. It also covers how to explore the
 data step by step, how to tune the few settings that matter, and what the models cannot do. It also ships wrappers whose guards refuse the
-known traps: leaks, positional probability reads, scores without a baseline, and Apple-GPU dtype failures.
+known traps: leaks, positional probability reads, scores without a baseline, queries past the context's range, and Apple-GPU dtype
+failures. After every fit, `tools/report.py` writes an offline report an expert uses to understand, refine and monitor the model.
 
 Every line of the skill ends with the claim it rests on. A claim is verified, refuted or narrowed by experiments on seeded synthetic data,
-and the build drops any line whose claim lost its status. Today that is **48 verified, 7 refuted, 3 mixed and 10 untested** claims. Nine of
+and the build drops any line whose claim lost its status. Today that is **58 verified, 11 refuted, 4 mixed and 10 untested** claims. Nine of
 the untested ones need a NIM server, and one (large against small model size) was inconclusive.
 
 **Open the manual:** [`skills/kumo/manual.html`](skills/kumo/manual.html). Download it and open it in a browser. It holds the whole skill
@@ -46,9 +47,12 @@ which has no wheel for torch 2.15. `skills/kumo/reference/ops.md` has the source
 
 ```python
 import sys; sys.path.insert(0, "skills/kumo/tools")
-import tabular as T
+import tabular as T, report as RP
+fit = T.fit(ctx, feats, "y", task="regression", overrides={"line": "categorical"}, device="mps")
+q = fit.predict(qry)                                      # 999 quantiles, q001..q999
+RP.write(fit, "report.html", query=qry)                   # the post-fit report + report.profile.json
 xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"}, device="mps")
-q = T.regress(xc, yc, xq, seed=0, device="mps")          # 999 quantiles, q001..q999
+q = T.regress(xc, yc, xq, seed=0, device="mps")          # the same model from encoded tables
 p = T.classify(xc, yc, xq, seed=0, device="mps")["1"]    # P(class "1"), read by label
 T.report({"rmse": k}, baseline={"ridge": b}, rows_sha=h, baseline_rows_sha=h)   # refuses a score without a baseline
 ```
@@ -69,13 +73,47 @@ cd skills/kumo/examples
 | `timeseries.py` | one 700-week series with a leading covariate | the history guards; Chronos-2, ETS, seasonal naive and Kumo Forecast settings picked on validation origins and scored once on test (MASE); a Chronos-2 scenario |
 | `tuning.py` | the panel again | validation block, data choices first, model settings second, a 2-standard-error rule, test read once |
 
+## The post-fit report
+
+`report.write(fit, "report.html", query=qry)` reads the fitted model (every wrapper call also leaves it in `fitted.LAST`) and writes one
+offline page with three tabs. Each tab is a row of small cards; a card opens its full panel below the row, one at a time.
+
+- **Understand:**
+  - out-of-fold accuracy against a training-distribution, linear and gradient-boosting baseline on the same folds, with a paired interval;
+  - drivers (the rise in error when a column is shuffled);
+  - effects (partial dependence and one line per row, past the context's range and for unseen categories);
+  - band coverage or calibration;
+  - weak segments, residuals, and the query rows against the context.
+  - For forecasts: a rolling-origin backtest against seasonal naive and ETS, and band coverage by step.
+- **Refine:**
+  - what the model sees, read from the fitted recipe: dropped columns, category codes, the transform and sign flips per estimator;
+  - a context-size curve, and seed and estimator noise floors;
+  - every setting with this skill's evidence;
+  - next steps computed from the numbers on the page.
+- **Monitor:**
+  - a baseline profile saved beside the page;
+  - checks of later batches: PSI thresholds simulated for the batch size, range and unseen-level tests, golden-row replay, and scores with intervals;
+  - the guards that ran, the exact weights (repo, revision, resolved commit, sha256) and provenance.
+
+Its out-of-fold MAE was within 4 percent of the error on fresh rows; scoring the context rows read 12 percent too good. On clean batches
+the monitor alerted on 1.5 percent of 100-row batches, where the usual PSI > 0.1 rule alerted on 88 percent. The examples write their
+reports to `skills/kumo/examples/output/`:
+
+![The regression example's report](skills/kumo/examples/output/regression_report.png)
+
 ## What the experiments found
 
 These are the lessons that change what you do. The numbers come from 10 seeds per experiment, and each one is in
 `skills/kumo/reference/explore.md` and `tune.md` with its claim.
 
-- **Panels.** Pooled Kumo Tabular beat a linear ridge in 19 of 20 seeds. It did not beat a ridge given the true nonlinearity, and on fresh
-  seeds it missed badly in 3 of 10. Always fit the strong baseline too.
+- **Panels.** Pooled Kumo Tabular beat a pooled ridge (one slope for every line) in 19 of 20 seeds. It did not beat a ridge given the true
+  nonlinearity, and on fresh seeds it missed badly in 3 of 10. A reviewer's recomputation found a per-line linear model with the kink ahead
+  in 14 of 20 panels. Always fit the strong baseline too.
+- **Past the context's range the response fades.** A linear driver kept 97 percent of its true effect 1 SD past the context maximum, 66
+  percent at 2 SD and 31 percent at 4 SD. So stress scenarios beyond history are understated, and the wrappers refuse them unless you say why.
+- **One estimator runs only the identity transform.** With 3 of 400 values of a driver at 1e6, RMSE was 2.08 with 1 estimator against
+  0.72 with 4.
+- **Sensitivity sizes.** Sign checks got the direction right on every seed, but slopes were off by 11 to 306 percent.
 - **The data matters more than the settings.** Context length moved the RMSE from 0.0368 (last 10 quarters) to 0.0281 (all 84 quarters).
   Model size and the number of estimators each moved it by about 2 percent or less.
 - **Tuning.** Picking size and estimators on a validation block did not beat the defaults: better in 4 of 10 panels, worse in 4. On one seed
@@ -85,7 +123,7 @@ These are the lessons that change what you do. The numbers come from 10 seeds pe
   - Duplicating positive rows to rebalance cut AUROC to 0.661, and the mean probability fell from 0.084 to 0.004.
   - A planted undated column inflated AUROC to 0.854; the guard catches it.
 - **Linked tables.** Flat Kumo Tabular on as-of features beat in-process Kumo Relational: AUROC 0.760 against 0.704.
-- **One long series.** Chronos-2 without covariates had the lowest MASE on every seed: mean 0.80 against 0.95
+- **One long series.** Chronos-2 without covariates had the lowest MASE on the 8-origin mean of every seed: mean 0.80 against 0.95
   for ETS, 1.17 for a seasonal-naive forecast and 1.68 for Kumo Forecast. So the skill routes a single series
   to Chronos-2, next to both baselines.
   - Kumo Forecast lost to both baselines; it returns points only and ignores future covariates.
@@ -93,7 +131,13 @@ These are the lessons that change what you do. The numbers come from 10 seeds pe
   - A past covariate with no future path still helped when it led the series: shifted by the lead found on the
     history (`forecast.chronos2_lead()`), backlog cut Chronos-2's mean MASE from 0.80 to 0.68 (9 of 10 seeds);
     an unrelated covariate was gated out on 9 of 10 seeds.
-- **Apple silicon.** Kumo Tabular on `device="mps"` matches CPU and runs several times faster. Kumo Forecast is CPU-only, because `sdm`
+  - A covariate that only shares the calendar (a quarter-end spike) passed the correlation gate at every origin and cost 0.039 MASE.
+    The tool now also validates the covariate on the last 3 origins of the history, which left it out.
+  - Plugging in the covariate's median forecast as known left 58 percent of actuals inside a 90 percent band after the lead.
+    Mixing over the covariate's quantile paths held 80 percent; Chronos-2 alone held 86.
+  - Kumo Forecast turns a missing value into 0: one gap moved its forecast by 4 to 7 percent of the level (Chronos-2: 0.2 percent).
+- **Apple silicon.** Kumo Tabular on `device="mps"` matches CPU's RMSE within 1 percent (single-row medians differ by up to 0.004) and runs
+  about 10 times faster. Kumo Forecast is CPU-only, because `sdm`
   casts to float64 inside it. Float64 columns must be cast to float32. The relational model needs `PYTORCH_ENABLE_MPS_FALLBACK=1`.
 
 ## Does the skill save tokens? The cost-and-effect benchmark

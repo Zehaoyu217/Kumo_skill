@@ -31,3 +31,26 @@ by two or more reviewers. Disposition: **fix** (code or wording), **test** (new 
 | 21 | No monitoring layer; a Fit cannot be saved | monitor | fix (report.py profile + monitor, fitted.save/load) |
 | 22 | Empty duplicated "## Upstream documentation, untested" headings on every page | refine | fix (build.py) |
 | 23 | `Probabilities.labels` keeps "1.0"; `created` is naive local time; K0-10 cited but missing | refine, monitor | fix |
+
+## Outcomes (2026-11-30, commit 3fe5b82 and after)
+
+Every new claim was written, with its pass rule, before its experiment ran; the verdicts are promote.py's.
+
+| # | What was done | Evidence and verdict |
+| --- | --- | --- |
+| 1 | `chronos2_lead` mixes y over 10 quantile paths of the covariate (default) | K1-22 r2 / K1-29: 90% coverage after the lead 0.58 (plug-in) to 0.80 (0.72 to 0.84 on fresh seeds); fc-lead-bands verified; Chronos-2 alone 0.86 (fc-chronos2-bands verified) |
+| 2 | `feature_range` guard on predict (25% of rows) and scenario (any row); report shift panel | K1-23: 97% / 66% / 31% of a true effect at 1 / 2 / 4 SD past the max; the "under half at 2 SD" claim failed, tab-range-cap mixed |
+| 3 | Removing the calendar profile was tried and failed; `chronos2_lead` now validates on the last 3 origins | K1-22 r2: fc-lead-calendar-gated refuted (used at every origin, +0.039 MASE); K1-29 fresh seeds: fc-lead-validated verified (+0.013, used at 29%), true lead still wins (0.63 vs 0.69) |
+| 4 | `seeded` guard for regression; report seed band | K1-24: single rows move 4 to 14% of RMSE; "more than 10% on every seed" failed, tab-seed-moves-rows refuted (a small effect) |
+| 5 | Reference states it; report flags extreme values and suggests 4 estimators | K1-28: RMSE 2.08 (1 estimator) vs 0.72 (4); tab-estimators-outliers verified |
+| 6 | Scope wording on "all history"; report context-size curve | reviewer probe quoted as untested |
+| 8 | "safe" removed; unseen = missing stated from source; report Effects panel shows it per fit | source read |
+| 9 | Report Identity panel: repo, revision (tag flagged), resolved commit, sha256, parameters | K0-10 renders |
+| 10, 17 | Slope sizes, size advice, Chronos-2 effect range, MPS per-row differences corrected from the records | K1-04, K1-08, K1-14, K0-06 records |
+| 12 | `forecast_nan` guard | K1-25: 4 to 7% of the level (Chronos-2 0.2%); "more than 5% on every seed" failed, fc-nan-zero refuted (7 of 10) |
+| 13, 14, 20 | Baseline, relational and cross_channel wording narrowed | K1-01/K1-15/K1-13 records; reviewer recomputations quoted as untested |
+| 18 | One frame fingerprint; `baseline_present` needs both fingerprints | unit tests (K0-07 r11) |
+| 21 | `tools/report.py` (report + monitor), `fitted.save/load` | K0-10 (api-fit-predict, rep-renders), K1-26 r2 (mon-psi-null, -detects, -naive-noisy), K1-27 (rep-oof-honest; rep-insample-optimistic refuted: 12% optimistic, not 20%) |
+| 22, 23 | One "untested" heading per page; `Probabilities.labels`; UTC times | build, tests |
+
+Left for later: a placebo band for `sign_check` (finding 10), a per-entity linear baseline arm for the panel claims (13), relational settings sweeps (14), the duplicate-row probe (15), multiplicity control in promote.py (16), the time-series pick rule (19), and rerunning the classification claims at the wrapper defaults (7).

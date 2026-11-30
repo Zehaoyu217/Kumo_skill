@@ -313,7 +313,7 @@
   <script>
     (() => DP.detail(document.currentScript.closest('section'), DP.read('data-accuracy'), DP.read('data-gaps'), (box, d) => {
       const met = d.primary, hb = d.higher_better, names = Object.keys(d.overall), lab = met === 'log_loss' ? 'log loss' : met.toUpperCase();
-      DP.head(box, 'Accuracy on held-out rows', `Every score comes from refits on ${d.how}: an in-context model is never scored on rows it was shown. The baselines were fitted on the same folds. ${hb ? 'Higher' : 'Lower'} is better.`);
+      DP.head(box, 'Accuracy on held-out rows', `Every score comes from refits on held-out folds (${d.how}): an in-context model is never scored on rows it was shown. The baselines were fitted on the same folds. ${hb ? 'Higher' : 'Lower'} is better.`);
       box.append(DP.rows({ labels: names, v: names.map(n => d.overall[n][met]), pts: names.map(n => d.folds.map(f => (f.models[n] || {})[met])),
         clsf: i => names[i] === 'Kumo' ? 'dot' : 'dot-grey', bold: i => names[i] === 'Kumo', xl: `${lab}: all held-out rows (large dot) and each fold (small dots)`, zero: false, lw: 180 }));
       if (d.paired.length) {
@@ -543,7 +543,7 @@
         { key: 'what', label: 'What the model does with it', fmt: (v, r) => r.dropped ? 'dropped: constant in the context' :
           r.stype === 'categorical' ? `codes 0..${(r.levels || r.unique) - 1} in alphabetical order; missing and unseen both become −1` + (r.count_column ? '; plus a log-count column (50+ levels)' : '') :
           r.clip ? `standardised (mean ${DP.sig(r.clip.mean)}, SD ${DP.sig(r.clip.sd)}); values past about ${DP.sig(r.clip.lo)} to ${DP.sig(r.clip.hi)} are log-compressed` : 'standardised' },
-        { key: 'flags', label: 'Check', fmt: (v, r) => [r.extreme ? `${r.extreme} extreme values` : '', r.few_values ? 'few values: a code?' : '', r.unique_per_row ? 'unique per row' : ''].filter(Boolean).join('; '),
+        { key: 'flags', label: 'Check', fmt: (v, r) => [r.extreme ? `${r.extreme} extreme value${r.extreme === 1 ? '' : 's'}` : '', r.few_values ? 'few values: a code?' : '', r.unique_per_row ? 'unique per row' : ''].filter(Boolean).join('; '),
           cls: (v, r) => r.extreme || r.unique_per_row ? 'hot' : null }], d.columns));
       box.append(DP.para(`Processed width ${d.processed_width} columns (the recipe keeps the first ${d.select_cap} after a per-estimator shuffle).`));
       if (d.final_columns.length) box.append(DP.h('details', {}, DP.h('summary', { text: 'Column order per estimator (after the shuffle)' }), ...d.final_columns.map((cols, i) => DP.h('p', { class: 'small' }, `${i + 1}: `, cols.join(', ')))));
