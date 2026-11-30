@@ -159,6 +159,9 @@ def fit(ctx: pd.DataFrame, feats: list[str], target: str, *, task: str, override
     f._refit = lambda rows, **kw: fit(rows, feats, target, task=task, overrides=overrides, size=size,
                                       num_estimators=kw.get("num_estimators", num_estimators),
                                       seed=kw.get("seed", seed), device=device, allow=allow)
+    f.call = {"module": "tabular", "fn": "fit", "args": [data, list(feats), target],
+              "kwargs": dict(task=task, overrides=overrides, size=size, num_estimators=num_estimators, seed=seed,
+                             device=str(device), allow=allow)}
     return FT.keep(f)
 
 
@@ -178,6 +181,12 @@ def _tensor_fit(task, m, cache, secs, xc, yc, xq, out, settings, start, allow=No
         device = settings["device"]
         f._predict = lambda rows, **kw: _predict_cache(f, _encode(rows[f.features].reset_index(drop=True),
                                                                   st, device), kw.get("allow", allow))
+        over = {c: str(s) for c, s in st.items()}                 # the same encoding when refit from frames
+        kwargs = dict(task=task, overrides=over, size=settings["size"], num_estimators=settings["num_estimators"],
+                      seed=settings["seed"], device=device, allow=allow)
+        f._refit = lambda rows, **kw: fit(rows, f.features, target, **{**kwargs, **{k: v for k, v in kw.items()
+                                                                                    if k in ("seed", "num_estimators")}})
+        f.call = {"module": "tabular", "fn": "fit", "args": [ctx, list(f.features), target], "kwargs": kwargs}
     return FT.keep(f)
 
 

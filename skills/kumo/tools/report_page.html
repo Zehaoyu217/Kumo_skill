@@ -1,0 +1,746 @@
+<!doctype html>
+<!-- what: Kumo post-fit report: understand, refine and monitor one fitted model (filled by tools/report.py) | for: the expert who owns the model -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style id="base">
+  :root {
+    --paper: #ffffff; --ink: #1c2430; --muted: #5b6471; --faint: #9aa1ab; --tint: #f3f4f6; --tint-2: #eaecef;
+    --rule: #e3e6ea; --navy: #1f3d63; --navy-2: #3f6189; --navy-tint: #e7edf5; --orange: #b85a1c; --orange-tint: #f7ebe2;
+    --ice: #b7bec8; --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --w: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body { margin: 0 auto; max-width: var(--w); padding: 40px 32px 80px; color: var(--ink); font: 15px/1.55 var(--sans);
+    font-variant-numeric: tabular-nums; }
+  body:not([data-tab="understand"]) [data-tab="understand"],
+  body:not([data-tab="refine"]) [data-tab="refine"],
+  body:not([data-tab="monitor"]) [data-tab="monitor"] { display: none; }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.005em; margin: 0; }
+  h2 { font-size: 23px; line-height: 1.25; }
+  h3 { font-size: 16.5px; margin: 26px 0 8px; }
+  p { margin: 0 0 10px; }
+  a { color: var(--navy); }
+  code, pre { font-family: var(--mono); font-size: 12.5px; }
+  pre { background: var(--tint); padding: 12px 14px; border-radius: 8px; overflow-x: auto; line-height: 1.45; }
+  .lede { color: var(--muted); max-width: 74ch; margin: 6px 0 18px; }
+  .note { color: var(--muted); font-size: 13px; max-width: 80ch; }
+  .note.err { color: var(--orange); }
+  .small { font-size: 12.5px; color: var(--muted); }
+  .num { text-align: right; }
+  .tone-good { color: var(--navy); }
+  .tone-bad { color: var(--orange); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--tint-2); font-size: 11.5px; margin: 0 4px 4px 0;
+    color: var(--muted); white-space: nowrap; }
+  .chip.navy { background: var(--navy-tint); color: var(--navy); }
+  .chip.orange { background: var(--orange-tint); color: var(--orange); }
+  table.t { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 6px 0 14px; }
+  table.t th { text-align: left; font-weight: 600; color: var(--muted); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 6px 10px 6px 0; vertical-align: bottom; }
+  table.t td { padding: 6px 10px 6px 0; vertical-align: top; }
+  table.t td.num, table.t th.num { text-align: right; }
+  table.t td.hot { background: var(--orange-tint); }
+  table.t td.cool { background: var(--navy-tint); }
+  .cardrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 10px; margin: 0 0 6px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px 36px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px 28px; align-items: start; }
+  .kv { display: grid; grid-template-columns: 200px 1fr; gap: 4px 16px; font-size: 13.5px; margin: 4px 0 14px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+  svg.chart text { font: 11px var(--sans); fill: var(--muted); }
+  svg.chart .ttl { font: 600 12.5px var(--sans); fill: var(--ink); }
+  svg.chart .axis { stroke: var(--faint); stroke-width: 1; fill: none; }
+  svg.chart .ref { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+  svg.chart .navy { stroke: var(--navy); fill: none; stroke-width: 1.9; }
+  svg.chart .grey { stroke: #7c8591; fill: none; stroke-width: 1.4; }
+  svg.chart .ice { stroke: var(--ice); fill: none; stroke-width: 0.8; opacity: 0.6; }
+  svg.chart .band { fill: var(--navy); opacity: 0.12; stroke: none; }
+  svg.chart .band2 { fill: var(--navy); opacity: 0.22; stroke: none; }
+  svg.chart .shade { fill: var(--tint-2); opacity: 0.8; stroke: none; }
+  svg.chart .dot { fill: var(--navy); stroke: none; }
+  svg.chart .dot-grey { fill: #8d96a2; stroke: none; }
+  svg.chart .dot-light { fill: var(--ice); stroke: none; }
+  svg.chart .dot-orange { fill: var(--orange); stroke: none; }
+  svg.chart .bar { fill: var(--navy); }
+  svg.chart .bar-grey { fill: var(--ice); }
+  svg.chart .bar-orange { fill: var(--orange); }
+  svg.chart .whisk { stroke: var(--ink); stroke-width: 1; opacity: 0.55; }
+  svg.chart .orange { stroke: var(--orange); fill: none; stroke-width: 1.9; }
+  .detail { display: grid; grid-template-rows: 0fr; opacity: 0; margin: 0; transition: grid-template-rows 340ms ease, opacity 240ms ease, margin 340ms ease; }
+  .detail > .inner { overflow: hidden; min-height: 0; }
+  .detail.open { grid-template-rows: 1fr; opacity: 1; margin: 10px 0 44px; }
+  .detail > .inner > .pad { padding: 22px 2px 6px; }
+  .more { background: none; border: 0; color: var(--navy); font: inherit; font-size: 13px; cursor: pointer; padding: 2px 0; }
+  details > summary { cursor: pointer; color: var(--navy); font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { .detail { transition: none; } }
+  @media (max-width: 720px) { body { padding: 24px 16px 60px; } .kv { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+<script id="lib">
+  const DP = {
+    read(id) { const el = document.getElementById(id); if (!el) return null; try { return JSON.parse(el.textContent); } catch (e) { return null; } },
+    h(tag, attrs = {}, ...kids) {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === 'text') el.textContent = v; else if (k === 'html') el.innerHTML = v; else if (k.startsWith('on')) el[k] = v; else el.setAttribute(k, v);
+      }
+      kids.flat().forEach(k => k != null && el.append(k.nodeType ? k : document.createTextNode(String(k))));
+      return el;
+    },
+    s(tag, attrs = {}, text) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) if (v != null) el.setAttribute(k, v);
+      if (text != null) el.textContent = text;
+      return el;
+    },
+    sig(x, d = 3) {
+      if (x == null || !isFinite(x)) return '–';
+      const a = Math.abs(x); if (a === 0) return '0';
+      if (a >= 1e5 || a < 1e-3) return Number(x).toExponential(d - 1);
+      return Number(Number(x).toPrecision(d)).toLocaleString('en-US', { maximumFractionDigits: 8 });
+    },
+    pct(x, d = 0) { return x == null || !isFinite(x) ? '–' : (100 * x).toFixed(d) + '%'; },
+    esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); },
+    table(cols, rows, opt = {}) {
+      const t = DP.h('table', { class: 't' }), hr = t.createTHead().insertRow(), tb = t.createTBody();
+      cols.forEach(c => hr.append(DP.h('th', { class: c.num ? 'num' : null, scope: 'col', text: c.label })));
+      rows.forEach(r => { const tr = tb.insertRow(); cols.forEach(c => {
+        const v = r[c.key], td = tr.insertCell(); if (c.num) td.className = 'num';
+        const out = c.fmt ? c.fmt(v, r) : (v == null ? '–' : v);
+        if (out && out.nodeType) td.append(out); else td.textContent = out;
+        if (c.cls) { const k = c.cls(v, r); if (k) td.classList.add(k); } }); });
+      return t;
+    },
+    chip(text, tone) { return DP.h('span', { class: 'chip' + (tone ? ' ' + tone : ''), text }); },
+    para(text, cls = 'note') { return DP.h('p', { class: cls, text }); },
+    head(box, title, lede) { box.append(DP.h('h2', { text: title })); if (lede) box.append(DP.h('p', { class: 'lede', text: lede })); },
+    ticks(a, b, n = 5) {
+      if (!(b > a)) return [a];
+      const raw = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+      const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p, out = [];
+      for (let v = Math.ceil(a / step - 1e-9) * step; v <= b + step * 1e-9; v += step) out.push(+v.toFixed(12));
+      return out;
+    },
+    ext(arrs, pad = 0.04, zero = false) {
+      let lo = Infinity, hi = -Infinity;
+      arrs.flat(2).forEach(v => { if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+      if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      if (!isFinite(lo)) return [0, 1];
+      if (lo === hi) { lo -= 0.5; hi += 0.5; }
+      const p = (hi - lo) * pad; return [lo - p, hi + p];
+    },
+    dateTicks(a, b) {
+      const out = [], span = b - a, d = new Date(a), y0 = d.getUTCFullYear();
+      if (span > 2.5 * 365 * 864e5) { const step = Math.max(1, Math.round(span / (365.25 * 864e5) / 6)); for (let y = y0; ; y += step) { const t = Date.UTC(y, 0, 1); if (t > b) break; if (t >= a) out.push(t); } }
+      else if (span > 100 * 864e5) { const months = span / (30.4 * 864e5), step = [1, 2, 3, 6, 12].find(s => months / s <= 7) || 12;
+        for (let k = 0; ; k++) { const t = Date.UTC(y0, d.getUTCMonth() + k, 1); if (t > b) break; if (t >= a && (new Date(t).getUTCMonth()) % step === 0) out.push(t); } }
+      return out.length >= 2 ? out : null;
+    },
+    dateFmt(ms, span) { const d = new Date(ms); const y = d.getUTCFullYear(), m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      return span > 3 * 365 * 864e5 ? String(y) : span > 120 * 864e5 ? `${y}-${m}` : `${y}-${m}-${String(d.getUTCDate()).padStart(2, '0')}`; },
+    // A numeric chart: layers of lines, areas, dots, bars and rules on linear axes with range-frame axis lines.
+    chart(spec) {
+      const W = spec.w || 720, H = spec.h || 280, m = Object.assign({ t: 18, r: 16, b: 32, l: 54 }, spec.m || {});
+      const svg = DP.s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': spec.label || spec.title || 'chart' });
+      const xv = [], yv = [];
+      spec.layers.forEach(L => {
+        if (L.x) xv.push(L.x); if (L.x0) xv.push(L.x0); if (L.x1) xv.push(L.x1); if (L.ys) yv.push(L.ys);
+        if (L.y) yv.push(L.y); if (L.lo) yv.push(L.lo); if (L.hi) yv.push(L.hi); if (L.y0) yv.push(L.y0); if (L.y1) yv.push(L.y1);
+        if (L.type === 'rule' && L.at != null) (L.axis === 'x' ? xv : yv).push([L.at]);
+      });
+      const [x0, x1] = spec.xd || DP.ext(xv, 0.02, spec.xzero), [y0, y1] = spec.yd || DP.ext(yv, 0.06, spec.yzero);
+      const sx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), sy = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+      const cid = 'c' + Math.random().toString(36).slice(2, 9), clip = DP.s('clipPath', { id: cid });
+      clip.append(DP.s('rect', { x: m.l - 4, y: m.t - 4, width: W - m.l - m.r + 8, height: H - m.t - m.b + 8 })); svg.append(clip);
+      const plot = DP.s('g', { 'clip-path': `url(#${cid})` }); svg.append(plot);
+      const P = (xs, ys) => xs.map((x, i) => (x == null || ys[i] == null || !isFinite(ys[i])) ? null : `${sx(x).toFixed(1)},${sy(ys[i]).toFixed(1)}`);
+      const path = pts => { let d = '', pen = false; pts.forEach(p => { if (p == null) { pen = false; return; } d += (pen ? 'L' : 'M') + p; pen = true; }); return d; };
+      for (const L of spec.layers) {
+        const c = L.cls, svg = plot;
+        if (L.type === 'shade') svg.append(DP.s('rect', { x: sx(L.from), y: m.t, width: Math.max(0, sx(L.to) - sx(L.from)), height: H - m.t - m.b, class: c || 'shade' }));
+        else if (L.type === 'area') { const top = P(L.x, L.hi).filter(Boolean), bot = P(L.x, L.lo).filter(Boolean).reverse(); if (top.length) svg.append(DP.s('path', { d: 'M' + top.join('L') + 'L' + bot.join('L') + 'Z', class: c || 'band' })); }
+        else if (L.type === 'line') svg.append(DP.s('path', { d: path(P(L.x, L.y)), class: c || 'navy', 'stroke-dasharray': L.dash ? '4 3' : null }));
+        else if (L.type === 'lines') L.ys.forEach(ys => svg.append(DP.s('path', { d: path(P(L.x, ys)), class: c || 'ice' })));
+        else if (L.type === 'dots') L.x.forEach((x, i) => { const y = L.y[i]; if (x == null || y == null) return; const e = DP.s('circle', { cx: sx(x), cy: sy(y), r: L.r || 3, class: (L.clsf ? L.clsf(i) : c) || 'dot' }); if (L.tip) e.append(DP.s('title', {}, L.tip(i))); svg.append(e); });
+        else if (L.type === 'vbars') L.x0.forEach((a, i) => { const b = L.x1[i], v = L.y[i]; svg.append(DP.s('rect', { x: sx(a) + 0.5, y: sy(Math.max(v, 0)), width: Math.max(0.5, sx(b) - sx(a) - 1), height: Math.abs(sy(v) - sy(0)), class: (L.clsf ? L.clsf(i) : c) || 'bar-grey' })); });
+        else if (L.type === 'whisk') L.x.forEach((x, i) => { if (L.lo[i] == null) return; svg.append(DP.s('line', { x1: sx(x), x2: sx(x), y1: sy(L.lo[i]), y2: sy(L.hi[i]), class: c || 'whisk' })); });
+        else if (L.type === 'rule') { if (L.axis === 'x') svg.append(DP.s('line', { x1: sx(L.at), x2: sx(L.at), y1: m.t, y2: H - m.b, class: c || 'ref' })); else svg.append(DP.s('line', { x1: m.l, x2: W - m.r, y1: sy(L.at), y2: sy(L.at), class: c || 'ref' })); if (L.label) svg.append(DP.s('text', { x: L.axis === 'x' ? sx(L.at) + 4 : W - m.r, y: L.axis === 'x' ? m.t + 10 : sy(L.at) - 4, 'text-anchor': L.axis === 'x' ? 'start' : 'end' }, L.label)); }
+        else if (L.type === 'diag') { const a = Math.max(x0, y0), b = Math.min(x1, y1); svg.append(DP.s('line', { x1: sx(a), y1: sy(a), x2: sx(b), y2: sy(b), class: 'ref' })); }
+        else if (L.type === 'rug') L.x.forEach(x => svg.append(DP.s('line', { x1: sx(x), x2: sx(x), y1: H - m.b, y2: H - m.b - 5, class: 'axis' })));
+        else if (L.type === 'text') svg.append(DP.s('text', { x: sx(L.x), y: sy(L.y), 'text-anchor': L.anchor || 'start', class: c || null }, L.text));
+      }
+      const xt = spec.xticks || (spec.dates && DP.dateTicks(x0, x1)) || DP.ticks(x0, x1, spec.nx || 6).filter(v => v >= x0 && v <= x1), yt = DP.ticks(y0, y1, spec.ny || 5).filter(v => v >= y0 && v <= y1);
+      const xf = spec.xfmt || (spec.dates ? (v => DP.dateFmt(v, x1 - x0)) : DP.sig), yf = spec.yfmt || DP.sig;
+      if (xt.length) svg.append(DP.s('line', { x1: sx(xt[0]), x2: sx(xt[xt.length - 1]), y1: H - m.b + 6, y2: H - m.b + 6, class: 'axis' }));
+      if (yt.length) svg.append(DP.s('line', { x1: m.l - 6, x2: m.l - 6, y1: sy(yt[0]), y2: sy(yt[yt.length - 1]), class: 'axis' }));
+      xt.forEach(v => svg.append(DP.s('text', { x: sx(v), y: H - m.b + 19, 'text-anchor': 'middle' }, xf(v))));
+      yt.forEach(v => svg.append(DP.s('text', { x: m.l - 10, y: sy(v) + 3.5, 'text-anchor': 'end' }, yf(v))));
+      if (spec.xl) svg.append(DP.s('text', { x: W - m.r, y: H - 2, 'text-anchor': 'end' }, spec.xl));
+      if (spec.yl) svg.append(DP.s('text', { x: m.l - 6, y: m.t - 6, 'text-anchor': 'start' }, spec.yl));
+      if (spec.title) svg.append(DP.s('text', { x: 0, y: 12, class: 'ttl' }, spec.title));
+      return svg;
+    },
+    // Horizontal bars or dots per labelled row (importance, model scores).
+    rows(spec) {
+      const n = spec.labels.length, rh = spec.rh || 26, W = spec.w || 720, m = Object.assign({ t: 22, r: 24, b: 30, l: spec.lw || 170 }, spec.m || {});
+      const H = m.t + m.b + n * rh, svg = DP.s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': spec.title || 'chart' });
+      const [x0, x1] = spec.xd || DP.ext([spec.v, spec.lo || [], spec.hi || [], spec.pts || [], (spec.rules || []).map(r => r.at), spec.extra || []], 0.04, spec.zero !== false);
+      const sx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), cy = i => m.t + i * rh + rh / 2;
+      spec.labels.forEach((lab, i) => svg.append(DP.s('text', { x: m.l - 12, y: cy(i) + 4, 'text-anchor': 'end', class: spec.bold && spec.bold(i) ? 'ttl' : null }, lab)));
+      if (x0 < 0 && x1 > 0) svg.append(DP.s('line', { x1: sx(0), x2: sx(0), y1: m.t - 4, y2: H - m.b + 2, class: 'axis' }));
+      (spec.rules || []).forEach(r => svg.append(DP.s('line', { x1: sx(r.at), x2: sx(r.at), y1: m.t - 4, y2: H - m.b + 2, class: 'ref' })));
+      spec.v.forEach((v, i) => {
+        if (v == null) return;
+        if (spec.bars) { const a = sx(Math.min(0, v)), b = sx(Math.max(0, v)); svg.append(DP.s('rect', { x: a, y: cy(i) - rh * 0.3, width: Math.max(1, b - a), height: rh * 0.6, class: spec.clsf ? spec.clsf(i) : 'bar' })); }
+        if (spec.lo && spec.lo[i] != null) svg.append(DP.s('line', { x1: sx(spec.lo[i]), x2: sx(spec.hi[i]), y1: cy(i), y2: cy(i), class: 'whisk' }));
+        (spec.pts ? spec.pts[i] || [] : []).forEach(p => p != null && svg.append(DP.s('circle', { cx: sx(p), cy: cy(i), r: 2.6, class: 'dot-light' })));
+        if (!spec.bars) { const e = DP.s('circle', { cx: sx(v), cy: cy(i), r: 4.6, class: spec.clsf ? spec.clsf(i) : 'dot' }); svg.append(e); }
+        if (spec.tag) svg.append(DP.s('text', { x: W - m.r + 20, y: cy(i) + 4, 'text-anchor': 'end' }, spec.tag(i)));
+      });
+      const xt = DP.ticks(x0, x1, 6).filter(v => v >= x0 && v <= x1);
+      if (xt.length) svg.append(DP.s('line', { x1: sx(xt[0]), x2: sx(xt[xt.length - 1]), y1: H - m.b + 8, y2: H - m.b + 8, class: 'axis' }));
+      xt.forEach(v => svg.append(DP.s('text', { x: sx(v), y: H - m.b + 21, 'text-anchor': 'middle' }, (spec.xfmt || DP.sig)(v))));
+      if (spec.xl) svg.append(DP.s('text', { x: W - m.r, y: 12, 'text-anchor': 'end' }, spec.xl));
+      return svg;
+    },
+    // One panel per section: opens when its card is chosen, renders its data once, one panel open per tab.
+    detail(el, data, gaps, render) {
+      if (!el) return; const key = el.id.replace(/^d-/, '');
+      const inner = el.querySelector('.pad'); let done = false;
+      document.addEventListener('dp:open', e => {
+        if (e.detail.tab !== el.dataset.tab) return;
+        const open = e.detail.id === key;
+        if (open && !done) {
+          done = true; const g = (gaps || []).find(x => x.section === key);
+          if (data == null) inner.append(DP.para('Not computed: ' + (g ? g.reason : 'no data for this section.')));
+          else try { render(inner, data); } catch (err) { inner.append(DP.para('This panel failed to draw: ' + err.message, 'note err')); console.error(err); }
+        }
+        el.classList.toggle('open', open); el.setAttribute('aria-hidden', String(!open));
+        if (open && e.detail.scroll) setTimeout(() => { const r = el.getBoundingClientRect(); if (r.top > innerHeight * 0.7) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 360);
+      });
+    },
+  };
+</script>
+</head>
+<body data-tab="understand">
+<header id="masthead">
+  <style>
+    #masthead { margin: 0 0 30px; }
+    #masthead .kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+    #masthead h1 { font-size: 34px; line-height: 1.15; }
+    #masthead .sub { color: var(--muted); margin: 8px 0 22px; font-size: 13.5px; }
+    #masthead nav { display: flex; gap: 6px; }
+    #masthead nav button { font: 500 14px var(--sans); color: var(--muted); background: none; border: 0; padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+    #masthead nav button:hover { background: var(--tint); }
+    #masthead nav button[aria-selected="true"] { background: var(--navy-tint); color: var(--navy); }
+  </style>
+  <p class="kicker">Kumo model report</p>
+  <h1>{{TITLE}}</h1>
+  <p class="sub">{{SUBTITLE}}</p>
+  <nav role="tablist" aria-label="Report sections">
+    <button role="tab" data-v="understand" aria-selected="true">Understand</button>
+    <button role="tab" data-v="refine" aria-selected="false">Refine</button>
+    <button role="tab" data-v="monitor" aria-selected="false">Monitor</button>
+  </nav>
+  <script>
+    (() => {
+      const nav = document.querySelector('#masthead nav');
+      const set = t => { document.body.dataset.tab = t; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === t)));
+        if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t); document.dispatchEvent(new CustomEvent('dp:tab', { detail: { tab: t } })); };
+      nav.addEventListener('click', e => { const b = e.target.closest('button'); if (b) set(b.dataset.v); });
+      const h = location.hash.slice(1); if (['understand', 'refine', 'monitor'].includes(h)) set(h);
+    })();
+  </script>
+</header>
+<!-- {{ISLANDS}} -->
+<section id="headline" data-tab="understand">
+  <style>
+    #headline { margin: 0 0 30px; }
+    #headline .say { font: 19px/1.5 var(--serif); max-width: 68ch; margin: 0 0 22px; }
+    #headline .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 28px; }
+    #headline .k .v { font: 600 30px/1.1 var(--serif); }
+    #headline .k .l { font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+    #headline .k .n { font-size: 12.5px; color: var(--faint); }
+  </style>
+  <p class="say"></p>
+  <div class="kpis"></div>
+  <script>
+    (() => {
+      const d = DP.read('data-headline'); if (!d) return;
+      document.querySelector('#headline .say').textContent = d.text;
+      const box = document.querySelector('#headline .kpis');
+      (d.kpis || []).forEach(k => box.append(DP.h('div', { class: 'k' }, DP.h('div', { class: 'v', text: k.value }), DP.h('div', { class: 'l', text: k.label }), DP.h('div', { class: 'n', text: k.note || '' }))));
+    })();
+  </script>
+</section>
+<section id="cards">
+  <style>
+    #cards button { text-align: left; font: inherit; color: inherit; border: 0; background: var(--tint); border-radius: 12px; padding: 12px 14px 13px; cursor: pointer;
+      transition: background 160ms ease, transform 160ms ease; min-height: 104px; }
+    #cards button:hover { background: var(--tint-2); transform: translateY(-1px); }
+    #cards button[aria-expanded="true"] { background: var(--navy-tint); }
+    #cards .t { font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+    #cards .v { font: 600 18px/1.25 var(--serif); margin: 7px 0 4px; overflow-wrap: anywhere; }
+    #cards button[data-tone="bad"] .v { color: var(--orange); }
+    #cards button[data-tone="good"] .v { color: var(--navy); }
+    #cards .r { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+  </style>
+  <div class="row cardrow" data-tab="understand"></div>
+  <div class="row cardrow" data-tab="refine"></div>
+  <div class="row cardrow" data-tab="monitor"></div>
+  <script>
+    (() => {
+      const all = DP.read('data-cards') || {};
+      document.querySelectorAll('#cards .row').forEach(row => {
+        const tab = row.dataset.tab, list = all[tab] || [];
+        list.forEach(c => row.append(DP.h('button', { 'data-id': c.id, 'data-tone': c.tone, 'aria-expanded': 'false', 'aria-controls': 'd-' + c.id,
+          onclick: () => document.dispatchEvent(new CustomEvent('dp:open', { detail: { tab, id: row.querySelector(`[data-id="${c.id}"]`).getAttribute('aria-expanded') === 'true' ? null : c.id, scroll: true } })) },
+          DP.h('div', { class: 't', text: c.title }), DP.h('div', { class: 'v', text: c.value }), DP.h('div', { class: 'r', text: c.reading || '' }))));
+        if (!list.length) row.append(DP.para('Nothing to show on this tab.'));
+      });
+      document.addEventListener('dp:open', e => document.querySelectorAll(`#cards .row[data-tab="${e.detail.tab}"] button`).forEach(b => b.setAttribute('aria-expanded', String(b.dataset.id === e.detail.id))));
+      requestAnimationFrame(() => ['understand', 'refine', 'monitor'].forEach(tab => { const f = (all[tab] || [])[0]; if (f) document.dispatchEvent(new CustomEvent('dp:open', { detail: { tab, id: f.id } })); }));
+    })();
+  </script>
+</section>
+<section id="d-accuracy" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-accuracy'), DP.read('data-gaps'), (box, d) => {
+      const met = d.primary, hb = d.higher_better, names = Object.keys(d.overall), lab = met === 'log_loss' ? 'log loss' : met.toUpperCase();
+      DP.head(box, 'Accuracy on held-out rows', `Every score comes from refits on ${d.how}: an in-context model is never scored on rows it was shown. The baselines were fitted on the same folds. ${hb ? 'Higher' : 'Lower'} is better.`);
+      box.append(DP.rows({ labels: names, v: names.map(n => d.overall[n][met]), pts: names.map(n => d.folds.map(f => (f.models[n] || {})[met])),
+        clsf: i => names[i] === 'Kumo' ? 'dot' : 'dot-grey', bold: i => names[i] === 'Kumo', xl: `${lab}: all held-out rows (large dot) and each fold (small dots)`, zero: false, lw: 180 }));
+      if (d.paired.length) {
+        box.append(DP.h('h3', { text: 'Kumo against each baseline' }));
+        box.append(DP.table([{ key: 'baseline', label: 'Baseline' }, { key: 'diff', label: `Kumo − baseline (${lab})`, num: true, fmt: v => DP.sig(v) },
+          { key: 'lo', label: '95% interval', num: true, fmt: (v, r) => v == null ? '–' : `${DP.sig(r.lo)} to ${DP.sig(r.hi)}` },
+          { key: 'wins', label: 'Folds Kumo won', num: true, fmt: (v, r) => `${v} of ${r.folds}` }],
+          d.paired, {}));
+        box.append(DP.para(`Interval: paired bootstrap over ${d.unit} of the held-out predictions (300 resamples).`));
+      }
+      const keys = met === 'mae' ? ['mae', 'rmse', 'r2', 'crps', 'cover80', 'width80', 'bias'] : ['auroc', 'log_loss', 'brier', 'accuracy', 'ece', 'mean_p'];
+      const lbl = { mae: 'MAE', rmse: 'RMSE', r2: 'R²', crps: 'CRPS', cover80: '80% band', width80: 'band width', bias: 'bias', auroc: 'AUROC', log_loss: 'log loss', brier: 'Brier', accuracy: 'accuracy', ece: 'ECE', mean_p: 'mean P' };
+      box.append(DP.h('h3', { text: 'All measures' }));
+      box.append(DP.table([{ key: 'name', label: 'Model' }, ...keys.map(k => ({ key: k, label: lbl[k], num: true, fmt: v => k === 'cover80' ? DP.pct(v) : DP.sig(v) }))],
+        names.map(n => Object.assign({ name: n }, d.overall[n]))));
+      box.append(DP.para('The training distribution baseline predicts the training targets\' quantiles for every row, so its band coverage and CRPS are comparable. Gradient boosting runs with early stopping on 15% of the training rows when a fold has 200 rows or more.'));
+    }))();
+  </script>
+</section>
+<section id="d-importance" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-importance'), DP.read('data-gaps'), (box, d) => {
+      const f = d.features, met = d.metric === 'log_loss' ? 'log loss' : d.metric.toUpperCase();
+      DP.head(box, 'What the model relies on', `How much worse the held-out ${met} gets when one column is shuffled (${d.rows_per_fold.toLocaleString()} rows in each of ${d.folds} folds). Bars are the mean, the line spans the folds; orange where shuffling helped.`);
+      box.append(DP.rows({ labels: f.map(r => r.feature), v: f.map(r => r.mean), lo: f.map(r => r.min), hi: f.map(r => r.max), bars: true,
+        clsf: i => f[i].mean < 0 ? 'bar-orange' : (f[i].min > 0 ? 'bar' : 'bar-grey'), xl: `rise in ${met}`, lw: 170 }));
+      const weak = f.filter(r => r.min <= 0 && r.max >= 0).map(r => r.feature);
+      if (weak.length) box.append(DP.para(`Grey bars cross zero on some fold: ${weak.join(', ')}. Their effect is not distinguishable from shuffling noise here.`));
+      box.append(DP.para('Shuffling breaks a column\'s link to the target and to the other columns, so two correlated columns can each look unimportant while together they matter.'));
+    }))();
+  </script>
+</section>
+<section id="d-effects" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-effects'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'How the prediction moves', `${d.target} as one feature sweeps its range, the others held at each row's values: the average (navy) and one line per row (grey), on ${d.rows}. Shaded: beyond the context's range, where the model squashes inputs.`);
+      const grid = DP.h('div', { class: 'grid3' }); box.append(grid);
+      d.features.forEach(e => {
+        const cell = DP.h('div'); grid.append(cell);
+        const dir = e.direction > 0 ? '↑' : e.direction < 0 ? '↓' : '';
+        cell.append(DP.h('div', { class: 'small' }, DP.h('strong', { text: e.feature + ' ', class: e.direction < 0 ? 'tone-bad' : 'tone-good' }), `${dir} swing ${DP.sig(e.swing)}` + (e.spread != null ? ` · row spread ${DP.sig(e.spread)}` : '')));
+        if (e.kind === 'numeric') {
+          const xs = e.grid, L = [{ type: 'shade', from: xs[0], to: e.range[0] }, { type: 'shade', from: e.range[1], to: xs[xs.length - 1] }];
+          if (e.lo) L.push({ type: 'area', x: xs, lo: e.lo, hi: e.hi, cls: 'band' });
+          L.push({ type: 'lines', x: xs, ys: e.ice }, { type: 'line', x: xs, y: e.pd }, { type: 'rug', x: e.rug });
+          cell.append(DP.chart({ w: 360, h: 220, m: { t: 12, l: 46, b: 30, r: 8 }, layers: L, nx: 4, ny: 4 }));
+          const bc = e.beyond_change; if (bc && e.swing) { const flat = Math.max(Math.abs(bc[0]), Math.abs(bc[1])) < 0.15 * e.swing;
+            cell.append(DP.para(flat ? 'Flat beyond the context range: the model does not extrapolate this feature.' : `Beyond the range the average still moves by ${DP.sig(bc[0])} (low side) and ${DP.sig(bc[1])} (high side).`, 'small')); }
+        } else {
+          const xs = e.grid.map((_, i) => i), L = [{ type: 'shade', from: xs.length - 2.5, to: xs.length - 0.5 }];
+          e.ice.forEach(row => L.push({ type: 'dots', x: xs, y: row, r: 1.6, cls: 'dot-light' }));
+          L.push({ type: 'dots', x: xs, y: e.pd, r: 4, cls: 'dot' });
+          cell.append(DP.chart({ w: 360, h: 220, m: { t: 12, l: 46, b: 44, r: 8 }, layers: L, xd: [-0.6, xs.length - 0.4], xticks: xs, xfmt: i => String(e.grid[i]).slice(0, 10), ny: 4 }));
+          const miss = e.pd[e.pd.length - 2], uns = e.pd[e.pd.length - 1];
+          cell.append(DP.para(Math.abs(miss - uns) < 1e-9 * Math.max(1, Math.abs(miss)) ? 'An unseen category scores exactly like a missing value.' : `Missing ${DP.sig(miss)}, unseen ${DP.sig(uns)}.`, 'small'));
+        }
+      });
+    }))();
+  </script>
+</section>
+<section id="d-calibration" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-calibration'), DP.read('data-gaps'), (box, d) => {
+      const g = DP.h('div', { class: 'grid2' });
+      if (d.kind === 'regression') {
+        DP.head(box, 'Are the bands honest?', `Share of ${d.n.toLocaleString()} held-out targets inside each central band, against the share the band promises; and where each target falls among its own 999 quantiles (flat bars mean calibrated).`);
+        box.append(g);
+        const c = d.curve;
+        g.append(DP.chart({ w: 380, h: 340, layers: [{ type: 'diag' }, { type: 'whisk', x: c.map(r => r.nominal), lo: c.map(r => r.lo), hi: c.map(r => r.hi) }, { type: 'dots', x: c.map(r => r.nominal), y: c.map(r => r.observed), r: 3.6, tip: i => `${DP.pct(c[i].nominal)} band: ${DP.pct(c[i].observed, 1)}` }],
+          xd: [0, 1], yd: [0, 1], xl: 'promised', yl: 'held', xfmt: v => DP.pct(v), yfmt: v => DP.pct(v) }));
+        const w = 1 / d.pit.length;
+        g.append(DP.chart({ w: 440, h: 340, layers: [{ type: 'vbars', x0: d.pit.map((_, i) => i * w), x1: d.pit.map((_, i) => (i + 1) * w), y: d.pit, cls: 'bar-grey' }, { type: 'rule', at: w, label: 'flat' }],
+          xd: [0, 1], yzero: true, xl: 'position among the quantiles (PIT)', yl: 'share of rows', yfmt: v => DP.pct(v) }));
+        box.append(DP.para(`PIT distance from flat (KS): ${DP.sig(d.ks)}. Below q05: ${DP.pct(d.tails.below_q050, 1)}, above q95: ${DP.pct(d.tails.above_q950, 1)} (5% each when calibrated).`));
+        box.append(DP.h('h3', { text: 'Coverage by band width' }));
+        const bw = d.by_width;
+        box.append(DP.chart({ w: 720, h: 200, layers: [{ type: 'rule', at: 0.8, label: '80%' }, { type: 'line', x: bw.map(r => r.width), y: bw.map(r => r.cover80), cls: 'grey' }, { type: 'dots', x: bw.map(r => r.width), y: bw.map(r => r.cover80) }],
+          yd: [Math.min(0.5, ...bw.map(r => r.cover80)) - 0.05, 1], xl: 'mean 80% band width (tenths of the rows by width)', yl: 'held', yfmt: v => DP.pct(v) }));
+      } else {
+        DP.head(box, d.kind === 'binary' ? `Do the probabilities of ${d.positive} mean what they say?` : 'Does confidence match accuracy?',
+          d.kind === 'binary' ? `Held-out rows in ten equal groups by predicted probability: the observed rate against the average prediction, with 95% intervals.` : 'Held-out rows in ten groups by top-class probability: accuracy against confidence.');
+        box.append(g);
+        const b = d.bins;
+        g.append(DP.chart({ w: 380, h: 340, layers: [{ type: 'diag' }, ...(b[0].lo != null ? [{ type: 'whisk', x: b.map(r => r.p), lo: b.map(r => r.lo), hi: b.map(r => r.hi) }] : []), { type: 'dots', x: b.map(r => r.p), y: b.map(r => r.observed), r: 3.6, tip: i => `${b[i].n} rows: predicted ${DP.sig(b[i].p)}, observed ${DP.sig(b[i].observed)}` }],
+          xd: [0, 1], yd: [0, 1], xl: 'predicted', yl: 'observed' }));
+        if (d.hist) { const labs = Object.keys(d.hist), w = 1 / 20, L = [];
+          labs.forEach((lab, j) => { const tot = d.hist[lab].reduce((a, b2) => a + b2, 0) || 1; L.push({ type: 'line', x: d.hist[lab].map((_, i) => (i + 0.5) * w), y: d.hist[lab].map(v => v / tot), cls: lab === d.positive ? 'navy' : 'grey' }); });
+          g.append(DP.chart({ w: 440, h: 340, layers: L, xd: [0, 1], yzero: true, xl: `P(${d.positive}) on held-out rows`, yl: 'share of each class', yfmt: v => DP.pct(v) }));
+          box.append(DP.para(`Navy: rows that were ${d.positive}; grey: the rest. ECE ${DP.sig(d.ece)}; calibration slope ${DP.sig(d.slope)} and intercept ${DP.sig(d.intercept)} (1 and 0 when calibrated); mean P ${DP.sig(d.mean_p)} against a rate of ${DP.sig(d.base_rate)}.`)); }
+        else box.append(DP.para(`ECE ${DP.sig(d.ece)}.`));
+      }
+    }))();
+  </script>
+</section>
+<section id="d-segments" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-segments'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Where the model is weak', `Held-out ${d.metric} by category level and by fifths of each numeric feature, as a ratio to the overall ${DP.sig(d.overall)}. Groups with fewer than ${d.min_n} rows are left out.`);
+      const reg = d.segments.length && d.segments[0].bias !== undefined;
+      const cols = [{ key: 'feature', label: 'Feature' }, { key: 'level', label: 'Level' }, { key: 'n', label: 'Rows', num: true },
+        { key: 'error', label: d.metric, num: true, fmt: v => DP.sig(v) }, { key: 'ratio', label: 'Ratio', num: true, fmt: v => DP.sig(v, 2) + '×', cls: v => v > 1.5 ? 'hot' : v < 0.75 ? 'cool' : null }];
+      if (reg) cols.push({ key: 'bias', label: 'Bias (y − median)', num: true, fmt: v => DP.sig(v), cls: (v, r) => Math.abs(v) > 0.5 * r.error ? (v > 0 ? 'cool' : 'hot') : null }, { key: 'cover80', label: '80% band', num: true, fmt: v => DP.pct(v) });
+      else if (d.segments.length && d.segments[0].rate != null) cols.push({ key: 'rate', label: 'Rate', num: true, fmt: v => DP.sig(v) }, { key: 'mean_p', label: 'Mean P', num: true, fmt: v => DP.sig(v) });
+      const wrap = DP.h('div'); box.append(wrap);
+      const show = k => { wrap.replaceChildren(DP.table(cols, d.segments.slice(0, k))); };
+      show(12);
+      if (d.segments.length > 12) { const b = DP.h('button', { class: 'more', text: `Show all ${d.segments.length} groups`, onclick: () => { show(d.segments.length); b.remove(); } }); box.append(b); }
+      if (reg) box.append(DP.para('Bias in navy: the model predicts too low there; orange: too high.'));
+    }))();
+  </script>
+</section>
+<section id="d-residuals" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-residuals'), DP.read('data-gaps'), (box, d) => {
+      if (d.kind === 'regression') {
+        DP.head(box, 'Observed against predicted', 'Held-out rows: each target against its predicted median, and the average residual in ten groups by prediction (navy above zero: predicted too low; orange: too high).');
+        const g = DP.h('div', { class: 'grid2' }); box.append(g);
+        const p = d.points;
+        g.append(DP.chart({ w: 380, h: 360, layers: [{ type: 'diag' }, { type: 'dots', x: p.pred, y: p.obs, r: 1.8, cls: 'dot-grey' }], xl: 'predicted median', yl: 'observed', xd: DP.ext([p.pred, p.obs]), yd: DP.ext([p.pred, p.obs]) }));
+        const b = d.bins, w = (b.length > 1 ? (b[b.length - 1].pred - b[0].pred) / b.length : 1) * 0.35;
+        g.append(DP.chart({ w: 440, h: 360, layers: [{ type: 'rule', at: 0 }, { type: 'vbars', x0: b.map(r => r.pred - w), x1: b.map(r => r.pred + w), y: b.map(r => r.bias), clsf: i => b[i].bias >= 0 ? 'bar' : 'bar-orange' }],
+          yzero: true, xl: 'predicted median (group mean)', yl: 'mean residual' }));
+      } else {
+        DP.head(box, 'Predicted probability by outcome', 'Held-out rows: the predicted probability for each outcome class.');
+        const labs = [...new Set(d.points.y)], L = [];
+        labs.forEach((lab, j) => { const xs = d.points.p.filter((_, i) => d.points.y[i] === lab); L.push({ type: 'dots', x: xs, y: xs.map((_, i) => j + ((i * 0.6180339887) % 1 - 0.5) * 0.5), r: 1.6, cls: j ? 'dot' : 'dot-grey' }); });
+        box.append(DP.chart({ w: 720, h: 80 + 60 * labs.length, layers: L, xd: [0, 1], yd: [-0.7, labs.length - 0.3], ny: labs.length, yfmt: v => labs[Math.round(v)] || '', xl: 'predicted probability' }));
+      }
+    }))();
+  </script>
+</section>
+<section id="d-shift" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-shift'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Query rows against the context', `Where the ${d.n_query.toLocaleString()} query rows sit relative to what the model was shown. Values beyond the context are squashed (standardised, then log-compressed past about 4 SD), unseen categories score like missing ones, and a column that was constant in the context is dropped, so predictions for these rows flatten at the edge.`);
+      box.append(DP.h('dl', { class: 'kv' }, DP.h('dt', { text: 'rows with any feature outside' }), DP.h('dd', { text: DP.pct(d.rows_any_outside, 1), class: d.rows_any_outside > 0.05 ? 'tone-bad' : null }),
+        DP.h('dt', { text: 'context vs query separability' }), DP.h('dd', { text: d.adversarial_auc == null ? '–' : `AUROC ${DP.sig(d.adversarial_auc)} (0.5: the query looks like the context)` }),
+        DP.h('dt', { text: 'duplicate context rows' }), DP.h('dd', { text: DP.pct(d.context_duplicates, 1) })));
+      box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'stype', label: 'Type' },
+        { key: 'outside', label: 'Outside context range', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.05 ? 'hot' : null },
+        { key: 'beyond_clip', label: 'Beyond 4 SD', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.01 ? 'hot' : null },
+        { key: 'max_z', label: 'Max |z|', num: true, fmt: v => DP.sig(v, 2) },
+        { key: 'unseen', label: 'Unseen categories', num: true, fmt: (v, r) => v == null ? '–' : DP.pct(v, 1) + (r.unseen_levels && r.unseen_levels.length ? ' (' + r.unseen_levels.slice(0, 3).join(', ') + ')' : ''), cls: v => v > 0.01 ? 'hot' : null },
+        { key: 'missing_query', label: 'Missing: context → query', num: true, fmt: (v, r) => `${DP.pct(r.missing_ctx, 1)} → ${DP.pct(v, 1)}` },
+        { key: 'constant_ctx', label: 'Note', fmt: (v, r) => v && r.varies_query ? 'constant in context: ignored' : (r.shift != null && r.shift > 0.3 ? 'distribution moved' : '') }], d.features));
+    }))();
+  </script>
+</section>
+<section id="d-query" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-query'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'The query rows', `${d.n.toLocaleString()} rows predicted by the fitted model.`);
+      if (d.median_hist) { const [cnt, edges] = d.median_hist;
+        box.append(DP.chart({ w: 720, h: 220, layers: [{ type: 'vbars', x0: edges.slice(0, -1), x1: edges.slice(1), y: cnt, cls: 'bar-grey' }, { type: 'rule', axis: 'x', at: d.target_range[0], label: 'context min' }, { type: 'rule', axis: 'x', at: d.target_range[1], label: 'context max' }], yzero: true, xl: 'predicted median', yl: 'rows' }));
+        box.append(DP.para(`Median 80% band width ${DP.sig(d.width80.median)} (90th percentile ${DP.sig(d.width80.p90)}). ${DP.pct(d.median_at_edge, 1)} of the medians sit at the edge of the context's target range, where a growth or ratio target may serve better.`)); }
+      if (d.class_shares) box.append(DP.table([{ key: 'k', label: 'Predicted class' }, { key: 'v', label: 'Share of rows', num: true, fmt: v => DP.pct(v, 1) }], Object.entries(d.class_shares).map(([k, v]) => ({ k, v }))));
+      if (d.test) { box.append(DP.h('h3', { text: `Scored against the ${d.test_n.toLocaleString()} known targets` }));
+        box.append(DP.table(Object.keys(d.test).map(k => ({ key: k, label: k.replace('_', ' '), num: true, fmt: v => k.startsWith('cover') || k === 'outside_target_range' ? DP.pct(v, 1) : DP.sig(v) })), [d.test]));
+        box.append(DP.para('Compare with the held-out scores under Accuracy: a test score far outside the fold range means the query rows differ from the context.')); }
+    }))();
+  </script>
+</section>
+<section id="d-backtest" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-backtest'), DP.read('data-gaps'), (box, d) => {
+      const names = Object.keys(d.summary), o = d.origins;
+      DP.head(box, 'Backtest from rolling origins', `The model refitted on the history before each of ${o.length} origins and forecast ${d.horizon} steps; MASE scales the error by the in-sample ${d.season > 1 ? 'seasonal (' + d.season + ')' : 'one-step'} naive error. Below 1 beats that naive forecast.` + (d.covariates ? ` Covariates used their ${d.covariates}.` : ''));
+      box.append(DP.rows({ labels: names, v: names.map(n => d.summary[n].mase), pts: names.map(n => d.summary[n].per_origin), clsf: i => names[i] === 'model' ? 'dot' : 'dot-grey', bold: i => names[i] === 'model', xl: 'MASE: mean (large) and each origin (small)', rules: [{ at: 1 }], lw: 170 }));
+      if (d.paired.length) box.append(DP.table([{ key: 'baseline', label: 'Against' }, { key: 'diff', label: 'MASE difference (model − baseline)', num: true, fmt: v => DP.sig(v) }, { key: 'se', label: 'SE', num: true, fmt: v => DP.sig(v) }, { key: 'wins', label: 'Origins won', num: true, fmt: (v, r) => `${v} of ${r.origins}` }], d.paired));
+      box.append(DP.h('h3', { text: 'Error by step ahead' }));
+      const steps = d.summary[names[0]].by_step.map((_, i) => i + 1), L = names.map(n => ({ type: 'line', x: steps, y: d.summary[n].by_step, cls: n === 'model' ? 'navy' : 'grey', dash: n !== 'model' }));
+      box.append(DP.chart({ w: 720, h: 220, layers: L, yzero: true, xl: 'step ahead', yl: 'scaled absolute error' }));
+      box.append(DP.para('Navy: the model; dashed grey: ' + names.filter(n => n !== 'model').join(', ') + '.'));
+      box.append(DP.h('h3', { text: 'Each origin' }));
+      const g = DP.h('div', { class: 'grid3' }); box.append(g);
+      o.forEach(r => { const xs = r.actual.map((_, i) => i + 1), L2 = [];
+        if (r.bands && r.bands['10']) L2.push({ type: 'area', x: xs, lo: r.bands['10'], hi: r.bands['90'] });
+        Object.entries(r.pred).forEach(([n, p]) => L2.push({ type: 'line', x: xs, y: p, cls: n === 'model' ? 'navy' : 'grey', dash: n !== 'model' }));
+        L2.push({ type: 'dots', x: xs, y: r.actual, r: 2.4, cls: 'dot-orange' });
+        g.append(DP.chart({ w: 340, h: 190, m: { t: 22, l: 44, b: 26, r: 8 }, layers: L2, title: `origin ${String(r.x).slice(0, 10)} · MASE ${DP.sig(r.mase.model)}`, nx: 4, ny: 4 })); });
+      box.append(DP.para('Orange dots: what happened; navy: the model (band: its 10–90% quantiles); dashed grey: the baselines.'));
+    }))();
+  </script>
+</section>
+<section id="d-forecast" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-forecast'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'The forecast', `${d.horizon} steps after the last observation, with the recent history.` + (d.bands['10'] ? ' Bands: 10–90% (light) and 25–75% (dark) quantiles.' : ' Kumo Forecast returns points only.'));
+      const tx = v => d.dates ? Date.parse(v) : v, xh = d.x_hist.map(tx), xf = d.x_future.map(tx), L = [];
+      if (d.bands['10']) L.push({ type: 'area', x: xf, lo: d.bands['10'], hi: d.bands['90'], cls: 'band' }, { type: 'area', x: xf, lo: d.bands['25'], hi: d.bands['75'], cls: 'band2' });
+      L.push({ type: 'line', x: xh, y: d.y_hist, cls: 'grey' }, { type: 'line', x: xf, y: d.bands['50'] || d.bands.point, cls: 'navy' }, { type: 'rule', axis: 'x', at: xh[xh.length - 1] });
+      box.append(DP.chart({ w: 1000, h: 330, layers: L, dates: d.dates, yl: 'y' }));
+      box.append(DP.para(`Season used for scaling and baselines: ${d.season}. Tool: ${d.tool}.`));
+    }))();
+  </script>
+</section>
+<section id="d-coverage" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-coverage'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Do the bands hold?', `Share of backtest actuals inside the 10–90% band, by step ahead (${d.n} points; 95% interval for all steps ${DP.pct(d.ci[0])} to ${DP.pct(d.ci[1])}).`);
+      const xs = d.by_step.map((_, i) => i + 1);
+      box.append(DP.chart({ w: 720, h: 240, layers: [{ type: 'rule', at: 0.8, label: 'promised 80%' }, { type: 'line', x: xs, y: d.by_step, cls: 'grey' }, { type: 'dots', x: xs, y: d.by_step, clsf: i => d.by_step[i] < 0.7 ? 'dot-orange' : 'dot' }], yd: [0, 1], xl: 'step ahead', yl: 'held', yfmt: v => DP.pct(v) }));
+      if (d.after_lag != null) box.append(DP.para(`With the leading covariate: ${DP.pct(d.known_steps)} held over the steps its observed values cover, ${DP.pct(d.after_lag)} after them, where its own forecast is used as if known.`));
+    }))();
+  </script>
+</section>
+<section id="d-processing" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-processing'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'What the model sees', `Read from the fitted recipe in the model's cache: what each column became before the network saw it. ${d.members} estimator${d.members === 1 ? '' : 's'}, ${d.n_rows.toLocaleString()} context rows.`);
+      if (d.transform.length) box.append(DP.h('p', {}, 'Numeric transform per estimator: ', ...d.transform.map((t, i) => DP.chip(`${i + 1}: ${t}`, i ? null : 'navy'))));
+      if (d.members === 1) box.append(DP.para('With one estimator only the identity transform runs: the power, robust and rank transforms that tame skewed columns and outliers come with num_estimators=2, 3 and 4.'));
+      if (d.signs.length) box.append(DP.h('p', {}, 'Sign flips (−1 means the column enters negated in that estimator; gradients on preprocessed inputs inherit the flip): ', ...d.signs.map((s, i) => DP.chip(`${i + 1}: ` + Object.entries(s).map(([k, v]) => `${k} ${v < 0 ? '−' : '+'}`).join(' ')))));
+      box.append(DP.table([{ key: 'feature', label: 'Column' }, { key: 'stype', label: 'Read as' }, { key: 'dtype', label: 'dtype' },
+        { key: 'missing', label: 'Missing', num: true, fmt: v => DP.pct(v, 1) }, { key: 'unique', label: 'Distinct', num: true, fmt: v => v.toLocaleString() },
+        { key: 'what', label: 'What the model does with it', fmt: (v, r) => r.dropped ? 'dropped: constant in the context' :
+          r.stype === 'categorical' ? `codes 0..${(r.levels || r.unique) - 1} in alphabetical order; missing and unseen both become −1` + (r.count_column ? '; plus a log-count column (50+ levels)' : '') :
+          r.clip ? `standardised (mean ${DP.sig(r.clip.mean)}, SD ${DP.sig(r.clip.sd)}); values past about ${DP.sig(r.clip.lo)} to ${DP.sig(r.clip.hi)} are log-compressed` : 'standardised' },
+        { key: 'flags', label: 'Check', fmt: (v, r) => [r.extreme ? `${r.extreme} extreme values` : '', r.few_values ? 'few values: a code?' : '', r.unique_per_row ? 'unique per row' : ''].filter(Boolean).join('; '),
+          cls: (v, r) => r.extreme || r.unique_per_row ? 'hot' : null }], d.columns));
+      box.append(DP.para(`Processed width ${d.processed_width} columns (the recipe keeps the first ${d.select_cap} after a per-estimator shuffle).`));
+      if (d.final_columns.length) box.append(DP.h('details', {}, DP.h('summary', { text: 'Column order per estimator (after the shuffle)' }), ...d.final_columns.map((cols, i) => DP.h('p', { class: 'small' }, `${i + 1}: `, cols.join(', ')))));
+      const rec = (DP.read('data-identity') || {}).recipe;
+      if (rec) box.append(DP.h('details', {}, DP.h('summary', { text: 'The recipe as sdm prints it' }), DP.h('pre', { text: rec })));
+      if (d.read_error) box.append(DP.para('Part of the recipe could not be read: ' + d.read_error, 'note err'));
+    }))();
+  </script>
+</section>
+<section id="d-fc_context" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-fc_context'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'What the model reads', d.note);
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+      add('history rows', d.rows.toLocaleString()); add('rows read', d.used.toLocaleString()); add('horizon', d.horizon); add('season', d.season);
+      add('covariates', d.covariates.length ? d.covariates.join(', ') : 'none'); add('missing values in y', d.missing);
+      if (d.retrieval != null) add('retrieval', d.retrieval ? 'on' : `off (needs ${d.retrieval_need} rows and alpha < 1)`);
+      if (d.lead) { const l = d.lead; box.append(DP.h('h3', { text: 'The leading covariate' }));
+        box.append(DP.table([{ key: 'lag', label: 'Lag', num: true }, { key: 'r', label: 'r (differenced)', num: true, fmt: v => DP.sig(v) }, { key: 'threshold', label: 'Gate', num: true, fmt: v => DP.sig(v) }, { key: 'use', label: 'Used', fmt: v => v ? 'yes' : 'no' }, { key: 'known_steps', label: 'Observed steps', num: true }], [l]));
+        if (l.use && (l.calendar_lag || l.boundary_lag)) box.append(DP.para(`The lag ${l.lag} ${l.calendar_lag ? 'is a calendar period' : ''}${l.calendar_lag && l.boundary_lag ? ' and ' : ''}${l.boundary_lag ? 'is the end of the search' : ''}: a shared calendar pattern passes this gate with no lead. Check it against y alone on the backtest.`, 'note err')); }
+    }))();
+  </script>
+</section>
+<section id="d-curve" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-curve'), DP.read('data-gaps'), (box, d) => {
+      const met = d.metric === 'log_loss' ? 'log loss' : d.metric.toUpperCase();
+      DP.head(box, 'Would more context rows help?', `Held-out ${met} with part of each fold's training rows (${d.how}) and with all of them; gradient boosting on the same rows in grey.`);
+      const s = d.summary, pts = d.points;
+      box.append(DP.chart({ w: 720, h: 260, layers: [{ type: 'dots', x: pts.map(p => p.rows), y: pts.map(p => p.Kumo), r: 2.4, cls: 'dot-light' },
+        { type: 'line', x: s.map(r => r.rows), y: s.map(r => r['gradient boosting']), cls: 'grey', dash: true }, { type: 'line', x: s.map(r => r.rows), y: s.map(r => r.Kumo) }, { type: 'dots', x: s.map(r => r.rows), y: s.map(r => r.Kumo), r: 3.6 }],
+        xl: 'context rows', yl: met }));
+      const g = d.gain_full; if (g.mean != null) box.append(DP.para(`All rows against ${DP.pct(g.from)}: ${DP.sig(g.mean)} better per fold (SE ${DP.sig(g.se)}, ${g.folds} folds). A gain under two SEs means the context size is not the limit.`));
+    }))();
+  </script>
+</section>
+<section id="d-stability" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-stability'), DP.read('data-gaps'), (box, d) => {
+      const met = d.metric === 'log_loss' ? 'log loss' : d.metric.toUpperCase();
+      DP.head(box, 'How much is noise?', `The first fold refitted with other seeds, on a 90% subsample of its rows, and with another estimator count; scored on the same ${d.rows.toLocaleString()} held-out rows. Use these as noise floors: a change smaller than them is not a finding.`);
+      const sd = d.seeds;
+      box.append(DP.rows({ labels: sd.map(s => 'seed ' + s.seed), v: sd.map(s => s.score), clsf: i => i ? 'dot-grey' : 'dot', xl: met, zero: false, lw: 120, rh: 24 }));
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+      if (d.score_sd != null) add(`SD of ${met} across seeds`, DP.sig(d.score_sd));
+      if (d.row_sd) add('per-row SD of the prediction', `mean ${DP.sig(d.row_sd.mean)}, 95th percentile ${DP.sig(d.row_sd.p95)}, max ${DP.sig(d.row_sd.max)}`);
+      if (d.refresh) add('refit on 90% of the rows', `${met} ${DP.sig(d.refresh.score)}; predictions moved by ${DP.sig(d.refresh.mean)} on average (95th percentile ${DP.sig(d.refresh.p95)})`);
+      if (d.estimators) add(`${d.estimators.alternative} estimators instead of ${d.estimators.current}`, `${met} ${DP.sig(d.estimators.score)}; predictions moved by ${DP.sig(d.estimators.row_change)}; ${d.estimators.seconds} s for fit and predict`);
+    }))();
+  </script>
+</section>
+<section id="d-knobs" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-knobs'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, `${d.family} settings`, 'Each setting with its value here, what this skill measured about it (reference/tune.md, with the claims behind it) and, where this report measured it, the effect on this model.');
+      if (!d.rows.length) { box.append(DP.para('The skill records no settings table for this model.')); return; }
+      const tone = s => s === 'verified' ? 'navy' : s === 'refuted' ? 'orange' : null;
+      box.append(DP.table([{ key: 'setting', label: 'Setting' }, { key: 'current', label: 'Here' }, { key: 'default', label: 'Default' },
+        { key: 'evidence', label: 'What the skill measured' }, { key: 'claims', label: 'Claims', fmt: v => { const s = DP.h('span'); (v || []).forEach(c => s.append(DP.chip(`${c.id} · ${c.status}`, tone(c.status)))); return s; } },
+        { key: 'here', label: 'Measured on this model' }], d.rows));
+    }))();
+  </script>
+</section>
+<section id="d-next" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <style>
+    #d-next ol { padding-left: 20px; max-width: 86ch; }
+    #d-next li { margin: 0 0 12px; }
+  </style>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-next'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Next steps', 'Rules applied to the numbers on this page; each names the number behind it. Change one thing at a time and judge it on held-out folds, against the noise floors under Seeds & ensemble.');
+      if (!d.length) { box.append(DP.para('Nothing flagged.')); return; }
+      const order = { act: 0, check: 1, try: 2, note: 3 }, ol = DP.h('ol');
+      d.slice().sort((a, b) => order[a.level] - order[b.level]).forEach(x => ol.append(DP.h('li', {}, DP.chip(x.level, x.level === 'act' ? 'orange' : x.level === 'try' ? 'navy' : null), x.text, x.claim ? DP.chip('claim ' + x.claim) : null)));
+      box.append(ol);
+    }))();
+  </script>
+</section>
+<section id="d-profile" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-profile'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'The monitoring baseline', 'Saved next to this page as <page>.profile.json. A later batch is checked against it with R.monitor(profile, rows, fit=fit), or from a shell with python report.py monitor PROFILE BATCH.csv --fit saved.fit.');
+      if (d.family === 'tabular') {
+        const rows = d.features.map(f => Object.assign({ feature: f }, d.feature_ref[f]));
+        box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'kind', label: 'Kind' },
+          { key: 'min', label: 'Reference', fmt: (v, r) => r.kind === 'numeric' ? `${DP.sig(r.min)} to ${DP.sig(r.max)} (mean ${DP.sig(r.mean)})` : Object.entries(r.levels || {}).slice(0, 4).map(([k, s]) => `${k} ${DP.pct(s)}`).join(', ') + (r.other ? `, other ${DP.pct(r.other)}` : '') },
+          { key: 'missing', label: 'Missing', num: true, fmt: v => DP.pct(v, 1) }, { key: 'constant', label: 'Note', fmt: v => v ? 'constant' : '' }], rows));
+        const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+        const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+        if (d.performance_ref) add('reference score', `${d.performance_ref.metric} ${DP.sig(d.performance_ref.overall)} out of fold (folds ${d.performance_ref.folds.map(v => DP.sig(v)).join(', ')})`);
+        if (d.prediction_ref) add('reference predictions', `${d.prediction_ref.what}: mean ${DP.sig(d.prediction_ref.mean)}, ${DP.sig(d.prediction_ref.min)} to ${DP.sig(d.prediction_ref.max)}` + (d.prediction_ref.width80 ? `; median 80% band width ${DP.sig(d.prediction_ref.width80)}` : ''));
+        if (d.golden) add('golden rows', `${d.golden.rows.length} rows with their exact outputs: replayed at every check, any change means the weights, code or device changed`);
+        if (d.noise && d.noise.seed_row_sd && d.noise.seed_row_sd.mean != null) add('noise floors', `seed: per-row SD ${DP.sig(d.noise.seed_row_sd.mean)}` + (d.noise.refresh_row_change ? `; refit on 90%: ${DP.sig(d.noise.refresh_row_change.mean)}` : ''));
+        add('drift test', 'PSI on reference deciles (categories: levels over 1%), alarm when it passes both 0.1 and the level a same-distribution batch of that size exceeds 1% of the time across all features; plus the shares outside the range, unseen levels, missing-rate changes and constant columns that now vary.');
+      } else {
+        const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+        const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+        add('forecast origin', d.origin); add('horizon', d.horizon); add('MASE scale', DP.sig(d.scale));
+        if (d.backtest_mase) add('backtest MASE per origin', d.backtest_mase.map(v => DP.sig(v)).join(', '));
+        add('check', 'R.monitor(profile, actuals): MASE of the saved forecast against the backtest range, coverage of its 80% band, and a tracking signal for bias.');
+      }
+      box.append(DP.h('pre', { text: d.family === 'tabular' ? 'import report as R\nd = R.monitor("report.profile.json", new_rows, fit=fit)   # truth read from new_rows[target] when present\nprint(d["status"], d["alerts"])\nR.write(fit, "report.html", batches={"2026-12": new_rows})   # this page with a Batches panel' : 'import report as R\nd = R.monitor("report.profile.json", actuals)   # the next horizon of observed values\nprint(d["status"], d["alerts"])' }));
+    }))();
+  </script>
+</section>
+<section id="d-drift" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-drift'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Batches checked against the baseline', `${d.length} batch${d.length === 1 ? '' : 'es'}. Features are listed by importance.`);
+      d.forEach(b => {
+        box.append(DP.h('h3', {}, `${b.label} · ${b.n.toLocaleString()} rows · `, DP.h('span', { class: b.status === 'alert' ? 'tone-bad' : 'tone-good', text: b.status })));
+        if (b.alerts && b.alerts.length) box.append(DP.h('ul', {}, ...b.alerts.map(a => DP.h('li', { text: a }))));
+        if (!b.features) { if (b.mase != null) box.append(DP.para(`MASE ${DP.sig(b.mase)}, 80% band held ${DP.pct(b.cover80)}, tracking signal ${DP.sig(b.tracking_signal, 2)}.`)); return; }
+        box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'psi', label: 'PSI', num: true, fmt: v => DP.sig(v, 2), cls: (v, r) => r.status === 'alert' && v != null && r.threshold != null && v > r.threshold ? 'hot' : null },
+          { key: 'threshold', label: 'Alarm above', num: true, fmt: v => DP.sig(Math.max(v || 0, 0.1), 2) }, { key: 'outside', label: 'Outside range', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.02 ? 'hot' : null },
+          { key: 'unseen', label: 'Unseen', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.01 ? 'hot' : null }, { key: 'missing', label: 'Missing (ref → now)', num: true, fmt: (v, r) => `${DP.pct(r.missing_ref, 1)} → ${DP.pct(v, 1)}`, cls: (v, r) => r.missing_changed ? 'hot' : null },
+          { key: 'flags', label: 'Flags', fmt: v => (v || []).join(', ') }], b.features));
+        const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+        const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+        if (b.prediction) add('predictions', `PSI ${DP.sig(b.prediction.psi, 2)} (alarm above ${DP.sig(Math.max(b.prediction.threshold, 0.1), 2)}); mean ${DP.sig(b.prediction.mean)} against ${DP.sig(b.prediction.ref_mean)}`);
+        if (b.width_ratio != null) add('band width', `${DP.sig(b.width_ratio, 3)}× the reference`);
+        if (b.golden_max_change != null) add('golden rows', b.golden_max_change > 1e-4 ? `changed by up to ${DP.sig(b.golden_max_change)}` : 'unchanged');
+        if (b.performance) { const p = b.performance; add('score', `${p.metric} ${DP.sig(p.value)} (95% interval ${DP.sig(p.lo)} to ${DP.sig(p.hi)}) on ${p.n.toLocaleString()} labelled rows; out of fold ${DP.sig(p.ref)}` + (p.worse ? ': worse' : '')); }
+      });
+    }))();
+  </script>
+</section>
+<section id="d-guards" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-guards'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Guards that ran on this fit', 'Each guard checks one known trap; an override needs a reason and is logged to the override file.');
+      if (!d.length) { box.append(DP.para('No guard applied to this call.')); return; }
+      box.append(DP.table([{ key: 'guard', label: 'Guard' }, { key: 'ok', label: 'Result', fmt: (v, r) => v ? 'passed' : r.overridden ? 'overridden' : 'failed', cls: (v, r) => v ? null : 'hot' },
+        { key: 'message', label: 'Message' }, { key: 'claim', label: 'Claim' }, { key: 'reason', label: 'Override reason' }], d));
+    }))();
+  </script>
+</section>
+<section id="d-identity" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-identity'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Model and weights', 'Read from the model class, its source and the local weights cache. Record these with every score: the same package version can load other weights if the revision is a tag.');
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => v != null && v !== '' && kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: typeof v === 'object' ? JSON.stringify(v) : String(v) }));
+      const w = d.weights || {};
+      add('model', d.model); add('task', d.task); add('settings', Object.entries(d.settings || {}).map(([k, v]) => `${k}=${v}`).join(', '));
+      add('parameters loaded', d.parameters_loaded != null ? d.parameters_loaded.toLocaleString() : null); add('parameter count (class)', d.parameter_count);
+      add('architecture', d.architecture ? Object.entries(d.architecture).map(([k, v]) => `${k}=${v}`).join(', ') : null);
+      add('weights repo', w.repo); add('requested revision', w.revision ? `${w.revision} (${w.revision_kind})` : null); add('resolved commit', w.resolved_commit);
+      add('file', w.file); add('file sha256', w.sha256); add('file size', w.bytes ? (w.bytes / 1e6).toFixed(1) + ' MB' : null);
+      add('pretraining scope', d.scope && d.scope.text); add('context', `${(d.context_rows || 0).toLocaleString()} rows × ${d.context_columns} columns`);
+      add('paper', d.paper); add('source', d.source); add('release date', d.release_date); add('code licence', d.code_license); add('weights licence', d.weights_license);
+      add('torch threads', d.threads); add('context fingerprint', d.context_sha);
+      if (d.metadata) box.append(DP.h('details', {}, DP.h('summary', { text: 'The model card metadata' }), DP.table([{ key: 'k', label: 'Field' }, { key: 'v', label: 'Value' }], Object.entries(d.metadata).map(([k, v]) => ({ k, v })))));
+    }))();
+  </script>
+</section>
+<section id="d-provenance" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-provenance'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Provenance', 'What produced this page and how to rebuild the fit.');
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => v != null && kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+      add('versions', Object.entries(d.versions || {}).map(([k, v]) => `${k} ${v}`).join(', '));
+      add('fitted', d.created); add('fit seconds', Object.entries(d.seconds_fit || {}).map(([k, v]) => `${k} ${v}`).join(', '));
+      add('report seconds', `${d.total_seconds} in all: ` + Object.entries(d.report_seconds || {}).filter(([, v]) => v >= 0.05).map(([k, v]) => `${k} ${v}`).join(', '));
+      add('budget', d.budget); add('context fingerprint', d.context_sha);
+      add('made by', d.call && d.call.module ? `${d.call.module}.${d.call.fn}(...)` : 'unknown');
+      box.append(DP.h('pre', { text: 'fit.save("model.fit")                       # data, settings and the call; no weights\nimport fitted; fit = fitted.load("model.fit")   # runs the call again: same rows, settings, seed\npython report.py write model.fit --out report.html' }));
+    }))();
+  </script>
+</section>
+<footer id="foot">
+  <style>
+    #foot { margin-top: 56px; color: var(--muted); font-size: 13px; }
+    #foot h3 { font-size: 14px; color: var(--ink); }
+    #foot ul { padding-left: 18px; }
+  </style>
+  <div class="gaps"></div>
+  <p>Every number here was computed by tools/report.py from the fitted model: refits on held-out folds of the context, sweeps and shuffles of held-out rows through the model, and the fitted recipe in its cache. Nothing on this page was typed by hand.</p>
+  <script>
+    (() => {
+      const g = DP.read('data-gaps') || [], box = document.querySelector('#foot .gaps'); if (!g.length) return;
+      box.append(DP.h('h3', { text: 'Not shown' }), DP.h('ul', {}, ...g.map(x => DP.h('li', { text: `${x.section}: ${x.reason}` }))));
+    })();
+  </script>
+</footer>
+</body>
+</html>

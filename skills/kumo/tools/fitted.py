@@ -61,9 +61,10 @@ class Fit:
     extra: dict = field(default_factory=dict)
     guards: list = field(default_factory=list)
     seconds: dict = field(default_factory=dict)
-    created: str = field(default_factory=lambda: dt.datetime.now().isoformat(timespec="seconds"))
+    created: str = field(default_factory=lambda: dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
     versions: dict = field(default_factory=versions)
     cache: Any = None                   # the model's fitted cache (tabular), kept with this Fit
+    call: dict = field(default_factory=dict)   # {"module", "fn", "args", "kwargs"}: the call that rebuilds it
     _predict: Callable | None = None
     _refit: Callable | None = None
 
@@ -88,6 +89,11 @@ class Fit:
         self.cache = None
         self._predict = None
 
+    def save(self, path) -> str:
+        """Write this Fit's data, settings and rebuilding call to a small pickle (no weights, no cache);
+        fitted.load(path) runs the call again and returns the rebuilt Fit."""
+        return save(self, path)
+
     def summary(self) -> str:
         n = 0 if self.context is None else len(self.context)
         return (f"{self.model_name} {self.task}: {n:,} context rows, {len(self.features)} features, "
@@ -98,6 +104,37 @@ def keep(fit: Fit) -> Fit:
     global LAST
     LAST = fit
     return fit
+
+
+_SAVED = ("family", "task", "model_name", "settings", "context", "target", "features", "stypes", "query",
+          "output", "extra", "guards", "seconds", "created", "versions", "call")
+
+
+def save(fit: Fit, path) -> str:
+    import pickle
+    state = {k: getattr(fit, k) for k in _SAVED}
+    if not fit.call:
+        raise ValueError(f"{fit.model_name}: no rebuilding call recorded; refit it with a tools/ wrapper")
+    with open(path, "wb") as fh:
+        pickle.dump({"kind": "kumo-fit", "version": 1, **state}, fh)
+    return str(path)
+
+
+def load(path, *, rebuild: bool = True) -> Fit:
+    """A Fit saved with save(). rebuild=True runs its recorded call again (same rows, settings and seed,
+    so the same predictions) and returns the new Fit with its model; rebuild=False returns the record
+    alone (enough for report.write's data, settings and provenance panels, not for predictions)."""
+    import importlib
+    import pickle
+    with open(path, "rb") as fh:
+        state = pickle.load(fh)
+    if state.get("kind") != "kumo-fit":
+        raise ValueError(f"{path} is not a saved Fit")
+    if not rebuild:
+        return Fit(model=None, **{k: state[k] for k in _SAVED})
+    call = state["call"]
+    out = getattr(importlib.import_module(call["module"]), call["fn"])(*call.get("args", ()), **call.get("kwargs", {}))
+    return out if isinstance(out, Fit) else LAST
 
 
 def as_frame(t) -> pd.DataFrame:

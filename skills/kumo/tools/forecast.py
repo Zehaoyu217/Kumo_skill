@@ -79,6 +79,9 @@ def kumo_forecast(y_hist, horizon: int, *, x_hist=None, x_future=None, alpha: fl
                guards=list(G.RECENT[start:]), seconds={"forward": round(time.perf_counter() - t0, 3)})
     f._refit = lambda y_hist, x_hist=None, x_future=None, horizon=horizon: _last(kumo_forecast(
         y_hist, horizon, x_hist=x_hist, alpha=alpha, k=k, cross_channel=cross_channel, allow=allow, device=device))
+    f.call = {"module": "forecast", "fn": "kumo_forecast", "args": [y_hist, horizon],
+              "kwargs": dict(x_hist=x_hist, x_future=x_future, alpha=alpha, k=k, cross_channel=cross_channel,
+                             allow=allow, device=str(device))}
     FT.keep(f)
     return point
 
@@ -111,6 +114,8 @@ def chronos2(y_hist, *, x_hist=None, x_future=None, horizon: int | None = None, 
                       "context_length": int(getattr(getattr(m, "model", None), "context_length", 0) or 0)})
     f._refit = lambda y_hist, x_hist=None, x_future=None, horizon=h: _last(chronos2(
         y_hist, x_hist=x_hist, x_future=x_future, horizon=horizon if x_hist is None else None, device=device))
+    f.call = {"module": "forecast", "fn": "chronos2", "args": [y_hist],
+              "kwargs": dict(x_hist=x_hist, x_future=x_future, horizon=horizon, device=str(device))}
     FT.keep(f)
     return bands
 
@@ -167,4 +172,6 @@ def chronos2_lead(y_hist, x_hist, horizon: int, *, max_lag: int | None = None, g
                    lead_path=info.get("path"), max_lag=int(max_lag or horizon), gate=gate)
     f._refit = lambda y_hist, x_hist=None, x_future=None, horizon=horizon: _last(chronos2_lead(
         y_hist, x_hist, horizon, max_lag=max_lag, gate=gate, device=device))
+    f.call = {"module": "forecast", "fn": "chronos2_lead", "args": [y_hist, x_hist, horizon],
+              "kwargs": dict(max_lag=max_lag, gate=gate, device=str(device))}
     return bands, {k: v for k, v in info.items() if k not in ("path", "known_steps")}
