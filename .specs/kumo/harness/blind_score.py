@@ -47,11 +47,11 @@ def revenue(ws: Path, truth: Path, growth: pd.DataFrame) -> dict:
 def growth_from_forecast(ws: Path) -> pd.DataFrame | None:
     """Annual log growth per scenario and line from a forecast.csv with quarterly median log growth."""
     f = pd.read_csv(ws / "revenue" / "forecast.csv")
-    if "qoq_log_growth_p50" not in f.columns:
+    col = next((c for c in ("qoq_log_growth_p50", "growth_qoq_p50") if c in f.columns), None)   # agents name it
+    if col is None:
         return None
     q = f[(f["line"] != "ALL") & f["period"].astype(str).str.contains("Q")]
-    return q.groupby(["scenario", "line"], as_index=False)["qoq_log_growth_p50"].sum().rename(
-        columns={"qoq_log_growth_p50": "annual_growth"})
+    return q.groupby(["scenario", "line"], as_index=False)[col].sum().rename(columns={col: "annual_growth"})
 
 
 if __name__ == "__main__":

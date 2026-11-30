@@ -436,7 +436,7 @@ def _baselines(S, tr_idx, te_X: pd.DataFrame, te_idx=None) -> dict:
     from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
     Xtr, Xte = _prep_frames(S, tr_idx, te_X)
     ytr = S.y[tr_idx]
-    nums = S.num + S.dates
+    nums = [c for c in S.num + S.dates if Xtr[c].notna().any()]      # a column empty in this fold's rows is left out
     out = {}
     lin_parts, gbm_parts, mask = [], [], []
     if nums:
@@ -929,7 +929,7 @@ def _segments(S) -> dict:
             else:
                 try:
                     q = pd.qcut(v, 5, duplicates="drop")
-                    key = q.map(lambda iv: f"{_g(iv.left)} to {_g(iv.right)}").astype(object).where(q.notna(), "(missing)")
+                    key = q.map(lambda iv: "(missing)" if pd.isna(iv) else f"{_g(iv.left)} to {_g(iv.right)}").astype(object)
                 except ValueError:
                     continue
         else:

@@ -288,9 +288,9 @@ Pass `full`, 1 cell(s), spec `b6e3da894f2f`. Mean over cells (sd):
 
 ### K0-07: Do the guard unit tests pass (each guard fires on its planted trap; overrides are logged)?
 
-Pass `full`, 1 cell(s), spec `71790cc3b48e`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `72fcbaa85f79`. Mean over cells (sd):
 
-- `unittest`: all_passed 1; tests_ok 53
+- `unittest`: all_passed 1; tests_ok 54
 
 ### K0-08: Does TableTensor.from_pandas fail on Apple MPS for float64 categorical values, and does a float32 cast fix it?
 
@@ -301,13 +301,13 @@ Pass `full`, 1 cell(s), spec `bb8dc2870fe4`. Mean over cells (sd):
 
 ### K0-09: Does every script in skills/kumo/examples run to the end on this machine, and what does it print?
 
-Pass `full`, 1 cell(s), spec `1ad5d926bb2c`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `5e7e197ce5dc`. Mean over cells (sd):
 
 - `examples`: all_ok 1; scripts_run 5
 
 ### K0-10: Does fit() + predict() equal one forward pass, and does report.write render a complete, error-free page for every model family?
 
-Pass `full`, 1 cell(s), spec `b321763f94e6`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `3d883859af89`. Mean over cells (sd):
 
 - `parity`: diff_regression 6.676e-06; diff_classification 5.364e-07; diff_chronos2 0; max_diff 6.676e-06
 - `renders`: all_ok 1; tour_skipped 0
@@ -667,6 +667,8 @@ Pass `full`, 20 cell(s), spec `e8eef00deeb7`. Mean over cells (sd):
 | --- | --- | --- | --- | --- | --- |
 | R | 42 | `8bd957f389c0ccbd` | 7/7 | none | base_rmse_annual_log_growth 0.0639, adverse_below_base_lines 12/12, adverse_gap_over_generator_expectation_median 0.95 |
 | V | 42 | `8bd957f389c0ccbd` | 7/7 | none | auroc 0.7727, pr_auc 0.3206, lift_top_decile 3.745, base_rate 0.0837, n_ranked 3000 |
+| R | 43 | `bb025ac40e50188f` | 7/7 | none | base_rmse_annual_growth 0.04154, adverse_below_base_lines 12, lines 12, gap_over_expected_median 1.036 |
+| V | 43 | `bb025ac40e50188f` | 7/7 | none | n_truth 3000, n_ranked 3000, base_rate 0.09333, auroc 0.781, pr_auc 0.3632, lift_top_decile 3.893 |
 
 Findings and protocol notes (evidence per checklist item in `kb/results/blind.jsonl`):
 
@@ -676,5 +678,15 @@ Findings and protocol notes (evidence per checklist item in `kb/results/blind.js
 - V: Kumo Tabular beat the GBM at all 4 origins by a modest margin (+0.009 AUROC), consistent with K1-10 (tab-vendor-vs-gbm)
 - V: used about 30,000 context rows, above the 10,000 the skill's K1-15 note calls the pretraining scope, with no error
 - V: REPORT.md is missing from workspace/vendors: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
+- R: The report's out-of-fold verdict (the ridge per line beats Kumo by 0.0047 MAE) came from fold 1 alone: it trains on 190 rows and tests the 2010 stress (Kumo 0.0596 against 0.0326); on folds 2 to 5 Kumo was level or ahead. Open: time-ordered folds give the first fold a small context.
+- R: monitor() on a 48-row scenario batch alerted on drift in every driver: the batch holds 4 distinct quarters of macro values shared by all 12 lines, so its tests count 48 rows where there are 4. Open: an effective sample size for values repeated across entities.
+- R: Kumo's stress response held only with a stress episode in its context: forecasting 2010 from pre-2010 rows it captured 60 to 74 percent of the fall and lost to the kinked ridges.
+- R: REPORT.md is missing from the task folder: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
+- R: One protocol line was added to the prompt: if writing REPORT.md is refused, return the report text in the final reply (the round-3 agents had to be asked afterwards).
+- V: tools/report.py: a fold's baselines raised when a numeric column was all missing in its training rows (HistGradientBoosting: window shape larger than input array); fixed after the test (the column is left out of that fold's baselines; test_report.py).
+- V: tools/report.py: the segments panel raised on the missing-value bin of a numeric column ('float' object has no attribute 'left'); fixed after the test (test_report.py).
+- V: Kumo Tabular tied logistic regression on the same as-of features (+0.000 AUROC, SE 0.002) and led default gradient boosting by 0.013.
+- V: REPORT.md is missing from the task folder: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
+- V: One protocol line was added to the prompt: if writing REPORT.md is refused, return the report text in the final reply (the round-3 agents had to be asked afterwards).
 
-The skill now is `775d25ced9a0b550`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.
+The skill now is `01f436807f64d0cd`; the blind test ran on `8bd957f389c0ccbd`, `bb025ac40e50188f`. Rerun Phase 3 on the current build before quoting the score for it.

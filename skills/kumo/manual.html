@@ -513,7 +513,7 @@ python panel_forecast.py</code></pre>
 </section>
 <section id="ex-panel_forecast" class="example">
   <h3>Panel: revenue growth by business line and quarter, one quarter ahead, then a scenario.</h3>
-  <p class="meta">examples/panel_forecast.py · 9.5 s when recorded</p>
+  <p class="meta">examples/panel_forecast.py · 7.5 s when recorded</p>
   <ol>
   <li>Shape and target: entities x periods; a level that trends out of the context range is extrapolation, so predict growth (the level_target guard says so).</li>
   <li>Fix the origin: context = quarters before it, query = the test block; lags of at least the horizon so every query row has them.</li>
@@ -682,7 +682,7 @@ print("\nwhat this cannot tell you: no fitted coefficients or elasticities, no s
 </section>
 <section id="ex-classification" class="example">
   <h3>Classification from linked tables: which vendors have an incident in the next 3 months?</h3>
-  <p class="meta">examples/classification.py · 20.8 s when recorded</p>
+  <p class="meta">examples/classification.py · 11.0 s when recorded</p>
   <ol>
   <li>Map the tables: which carry a time column (incidents, spend) and which do not (vendors).</li>
   <li>Build as-of features at each anchor from rows dated at or before it; the label from rows strictly after it. Context rows only where the label window has closed by the test anchor.</li>
@@ -867,7 +867,7 @@ print("  " + head["text"])</code></pre>
 </section>
 <section id="ex-regression" class="example">
   <h3>Regression on a cross-section: claim severity, with intervals and exceedance probabilities.</h3>
-  <p class="meta">examples/regression.py · 39.9 s when recorded</p>
+  <p class="meta">examples/regression.py · 27.1 s when recorded</p>
   <ol>
   <li>Look at the target: a skewed amount is modelled on the log scale, mapped back at the end.</li>
   <li>Declare the categorical columns; check the query targets sit inside the context range (the level_target guard; a backtest passes the known targets, a forecast the latest values).</li>
@@ -1018,7 +1018,7 @@ print("  " + head["text"])</code></pre>
 </section>
 <section id="ex-timeseries" class="example">
   <h3>Time series: one weekly series, 13 weeks ahead, with a leading covariate and a scenario.</h3>
-  <p class="meta">examples/timeseries.py · 21.4 s when recorded</p>
+  <p class="meta">examples/timeseries.py · 14.9 s when recorded</p>
   <ol>
   <li>Count the history: Kumo Forecast refuses fewer than 512 rows (forecast_history guard), and retrieval (alpha &lt; 1) needs 512 + max(72, horizon).</li>
   <li>Rolling origins: forecast 13 weeks from several origins and score MASE (scaled by the in-sample seasonal-naive error); one origin is one draw.</li>
@@ -1202,7 +1202,7 @@ print("  " + head["text"])</code></pre>
 </section>
 <section id="ex-tuning" class="example">
   <h3>Tuning: Kumo Tabular settings on a panel, chosen without touching the query rows.</h3>
-  <p class="meta">examples/tuning.py · 7.6 s when recorded</p>
+  <p class="meta">examples/tuning.py · 4.8 s when recorded</p>
   <ol>
   <li>Cut three blocks by time: validation context, validation block (as long as the test block), test block. Every choice is made on the validation block; the test block is read once.</li>
   <li>Data choices first: how much history goes into the context (here 25, 50 or all quarters).</li>

@@ -304,9 +304,13 @@ $PY env_record.py && $PY run.py --all --pass first && $PY run.py --phase 1 --pas
 - **Phase 2 (PQL through a NIM server) did not run.** There was no NIM, so its 9 claims are untested, and the skill marks those lines
   as upstream documentation.
 - **Synthetic data only.** No real or firm data went into any experiment.
-- **The blind-agent test.** Fresh agents given only the skill scored 7/7 on both test prompts (a revenue scenario and a vendor-risk
-  ranking). That ran on an earlier build, before the examples, exploration and tuning guides; `RESULTS.md` says to rerun it before quoting the
-  score for this build.
+- **The blind-agent test.** Fresh agents given only the skill scored 7/7 on both test prompts again on the round-6 build (seed 43,
+  commit 151f843). The revenue agent ran `sign_check` with time-shift placebo bands before its scenarios; its base-year growth was off
+  by 0.042 against the hidden truth, adverse fell below base on all 12 lines, at 1.04 times the expected gap. The vendor ranking scored
+  AUROC 0.781 on the hidden labels, tied with logistic regression on its own backtest. They found two report bugs, fixed after the test:
+  a column empty in a fold broke that fold's baselines, and the segments panel broke on missing values. Two open items remain:
+  - the first time-ordered fold trains on very few rows and can carry the report's verdict;
+  - `monitor()` counts macro values repeated across entities as independent rows.
 - **`check_skills.py`** was not available. `lint.py` checks its known rules (body length, root markdown, front matter).
 
 ## The Kumo Engine experiments workspace

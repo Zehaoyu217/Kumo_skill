@@ -4,8 +4,8 @@ needs:
 - weights
 question: "Does fit() + predict() equal one forward pass, and does report.write render a complete, error-free page for every model family?"
 origin: "added 2026-11-30 after grill round 5 (.specs/kumo/GRILL-r5.md); written before it ran"
-revision: 3
-revision_note: "r2 (round 6): the report adds a ridge per group, placebo sweeps on the effects, local slopes at budget full, the latest-fold context-size curve with time= and new next steps; rerun on the same families. r3: the effects panel labels each placebo by its kind (shuffled or time-shifted) and the curve footer says better or worse."
+revision: 4
+revision_note: "r2 (round 6): the report adds a ridge per group, placebo sweeps on the effects, local slopes at budget full, the latest-fold context-size curve with time= and new next steps; rerun on the same families. r3: the effects panel labels each placebo by its kind (shuffled or time-shifted) and the curve footer says better or worse. r4: rerun after the report fixes from the round-6 blind test."
 factors:
   seed: [0]
 arms:

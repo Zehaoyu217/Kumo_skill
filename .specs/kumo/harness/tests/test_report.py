@@ -98,6 +98,22 @@ class Report(unittest.TestCase):
         self.assertTrue(np.isfinite(per["mae"]))
         self.assertLess(per["mae"], P["accuracy"]["overall"]["ridge"]["mae"])      # slopes differ by group
 
+    def test_missing_columns_by_fold(self):        # blind agent V (round 6): a column empty in the first time fold
+        import tabular as T
+        R = _skill_report()
+        rng = np.random.default_rng(9)
+        d = rows(rng, 400)
+        d["late"] = rng.normal(size=400)
+        d.loc[:139, "late"] = np.nan                          # unknown in the earliest rows, as a second assessment
+        d.loc[rng.choice(np.arange(140, 400), 30, replace=False), "late"] = np.nan
+        fit = T.fit(d, ["a", "b", "c", "late"], "y", task="regression", size="small", num_estimators=1)
+        P = R.collect(fit, time=np.arange(400), budget="quick")
+        gaps = {g["section"]: g["reason"] for g in P["gaps"]}
+        self.assertNotIn("segments", gaps)
+        for f in P["accuracy"]["folds"]:
+            self.assertNotIn("baseline_error", f)
+            self.assertIn("gradient boosting", f["models"])
+
     def test_save_load_rebuilds(self):
         import fitted as FT
         q = rows(self.rng, 50)

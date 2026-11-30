@@ -85,5 +85,16 @@ values passed as data. Items 4, 5, 7 and 8 have unit tests in test_promote.py; 1
 test_wrappers.py. A further trap found while testing: `report.collect(time="col")` silently failed when the column
 was not one of the fit's features; it now raises and says to pass the values.
 
-Still open: Phase 2 (a NIM server), a second hop on a schema where it reaches new rows, relational fan-out on a
-schema with more than 64 related rows per entity.
+Blind test (Phase 3) on the round-6 build (seed 43, commit 151f843): 7/7 on both prompts. Revenue: `sign_check` with
+time-shift placebo bands before the scenarios; base-year growth RMSE 0.042 against the hidden truth, adverse below base on
+12 of 12 lines at 1.04 times the generator's gap. Vendors: AUROC 0.781 on the hidden labels; on its own backtest Kumo
+Tabular tied logistic regression (+0.000, SE 0.002). The vendor agent found two report bugs, fixed after the test with a
+test each: a numeric column empty in a fold's training rows broke that fold's baselines (gradient boosting raised), and
+the segments panel raised on the missing-value bin of a numeric column. REPORT.md was again refused to the subagents;
+they handed the report back.
+
+Still open: Phase 2 (a NIM server); a second hop on a schema where it reaches new rows; relational fan-out on a schema
+with more than 64 related rows per entity; time-ordered folds give the first fold a small context, and in the revenue
+blind run that one fold carried the report's whole "ridge beats Kumo" verdict (folds 2 to 5 were level or Kumo ahead);
+`monitor()` counts a macro value shared by every entity in a quarter as many independent rows, so a 48-row scenario
+batch with 4 distinct quarters alerted on every driver.
