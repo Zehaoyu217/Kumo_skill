@@ -9,6 +9,8 @@ description: "Model tabular, relational or time-series data with NVIDIA Kumo's o
 
 **Answer from the lines in this skill: a question needs no code, no package source and no probe script.** Every line was measured on structured-data-models 0.3.0, kumo-relational-client and kumo-relational-engine 1.0.2 and torch 2.15, and cites the claim it rests on, so a check script only repeats an experiment already recorded. [claim: guards-tested, cap-cards-current]
 
+A plain citation means verified: the claim's experiment passed a rule written before it ran, and the result survived multiplicity control (Benjamini-Hochberg at q = 0.05 over all 81 statistical checks). `=refuted` and `=mixed` lines state a failed or split result; `=untested` lines quote a measurement that did not settle its claim. [claim: guards-tested]
+
 1. Search once per question: `grep -rn -i "<word>" SKILL.md reference/ | cut -c1-300`. [claim: guards-tested]
 2. Quote the lines it returns with their numbers. The measured findings are in `reference/explore.md` (by data type), `reference/tune.md` (settings) and `reference/backtest.md` (baselines, leaks, class balance); every limit, default and output name was read from the installed wheels into `reference/limits.md`. [claim: cap-cards-current, skill-examples-run]
 3. Open the package source only for a question no line answers, and say that the answer was read, not measured. [claim: guards-tested]

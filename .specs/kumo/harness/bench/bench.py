@@ -669,7 +669,25 @@ def report(a):
           "by the lowest mean (0.308 against 0.342 with the lead), as examples/timeseries.py then did; Haiku v5 used "
           "chronos2_lead and passed (0.518). After the round the example and explore.md changed to a default fixed in "
           "advance that another candidate replaces only by a paired gain of more than 2 SE (K0-09 r8), the reviewers' "
-          "finding 19."]
+          "finding 19.",
+          "- Round 6 (2026-11-30, the round-5 deferred list): 14 new questions (batch K6) keyed to the round-6 records "
+          "(placebo bands, per-line baselines, duplicates, the wrapper defaults, relational settings, the break, model size, "
+          "gradients, multiplicity control) and coding task C6 (say up, down or none for three drivers; weather has no "
+          "effect). v6 is the skill at 151f843 and ran every batch and task once; v5 ran K6 and C6 only. The first v5 K6 "
+          "and C6 sessions got the skill one folder too deep (not installed) and are relabelled pilot; they were rerun.",
+          "- K6: v6 scored 13.5 (Opus) and 12.5 (Haiku) of 14, v5 2.2 and 2.0 with 4 and 5 answers that contradicted the "
+          "keys. v6's weakest item was Q63 (how a claim counts as verified): the multiplicity gate was described only in the "
+          "harness, so SKILL.md now says it.",
+          "- C6: every arm got all three directions right. v5 agents built their own nulls (Opus: a permutation refit; "
+          "Haiku: bootstrap intervals); v6 used sign_check's placebo band and tabular.gradients.",
+          "- Old items: v6 scored 33.0 (Opus) and 32.8 (Haiku) of 34 against 34.0 and 33.0 for v5, and 15.2 and 14.8 of "
+          "16 on K5. Most of the drop is on questions whose keys predate round 6 (Q18 size, Q20 and Q47 relational, Q24 "
+          "bands, Q46): v6 quoted the newer measurements and the graders gave half credit. The keys were not changed "
+          "after the run. Q27 (Opus left out the offline grammar check) and Q38 (Haiku left out the validation step) "
+          "are real misses.",
+          "- Coding: v6 passed all six tasks with both models; Opus v6 passed C3 (0.519 against the 0.566 bar), which "
+          "Opus v5 had failed by picking the lowest validation mean. Cost per full run (12 sessions): Opus v6 $3.53, "
+          "Haiku v6 $0.18."]
     (HERE / "RESULTS-bench.md").write_text("\n".join(L) + "\n")
     print("\n".join(L[:20]))
 

@@ -307,7 +307,7 @@ Pass `full`, 1 cell(s), spec `1ad5d926bb2c`. Mean over cells (sd):
 
 ### K0-10: Does fit() + predict() equal one forward pass, and does report.write render a complete, error-free page for every model family?
 
-Pass `full`, 1 cell(s), spec `8dda8478abc7`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `b321763f94e6`. Mean over cells (sd):
 
 - `parity`: diff_regression 6.676e-06; diff_classification 5.364e-07; diff_chronos2 0; max_diff 6.676e-06
 - `renders`: all_ok 1; tour_skipped 0
@@ -677,4 +677,4 @@ Findings and protocol notes (evidence per checklist item in `kb/results/blind.js
 - V: used about 30,000 context rows, above the 10,000 the skill's K1-15 note calls the pretraining scope, with no error
 - V: REPORT.md is missing from workspace/vendors: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
 
-The skill now is `bb025ac40e50188f`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.
+The skill now is `775d25ced9a0b550`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.

@@ -8,8 +8,9 @@ known traps: leaks, positional probability reads, scores without a baseline, que
 failures. After every fit, `tools/report.py` writes an offline report an expert uses to understand, refine and monitor the model.
 
 Every line of the skill ends with the claim it rests on. A claim is verified, refuted or narrowed by experiments on seeded synthetic data,
-and the build drops any line whose claim lost its status. Today that is **58 verified, 11 refuted, 4 mixed and 10 untested** claims. Nine of
-the untested ones need a NIM server, and one (large against small model size) was inconclusive.
+and the build drops any line whose claim lost its status. Today that is **72 verified, 9 refuted, 13 mixed and 14 untested** claims. Nine of
+the untested ones need a NIM server; the other five passed or failed their own rule but did not survive multiplicity control
+(Benjamini-Hochberg at q = 0.05 over all 81 statistical checks), so the skill quotes their numbers as not settled.
 
 **Open the manual:** [`skills/kumo/manual.html`](skills/kumo/manual.html). Download it and open it in a browser. It holds the whole skill
 laid out for people: the route, the steps by data type, the tuning protocol, five runnable examples with their recorded output, the
@@ -160,6 +161,28 @@ These are the lessons that change what you do. The numbers come from 10 seeds pe
   about 10 times faster. Kumo Forecast is CPU-only, because `sdm`
   casts to float64 inside it. Float64 columns must be cast to float32. The relational model needs `PYTORCH_ENABLE_MPS_FALLBACK=1`.
 
+### Round 6: the deferred list
+
+Round 5 left seven findings for later. Round 6 ran them as ten new experiments (K1-30 to K1-39), each claim with
+its pass rule written before it ran, and added multiplicity control to the promotion of every verdict.
+
+| Finding | What was done | Result |
+| --- | --- | --- |
+| 16 Promotion passed small margins, no multiplicity control | `promote.py` gives each Phase-1 check a p-value (paired t, two one-sided tests, one-sample t, exact binomial or a sign test) and runs Benjamini-Hochberg at q = 0.05 over the family | 81 checks; 8 outcomes became inconclusive, among them Chronos-2's band coverage (0.86 against a bar of 0.85), the query-row tuning optimism (4.5 percent, one panel carried it) and the kinked ridge tie |
+| 10 `sign_check` passed zero-effect drivers | a placebo band: the same shock in 19 contexts with the driver's link cut, pass at p = 0.05 | without a band a no-effect driver passed for one of the two signs in every run; a shuffle band still let 25 percent of tests through for slow macro drivers; a time-shift band (`time=`) let 5 percent through, the nominal rate; the true driver passed 30 of 30 |
+| 13 Panel baselines could not represent per-line slopes; teacher forcing | a ridge per line, with and without the kink, pooled gradient boosting, scores on the first 4 test quarters | Kumo 0.0278 RMSE; ridge per line 0.0394 (no better than pooled); ridge per line with the kink 0.0268, ahead in 5 of 10 seeds (mixed); gradient boosting 0.0335; Kumo still beat the pooled ridge on the first 4 quarters (0.0271 against 0.0326) |
+| 14 Relational verdict confounded (estimators, fan-out) | 16, 64 and 256 neighbours, 1 and 4 estimators, flat Kumo Tabular at 1 and 4, gradient boosting on the same rows | at matched estimators flat Kumo Tabular won on every seed: 0.773 against 0.730 (1 estimator) and 0.746 (4); fan-out above 64 changed nothing (no vendor had more than 39 related rows); gradient boosting 0.724, level with Kumo Relational |
+| 15 Duplicates of any kind | a random 20 percent of rows duplicated; the same half of the rows once or twice | AUROC 0.762 to 0.755 (9 of 10 seeds); the half twice 0.740 against 0.762 once |
+| 7 Claims measured at 8 estimators | the vendor and coverage claims at the wrapper defaults on fresh seeds | they held: 0.766 against 0.754 for gradient boosting; bands 92.9 and 54.5 percent |
+| 6 "Use all the history" | a planted break 36 quarters before the context ended; the report's curve moved to the latest folds | all history still had the lowest mean RMSE (0.0293 against 0.0327 for the last 25), the last 25 won 6 of 10 seeds (mixed); the curve preferred a recent window in 4 of 10 runs with the break, none without |
+| 11 Gradient signs flip with FlipSign | `tabular.gradients` maps the explainer's gradients back through the recipe | true drivers' signs right in 97 percent of cases against 52 for the explainer's own; size within 10 percent of a finite difference; equal to the local derivative within 0.6 percent (K1-40); over a 0.05 SD step the median moved against the slope on some column in 6 of 20 fits; no gradient for few-valued columns |
+| `tab-size` inconclusive | K1-08's protocol on 30 more seeds | large beat small (22 of 30) and medium (20 of 30), by about 1 percent in a typical seed |
+
+A cold reviewer then read the round-6 code and found eight bugs, all fixed with tests before the last runs: among them a
+per-group baseline that scored NaN on early folds, gradients overstated far past the range (the recipe's log compression),
+and a time-shift placebo that gave every entity the first one's series. The details are in
+[`.specs/kumo/GRILL-r5.md`](.specs/kumo/GRILL-r5.md), section Round 6.
+
 ## Does the skill save tokens? The cost-and-effect benchmark
 
 Each agent session ran headless (`claude -p`) in an empty workspace. A skill arm had the skill installed as a
@@ -220,6 +243,29 @@ drifted. The new build, v5, ran everything; v4 ran only the new items. One repet
   The example and `reference/explore.md` now fix the default in advance, and another candidate replaces it only by a paired gain of more
   than 2 standard errors; this was finding 19 of the grill.
 - The v5 that ran is commit 3fe5b82. The monitor's range alarm and the time-series pick rule changed after the round (K1-26 r4, K0-09 r8).
+### Round 6: the deferred list
+
+Fourteen new questions (batch K6) came from the round-6 records, and one coding task, C6, asks whether raising each of three
+drivers raises the prediction, lowers it, or shows no effect (one driver has none). The new build, v6, ran every batch and task;
+v5 ran the new items only. One repetition each.
+
+| Arm | New questions (of 14) | Contradicted the key | C6 | Old questions (of 34) | Round-5 questions (of 16) | Coding C1-C4 | Tokens, 12 sessions | Cost $ |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Opus + v5 | 2.2 | 4 | right | 34.0 | 15.2 | 3 | 2.62M | 3.70 |
+| **Opus + v6** | **13.5** | 0 | right | 33.0 | 15.2 | **4** | **2.32M** | 3.53 |
+| Haiku + v5 | 2.0 | 5 | right | 33.0 | 15.2 | 4 | 4.87M | 0.19 |
+| **Haiku + v6** | **12.5** | 1 | right | 32.8 | 14.8 | 4 | **4.40M** | 0.18 |
+
+- **The new questions.** v5 did not know the round-6 results (the placebo band, per-line baselines, duplicates of any kind, the
+  time shift, gradients mapped back through the recipe) and contradicted the keys 4 and 5 times. v6's weakest item was how a claim
+  counts as verified: the multiplicity gate was described only in the harness, so SKILL.md now says it.
+- **C6** did not separate the versions: every arm got all three directions right. v5 agents built their own nulls (a permutation
+  refit, bootstrap intervals); v6 agents used `sign_check`'s placebo band and `tabular.gradients`.
+- **Old items.** v6 lost 1.0 (Opus) and 0.2 (Haiku) of 34, mostly on questions whose keys predate round 6 (model size, the
+  relational numbers, band coverage): v6 quoted the newer measurements and got half credit. The keys were not changed after the run.
+- **Coding.** v6 passed every task with both models; Opus v6 now passes C3 (0.519 against the 0.566 bar), which Opus v5 failed by
+  picking the lowest validation mean.
+
 - Full tables, per-question scores and caveats: [`.specs/kumo/harness/bench/RESULTS-bench.md`](.specs/kumo/harness/bench/RESULTS-bench.md).
   To rerun: `KUMO_BENCH_ROOT=<scratch> python .specs/kumo/harness/bench/bench.py setup`, then `run`, `score`,
   `grade` and `report`.

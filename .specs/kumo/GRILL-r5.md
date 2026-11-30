@@ -54,3 +54,36 @@ Every new claim was written, with its pass rule, before its experiment ran; the 
 | 22, 23 | One "untested" heading per page; `Probabilities.labels`; UTC times | build, tests |
 
 Left for later: a placebo band for `sign_check` (finding 10), a per-entity linear baseline arm for the panel claims (13), relational settings sweeps (14), the duplicate-row probe (15), multiplicity control in promote.py (16), the time-series pick rule (19), and rerunning the classification claims at the wrapper defaults (7).
+
+## Round 6: the deferred list (2026-11-30)
+
+Every new claim was written, with its pass rule, before its experiment ran; the verdicts are promote.py's, now with
+multiplicity control. A cold reviewer then read the round-6 code and found eight bugs, all fixed before the last
+runs (listed at the end).
+
+| # | What was done | Evidence and verdict |
+| --- | --- | --- |
+| 16 | `promote.py`: one-sided p-values for every Phase-1 check with sampling error (paired t, two one-sided tests, one-sample t, exact binomial, sign test), Benjamini-Hochberg at q = 0.05, Holm recorded | 81 checks in the family, 28 also pass Holm; 8 outcomes became untested (inconclusive): Chronos-2's band coverage (0.86 against a bar of 0.85, p 0.57, fc-chronos2-bands), the K1-22 and K1-29 equivalence checks (fc-lead-null-gated in K1-22, fc-lead-validated, p 0.25; fc-lead-calendar-gated, a 0.039 MASE cost, p 0.40), the query-row tuning optimism (4.5 percent carried by one panel, p 0.33, tune-query-optimism), the kinked ridge tie (p 0.70, tab-kink-ridge-ties) and the 50 percent band in K1-06 and K1-30 (tab-quantile-coverage stays verified on its 90 percent checks); the source lines now say 'not settled' where these numbers appear |
+| 10 | `sign_check` placebo band (19 placebos, pass at p = 0.05); `placebo_column` shuffles, or with `time=` shifts the driver's series in time | K1-31 (30 seeds): with no band a zero-effect driver passed for one of the two signs in every run (tab-sign-naive-null verified; 33-35 percent with 90 percent of lines, -group verified); the shuffle band let 25 percent of tests through (tab-sign-placebo-null mixed); the true driver passed 30/30 (-power verified). K1-39 (fresh seeds): the time-shift band let 5 percent through, the nominal rate, true driver 30/30 (tab-sign-shift-null, -power verified) |
+| 13 | Ridge per line with and without the kink, pooled gradient boosting, scores on the first 4 test quarters; the report's ridge per group | K1-30 (fresh seeds 20-29): Kumo 0.0278, ridge per line 0.0394 (tab-panel-vs-perline verified), ridge per line with the kink 0.0268, ahead 5/10 (tab-panel-perline-kink-wins mixed), gradient boosting 0.0335 (tab-panel-vs-gbm verified), first 4 quarters 0.0271 against 0.0326 (tab-panel-vs-linear-h4 verified) |
+| 14 | Fan-out 16, 64, 256; 1 and 4 estimators; flat Kumo Tabular at 1 and 4; gradient boosting on the same rows | K1-32 (5 seeds): at matched estimators flat Kumo Tabular beat Kumo Relational on every seed, 0.773 against 0.730 (1 estimator each) and against 0.746 (4) (rel-inprocess refuted); 4 estimators added 0.015 in 4 of 5 seeds (rel-estimators mixed); no vendor had more than 39 related rows, so 64 and 256 neighbours sampled the same rows and 16 scored 0.736 (rel-neighbors mixed); gradient boosting on the same rows 0.724, level (rel-vs-gbm mixed) |
+| 15 | Duplicates of any kind | K1-33: 20 percent random duplicates cut AUROC 0.762 to 0.755 (9/10) and raised the Brier score; the same half twice 0.740 against 0.762 once (tab-duplicates-any, -brier, -vs-unique verified); the report flags exact repeats, the classification example drops duplicate records |
+| 7 | Vendor and coverage claims at the wrapper defaults | K1-34 (fresh seeds 10-19): 0.766 against 0.754 for gradient boosting; duplicated positives 0.624 AUROC, mean prediction 0.006; dropped negatives 0.766 and 0.258 (each claim kept its status). K1-30: at 1 estimator the bands held 92.9 and 54.5 percent |
+| 6 | A planted break 36 quarters before the context ended; the report's curve now uses the latest time-ordered folds | K1-36: all history still had the lowest mean RMSE (0.0293 against 0.0327 for the last 25), the last 25 won 6/10 (tab-context-break mixed); the stable regime replicated tab-context-more; the curve preferred a recent window in 4/10 runs with the break and 0/10 without (rep-curve-break mixed) |
+| 11 | `tabular.gradients`: the explainer's gradients mapped back through the fitted recipe | K1-38 (20 seeds): positive-slope drivers got a positive mean in 97 percent of cases against 52 for the explainer's own signs (xai-true-signs, xai-signs-raw-flip verified); gdp_g within about 10 percent of a 0.05 SD difference (xai-gradient-size verified); over that 0.05 SD step the median moved against the local slope on a moderate column in 6/20 fits (xai-signs-corrected mixed). K1-40: K1-40 (fresh seeds 90-109): the same sign as the local derivative (a 1e-3 SD central difference) on every non-negligible column and within 0.6 percent on average in 20/20 fits (xai-gradient-exact verified); 8 SD past the mean within 10 percent in 15/20, the misses slopes near zero (xai-gradient-far mixed). A count column (5 to 6 values) gave the wrong sign: such columns now get no gradient |
+| - | K1-08 inconclusive | K1-37 (30 more seeds): large beat small 22/30 and medium 20/30 (tab-size, tab-size-medium verified) |
+| 19 | Time-series pick rule | done in round 5 (K0-09 r8) |
+
+The cold review's eight bugs, all fixed: (1) the report's ridge per group scored NaN overall because early time folds
+had no group large enough (it now falls back to the pooled ridge); (2) `gradients()` overstated slopes far past the
+range, missing the recipe's log compression (it now measures the recipe's derivative per row; K1-40); (3)
+`placebo_column(time=)` on a panel without groups gave every entity the first one's series (it now refuses, and the
+report falls back to a shuffle); (4) identical cell values escaped the sign-test fallback by rounding; (5) min/max
+threshold rules were all treated as every-cell rules; (6) K1-38's 0.05 SD difference measured smoothness, not the
+mapping (K1-40 added); (7) inconclusive beats checks were left out of the Benjamini-Hochberg family; (8) NaN metric
+values passed as data. Items 4, 5, 7 and 8 have unit tests in test_promote.py; 1 and 3 in test_report.py and
+test_wrappers.py. A further trap found while testing: `report.collect(time="col")` silently failed when the column
+was not one of the fit's features; it now raises and says to pass the values.
+
+Still open: Phase 2 (a NIM server), a second hop on a schema where it reaches new rows, relational fan-out on a
+schema with more than 64 related rows per entity.
