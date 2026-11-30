@@ -425,5 +425,147 @@
   "q": "Gradient attributions from sdm's GradientExplainer for gdp_g are negative. Does higher GDP lower revenue in the model?",
   "key": "Not from that: the gradients are on preprocessed inputs that are standardised, shuffled and sign-flipped per estimator (FlipSign), so read their ranking, not their sign or size; check the direction with a sensitivity (sign) check instead.",
   "round": 5
+ },
+ {
+  "id": "Q51",
+  "claims": [
+   "tab-sign-naive-null",
+   "tab-sign-naive-null-group"
+  ],
+  "q": "I ran tools/tabular.py's sign_check on rate_10y with expected_sign=+1 and placebo=0, and it returned ok=True. Does that show rate_10y raises the forecast?",
+  "key": "No. Without a placebo band a driver with no effect passes the sign rule for one of the two signs in every run (50 percent of tests; 35 percent when 90 percent of lines must agree). Rerun with the default placebo band (19 placebos, pass at p <= 0.05), with time= for a slowly moving driver.",
+  "round": 6
+ },
+ {
+  "id": "Q52",
+  "claims": [
+   "tab-sign-placebo-null",
+   "tab-sign-shift-null",
+   "tab-sign-shift-power"
+  ],
+  "q": "For a persistent macro driver such as the 10-year rate on a quarterly panel, is sign_check's shuffle placebo enough to stop false passes?",
+  "key": "No. With a shuffle band, zero-effect macro drivers (a 10-year rate, a credit spread) still passed 25 percent of tests, because a shuffled persistent series looks like noise to the model. Pass time= (and group= for a panel) so the placebo shifts the driver's series in time: zero-effect drivers then passed 5 percent of tests, the nominal rate, and the true driver 30 of 30.",
+  "round": 6
+ },
+ {
+  "id": "Q53",
+  "claims": [
+   "tab-panel-vs-perline",
+   "tab-panel-perline-kink-wins"
+  ],
+  "q": "On the macro panel, would a separate ridge regression per business line beat pooled Kumo Tabular?",
+  "key": "Not without the kink term: a ridge per line scored 0.0394 RMSE, no better than the pooled ridge (0.0396), against 0.0278 for Kumo Tabular. Given the true kink, a ridge per line scored 0.0268 and was ahead in 5 of 10 seeds, so neither won (mixed).",
+  "round": 6
+ },
+ {
+  "id": "Q54",
+  "claims": [
+   "tab-panel-vs-linear-h4"
+  ],
+  "q": "The panel scores use the 4-quarter lag of y inside a 16-quarter test block. Is Kumo Tabular's win over the pooled ridge only teacher forcing?",
+  "key": "No. On the first 4 test quarters, where the lag is known at the forecast origin, Kumo Tabular still beat the pooled ridge: 0.0271 against 0.0326 RMSE, in 9 of 10 seeds.",
+  "round": 6
+ },
+ {
+  "id": "Q55",
+  "claims": [
+   "tab-duplicates-any",
+   "tab-duplicates-vs-unique",
+   "tab-duplicates-brier"
+  ],
+  "q": "A join left about 20 percent of my classification context rows duplicated, both classes. Does that matter for Kumo Tabular?",
+  "key": "Yes. Appending a random 20 percent of the rows again cut AUROC from 0.762 to 0.755 (9 of 10 seeds) and raised the Brier score; the same half of the rows twice scored 0.740 against 0.762 once. Deduplicate the context.",
+  "round": 6
+ },
+ {
+  "id": "Q56",
+  "claims": [
+   "tab-vendor-vs-gbm",
+   "tab-duplicates-hurt",
+   "tab-undersample-shift"
+  ],
+  "q": "Were the vendor classification results (Kumo Tabular against gradient boosting, oversampling, undersampling) measured at the tools/ wrapper defaults?",
+  "key": "First at 8 estimators with integer codes read as numbers, then replicated at the wrapper defaults (1 estimator, codes declared categorical) on 10 fresh seeds: 0.766 AUROC against 0.754 for gradient boosting; duplicated positives cut AUROC to 0.624 and the mean prediction to 0.006; dropped negatives kept AUROC at 0.766 and raised the mean prediction to 0.258.",
+  "round": 6
+ },
+ {
+  "id": "Q57",
+  "claims": [
+   "rel-inprocess",
+   "rel-neighbors",
+   "rel-estimators",
+   "rel-vs-gbm"
+  ],
+  "q": "On the vendor task, would more sampled neighbours or more estimators make in-process Kumo Relational beat flat Kumo Tabular?",
+  "key": "No. At matched estimators flat Kumo Tabular on as-of features beat in-process Kumo Relational on every one of 5 seeds: 0.773 against 0.730 AUROC with 1 estimator, against 0.746 with 4 (4 estimators added 0.015, not settled). 64 and 256 neighbours scored the same because no vendor had more than 39 related rows; 16 scored 0.736.",
+  "round": 6
+ },
+ {
+  "id": "Q58",
+  "claims": [
+   "tab-context-break",
+   "tab-context-more"
+  ],
+  "q": "Our business changed about nine years ago. On a quarterly panel, should I fit Kumo Tabular only on the quarters after the change?",
+  "key": "Not by default. With a planted break (each line's GDP slope reversed 36 quarters before the context ended) all 84 quarters still had the lowest mean RMSE (0.0293 against 0.0327 for the last 25), though the last 25 won in 6 of 10 seeds (mixed). Compare windows on validation blocks, for example with the report's context-size curve and time=.",
+  "round": 6
+ },
+ {
+  "id": "Q59",
+  "claims": [
+   "rep-curve-break"
+  ],
+  "q": "Will tools/report.py's context-size curve tell me whether my data had a structural break?",
+  "key": "Not reliably. With time= it keeps the most recent rows on the latest time-ordered folds; with a planted break it preferred a recent window in 4 of 10 runs, and never without one. Treat a preferred recent window as a warning; its absence does not show the data are stable.",
+  "round": 6
+ },
+ {
+  "id": "Q60",
+  "claims": [
+   "xai-true-signs",
+   "xai-gradient-size",
+   "xai-signs-corrected"
+  ],
+  "q": "How can I get the direction of a feature's effect from gradients of a Kumo Tabular regression?",
+  "key": "Use tools/tabular.py gradients(fit, rows) on a one-estimator fit: it maps GradientExplainer's gradients back through the recipe (FlipSign sign, Standardize scale), and drivers with a positive slope then got a positive mean gradient in 97 percent of cases, against 52 percent for the explainer's own signs. Its sign still disagreed with a finite difference on a moderate column in 6 of 20 fits, so confirm a direction with sign_check.",
+  "round": 6
+ },
+ {
+  "id": "Q61",
+  "claims": [
+   "tab-size",
+   "tab-size-medium"
+  ],
+  "q": "On the macro panel, does the large Kumo Tabular model beat small and medium?",
+  "key": "Yes, but by little: over 30 more seeds at 8 estimators large had the lower RMSE in 22 of 30 against small and 20 of 30 against medium, by about 1 percent in a typical seed (median 0.0283 for large and medium, 0.0288 for small); the mean gap (0.0316 against 0.0346) comes mostly from a few volatile seeds.",
+  "round": 6
+ },
+ {
+  "id": "Q62",
+  "claims": [
+   "tab-quantile-coverage"
+  ],
+  "q": "At the wrapper default of one estimator, how well do Kumo Tabular's 90 and 50 percent bands cover on the macro panel?",
+  "key": "Close to nominal, slightly wide: 92.9 percent of outcomes inside the 90 percent band and 54.5 percent inside the 50 percent band on 10 fresh seeds.",
+  "round": 6
+ },
+ {
+  "id": "Q63",
+  "claims": [
+   "fc-chronos2-bands",
+   "tune-query-optimism"
+  ],
+  "q": "How does this skill decide that a measured claim is verified rather than a lucky pass of its rule?",
+  "key": "promote.py gives each Phase-1 check a one-sided p-value from its per-cell values and runs Benjamini-Hochberg at q = 0.05 over all those checks; a pass or fail whose q is above 0.05 is untested (inconclusive). That happened, for example, to Chronos-2's band coverage (0.86 against a bar of 0.85) and the query-row tuning optimism.",
+  "round": 6
+ },
+ {
+  "id": "Q64",
+  "claims": [
+   "fc-chronos2-bands"
+  ],
+  "q": "Do Chronos-2's 90 percent bands hold 90 percent of the actuals on the weekly series?",
+  "key": "No: about 86 percent on average (74 to 96 by seed), not shown to reach even 85 percent after multiplicity control. Check coverage by step on your own backtest before quoting a band.",
+  "round": 6
  }
 ]

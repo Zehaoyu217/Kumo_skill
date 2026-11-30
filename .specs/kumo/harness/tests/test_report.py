@@ -80,6 +80,24 @@ class Report(unittest.TestCase):
         self.assertIn("unseen levels", flags["c"])
         self.assertTrue({"drift", "far outside range"} & set(flags["a"]))
 
+    def test_panel_ridge_per_group(self):          # round-6 cold review, item 1: NaN on early time folds
+        import tabular as T
+        R = _skill_report()
+        rng = np.random.default_rng(5)
+        n_g, n_t = 4, 40
+        panel = pd.DataFrame({"g": np.repeat([f"G{i}" for i in range(n_g)], n_t), "t": np.tile(np.arange(n_t), n_g),
+                              "x": rng.normal(size=n_g * n_t)})
+        slope = panel["g"].map({"G0": 1.0, "G1": -1.0, "G2": 2.0, "G3": 0.5})
+        panel["y"] = slope * panel["x"] + rng.normal(0, 0.2, len(panel))
+        fit = T.fit(panel, ["g", "x"], "y", task="regression", overrides={"g": "categorical"}, size="small",
+                    num_estimators=1)
+        with self.assertRaises(ValueError):                 # t is not a feature: the values must be passed
+            R.collect(fit, time="t", groups="g", budget="quick")
+        P = R.collect(fit, time=panel["t"].to_numpy(), groups="g", budget="quick")
+        per = P["accuracy"]["overall"]["ridge per group"]
+        self.assertTrue(np.isfinite(per["mae"]))
+        self.assertLess(per["mae"], P["accuracy"]["overall"]["ridge"]["mae"])      # slopes differ by group
+
     def test_save_load_rebuilds(self):
         import fitted as FT
         q = rows(self.rng, 50)

@@ -1,0 +1,27 @@
+id: K1-37
+phase: 1
+needs:
+- weights
+question: "Model size on 30 more seeds (K1-08's protocol): does large beat small, and medium, on the panel RMSE?"
+origin: "added 2026-11-30 (round 6, the round-5 deferred list in GRILL-r5.md); written before it ran. K1-08 was inconclusive (large better in 9 of 10 seeds, the mean gain under 2 SE); a round-5 benchmark answer (Q46) also read medium as unmeasured."
+revision: 1
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+factors:
+  seed: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
+arms:
+  small: {model: KumoTabular, task: regression, num_estimators: 8, point: q500, size_fixed: true, size: small}
+  medium: {model: KumoTabular, task: regression, num_estimators: 8, point: q500, size_fixed: true, size: medium}
+  large: {model: KumoTabular, task: regression, num_estimators: 8, point: q500, size_fixed: true, size: large}
+checks:
+- claim: tab-size
+  rule: {type: beats, a: large, b: small, metric: rmse_y, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-size-medium
+  rule: {type: beats, a: large, b: medium, metric: rmse_y, direction: min}
+  on_pass: verified
+  on_fail: refuted

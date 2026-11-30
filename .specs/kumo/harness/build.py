@@ -6,6 +6,7 @@ Source line markup (at the end of an instruction line):
   [claim: a, b]            keep when every claim is verified
   [claim: a=refuted]       keep when claim a is refuted (the line states the refutation)
   [claim: a=mixed]         keep when claim a is mixed (the line states the narrowed scope)
+  [claim: a=untested]      keep when claim a is untested (the line says the measurement did not settle it)
   [doc: source]            upstream documentation, untested: moved under that heading
 A line whose claims are not at the expected status is dropped and reported. Headings, blank lines,
 table header/separator rows and fenced code are copied as they are. Code blocks must follow a line

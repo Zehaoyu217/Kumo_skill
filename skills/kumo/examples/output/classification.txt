@@ -1,8 +1,9 @@
-# printed by examples/classification.py when K0-09 ran it (run 20261130T010411Z-959916, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
+# printed by examples/classification.py when K0-09 ran it (run 20261130T075805Z-353dae, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
 data: vendor tables seed 0, sha vendors 4642bedb6ccb611e, incidents 65cfac6c7792f44d, spend c6adab959e2235b9; device mps
 context 5400 rows (anchors 12-29, label windows closed), query 600 rows (anchor 32)
 leak check refused: columns from tables with no time column are visible in full at every anchor and can leak the future: vendors.current_risk_rating. Give the table a tim ...
 leak check passed for 8 features
+duplicate context rows dropped: 0
 base rate: context 0.113, query 0.133
 range check: query rows outside the context range: tenure 32% (context 1 to 28)
   clipped to the context range before every model, baselines included: no context row lies past it

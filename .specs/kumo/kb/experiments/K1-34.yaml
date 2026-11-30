@@ -1,0 +1,38 @@
+id: K1-34
+phase: 1
+needs:
+- weights
+question: "The vendor classification claims of K1-10 and K1-12 at the wrapper defaults (size large, 1 estimator, tier, category and country codes declared categorical) on fresh seeds"
+origin: "added 2026-11-30 (round 6, the round-5 deferred list in GRILL-r5.md); written before it ran. Grill finding 7: those claims were measured at 8 estimators with the integer codes inferred numerical."
+revision: 1
+generator:
+  name: make_vendor_tables
+  n_vendors: 3000
+  months: 48
+  train_anchors: 2024-07-01..2025-10-01 quarterly
+  test_anchor: '2026-04-01'
+factors:
+  seed: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+arms:
+  kumo: {model: KumoTabular, task: classification, size: large, size_fixed: true, num_estimators: 1, context: "all six train anchors, same rows as the GBM (K1-10)"}
+  gbm: {baseline: vendor_gbm_baseline}
+  natural: {model: KumoTabular, task: classification, size: large, size_fixed: true, num_estimators: 1, context: "five anchors; the sixth held out for recalibration (K1-12)"}
+  oversampled: {model: KumoTabular, task: classification, size: large, size_fixed: true, num_estimators: 1, positive_share: 0.3, method: "positive rows duplicated (sampled with replacement)", recalibration: "isotonic, fit on the held-out last train anchor"}
+  undersampled: {model: KumoTabular, task: classification, size: large, size_fixed: true, num_estimators: 1, positive_share: 0.3, method: "negative rows dropped at random, no duplicates", recalibration: "isotonic, fit on the held-out last train anchor"}
+checks:
+- claim: tab-vendor-vs-gbm
+  rule: {type: within, a: kumo, b: gbm, metric: auroc, tol: 0.02}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-oversample-calibration
+  rule: {type: beats, a: oversampled, b: natural, metric: mean_pred, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-duplicates-hurt
+  rule: {type: beats, a: natural, b: oversampled, metric: auroc, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-undersample-shift
+  rule: {type: beats, a: undersampled, b: natural, metric: mean_pred, direction: max}
+  on_pass: verified
+  on_fail: refuted

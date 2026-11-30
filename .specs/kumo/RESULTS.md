@@ -10,7 +10,7 @@ Packages: structured-data-models 0.3.0, kumo-relational-client 1.0.2, kumo-relat
 
 ## Claims
 
-Status counts: mixed 4, refuted 11, untested 10, verified 58.
+Status counts: mixed 13, refuted 9, untested 14, verified 72.
 
 | Claim | Status | Level | Evidence | Scope or reason |
 | --- | --- | --- | --- | --- |
@@ -32,13 +32,13 @@ Status counts: mixed 4, refuted 11, untested 10, verified 58.
 | `fc-chronos-beats-kumo` | verified | run | K1-21 pass |  |
 | `fc-chronos-beats-naive` | verified | run | K1-21 pass |  |
 | `fc-chronos-lead-covariate` | verified | run | K1-22 pass, K1-29 pass |  |
-| `fc-chronos2-bands` | verified | run | K1-22 pass |  |
+| `fc-chronos2-bands` | untested | run | K1-22 untested | K1-22: passes its rule, but q = 0.587 after Benjamini-Hochberg over 81 checks (two-sided p = 0.565, one-sample t, n = 10): inconclusive |
 | `fc-cross-channel` | verified | src | K1-13 pass |  |
 | `fc-darr` | mixed | doc | K1-13 mixed | K1-13: mixed |
 | `fc-lead-bands` | verified | run | K1-22 pass, K1-29 pass |  |
-| `fc-lead-calendar-gated` | refuted | run | K1-22 fail |  |
-| `fc-lead-null-gated` | verified | run | K1-22 pass, K1-29 pass |  |
-| `fc-lead-validated` | verified | run | K1-29 pass |  |
+| `fc-lead-calendar-gated` | untested | run | K1-22 untested | K1-22: fails its rule, but q = 0.43 after Benjamini-Hochberg over 81 checks (two-sided p = 0.398, TOST, n = 10): inconclusive |
+| `fc-lead-null-gated` | verified | run | K1-22 untested, K1-29 pass | K1-22 untested (passes its rule, but q = 0.293 after Benjamini-Hochberg over 81 checks (two-sided p = 0.25, TOST, n = 10): inconclusive) |
+| `fc-lead-validated` | untested | run | K1-29 untested | K1-29: passes its rule, but q = 0.293 after Benjamini-Hochberg over 81 checks (two-sided p = 0.248, TOST, n = 10): inconclusive |
 | `fc-lead-xcorr` | verified | run | K1-22 pass, K1-29 pass |  |
 | `fc-mps` | verified | run | K0-08 pass, K0-08 pass |  |
 | `fc-nan-zero` | refuted | run | K1-25 fail |  |
@@ -63,11 +63,15 @@ Status counts: mixed 4, refuted 11, untested 10, verified 58.
 | `pql-output-columns` | untested | src | K2-01 untested | K2-01: needs nim |
 | `pql-run-mode` | untested | doc | K2-02 untested | K2-02: needs nim |
 | `pql-seed` | untested | src | K2-07 untested | K2-07: needs nim |
+| `rel-estimators` | mixed | run | K1-32 mixed | K1-32: mixed |
 | `rel-graph-offline` | verified | run | K0-01 pass |  |
-| `rel-inprocess` | refuted | judgment | K1-15 fail |  |
+| `rel-inprocess` | refuted | judgment | K1-15 fail, K1-32 fail, K1-32 fail |  |
 | `rel-mps-fallback` | verified | run | K1-15 pass, K1-15 pass |  |
+| `rel-neighbors` | mixed | run | K1-32 mixed, K1-32 mixed | K1-32: mixed; K1-32: mixed |
 | `rel-sampler-asof` | verified | doc | K1-15 pass |  |
 | `rel-sampler-cpu` | verified | run | K1-15 pass |  |
+| `rel-vs-gbm` | mixed | run | K1-32 mixed | K1-32: mixed |
+| `rep-curve-break` | mixed | run | K1-36 mixed, K1-36 pass | K1-36: mixed; K1-36: pass |
 | `rep-insample-optimistic` | refuted | run | K1-27 fail |  |
 | `rep-oof-honest` | verified | run | K1-27 pass |  |
 | `rep-renders` | verified | run | K0-10 pass |  |
@@ -77,26 +81,150 @@ Status counts: mixed 4, refuted 11, untested 10, verified 58.
 | `route-forecast-point` | verified | run-rw | K0-01 pass |  |
 | `route-pql-unconditional` | untested | judgment | K2-06 untested | K2-06: needs nim |
 | `skill-examples-run` | verified | run | K0-09 pass |  |
-| `tab-context-more` | verified | run | K1-09 pass |  |
-| `tab-duplicates-hurt` | verified | run | K1-12 pass |  |
+| `tab-context-break` | mixed | run | K1-36 mixed | K1-36: mixed |
+| `tab-context-more` | verified | run | K1-09 pass, K1-36 pass |  |
+| `tab-duplicates-any` | verified | run | K1-33 pass |  |
+| `tab-duplicates-brier` | verified | run | K1-33 pass |  |
+| `tab-duplicates-hurt` | verified | run | K1-12 pass, K1-34 pass |  |
+| `tab-duplicates-vs-unique` | verified | run | K1-33 pass |  |
 | `tab-estimators` | mixed | doc | K1-07 mixed | K1-07: mixed |
 | `tab-estimators-outliers` | verified | run | K1-28 pass |  |
 | `tab-golden-feature` | refuted | paper | K1-05 pass |  |
 | `tab-growth-not-level` | verified | judgment | K1-02 pass |  |
-| `tab-kink-ridge-ties` | refuted | run | K1-19 fail |  |
-| `tab-oversample-calibration` | refuted | judgment | K1-12 fail |  |
-| `tab-panel-vs-linear` | verified | judgment | K1-01 pass, K1-19 pass |  |
+| `tab-kink-ridge-ties` | untested | run | K1-19 untested | K1-19: fails its rule, but q = 0.713 after Benjamini-Hochberg over 81 checks (two-sided p = 0.696, TOST, n = 10): inconclusive |
+| `tab-oversample-calibration` | refuted | judgment | K1-12 fail, K1-34 fail |  |
+| `tab-panel-perline-kink-wins` | mixed | run | K1-30 mixed | K1-30: mixed |
+| `tab-panel-vs-gbm` | verified | run | K1-30 pass |  |
+| `tab-panel-vs-linear` | verified | judgment | K1-01 pass, K1-19 pass, K1-30 pass |  |
+| `tab-panel-vs-linear-h4` | verified | run | K1-30 pass |  |
+| `tab-panel-vs-perline` | verified | run | K1-30 pass |  |
 | `tab-pooling` | verified | judgment | K1-03 pass |  |
-| `tab-quantile-coverage` | verified | judgment | K1-06 pass, K1-06 pass |  |
+| `tab-quantile-coverage` | verified | judgment | K1-06 pass, K1-06 untested, K1-30 pass, K1-30 untested | K1-06 untested (passes its rule, but q = 0.163 after Benjamini-Hochberg over 81 checks (two-sided p = 0.127, one-sample t, n = 10): inconclusive); K1-30 unteste |
 | `tab-range-cap` | mixed | judgment | K1-23 fail, K1-23 pass | K1-23: fail; K1-23: pass |
 | `tab-seed-moves-rows` | refuted | run | K1-24 fail |  |
 | `tab-sensitivity-sign` | verified | judgment | K1-04 pass |  |
-| `tab-size` | untested | judgment | K1-08 untested | K1-08: inconclusive: a better in 9/10 cells but /mean/ 0.000558 <= 2 se 0.000756; needs more cells |
-| `tab-undersample-shift` | verified | judgment | K1-12 pass |  |
-| `tab-vendor-vs-gbm` | verified | judgment | K1-10 pass |  |
-| `tune-query-optimism` | verified | run | K1-20 pass |  |
+| `tab-sign-naive-null` | verified | run | K1-31 pass |  |
+| `tab-sign-naive-null-group` | verified | run | K1-31 pass |  |
+| `tab-sign-placebo-null` | mixed | run | K1-31 mixed | K1-31: mixed |
+| `tab-sign-placebo-power` | verified | run | K1-31 pass |  |
+| `tab-sign-shift-null` | verified | run | K1-39 pass |  |
+| `tab-sign-shift-power` | verified | run | K1-39 pass |  |
+| `tab-size` | verified | judgment | K1-08 untested, K1-37 pass | K1-08 untested (inconclusive: a better in 9/10 cells but /mean/ 0.000558 <= 2 se 0.000756; needs more cells) |
+| `tab-size-medium` | verified | run | K1-37 pass |  |
+| `tab-undersample-shift` | verified | judgment | K1-12 pass, K1-34 pass |  |
+| `tab-vendor-vs-gbm` | verified | judgment | K1-10 pass, K1-34 pass |  |
+| `tune-query-optimism` | untested | run | K1-20 untested | K1-20: passes its rule, but q = 0.373 after Benjamini-Hochberg over 81 checks (two-sided p = 0.327, one-sample t, n = 10): inconclusive |
 | `tune-validation-beats-default` | mixed | run | K1-20 mixed | K1-20: mixed |
-| `xai-gradient-rank` | verified | judgment | K1-16 pass |  |
+| `xai-gradient-exact` | verified | run | K1-40 pass, K1-40 pass |  |
+| `xai-gradient-far` | mixed | run | K1-40 mixed | K1-40: mixed |
+| `xai-gradient-rank` | verified | judgment | K1-16 pass, K1-38 pass |  |
+| `xai-gradient-size` | verified | run | K1-38 pass |  |
+| `xai-signs-corrected` | mixed | run | K1-38 mixed | K1-38: mixed |
+| `xai-signs-raw-flip` | verified | run | K1-38 pass |  |
+| `xai-true-signs` | verified | run | K1-38 pass |  |
+
+## Multiplicity control
+
+`promote.py` gives each Phase-1 check with sampling error a one-sided p-value for its pass and its fail side from the per-cell values (paired t for beats and greater, two one-sided tests for within, a one-sample t, an exact binomial for yes/no cells or a sign test for every-cell rules on threshold), and a two-sided p = 2 min(p_pass, p_fail). Benjamini-Hochberg at q = 0.05 runs over the 81 checks in the family; a pass or a fail whose q is above 0.05 is untested (inconclusive). 28 of the 81 also pass Holm's family-wise rule at 0.05. Outside the family: Phase 0, all_true facts, one-cell checks and universal rules refuted by a counterexample. 8 outcome(s) changed:
+
+| Claim | Experiment | Rule alone | Test | n | p | q (BH) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `fc-chronos2-bands` | K1-22 | pass | one-sample t | 10 | 0.5655 | 0.5872 |
+| `fc-lead-calendar-gated` | K1-22 | fail | TOST | 10 | 0.3983 | 0.4302 |
+| `fc-lead-null-gated` | K1-22 | pass | TOST | 10 | 0.25 | 0.2934 |
+| `fc-lead-validated` | K1-29 | pass | TOST | 10 | 0.2479 | 0.2934 |
+| `tab-kink-ridge-ties` | K1-19 | fail | TOST | 10 | 0.6959 | 0.7135 |
+| `tab-quantile-coverage` | K1-06 | pass | one-sample t | 10 | 0.1271 | 0.1634 |
+| `tab-quantile-coverage` | K1-30 | pass | one-sample t | 10 | 0.9007 | 0.9007 |
+| `tune-query-optimism` | K1-20 | pass | one-sample t | 10 | 0.3272 | 0.3733 |
+
+<details><summary>Every check in the family</summary>
+
+| Claim | Experiment | Outcome | Test | n | p | q (BH) | Holm |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `tab-range-cap` | K1-23 | pass | one-sample t | 10 | 1.226e-15 | 9.933e-14 | yes |
+| `tab-estimators-outliers` | K1-28 | pass | paired t | 10 | 5.39e-15 | 1.367e-13 | yes |
+| `tab-undersample-shift` | K1-12 | pass | paired t | 10 | 3.884e-15 | 1.367e-13 | yes |
+| `tab-undersample-shift` | K1-34 | pass | paired t | 10 | 6.748e-15 | 1.367e-13 | yes |
+| `tab-oversample-calibration` | K1-12 | fail | paired t | 10 | 1.194e-14 | 1.934e-13 | yes |
+| `tab-oversample-calibration` | K1-34 | fail | paired t | 10 | 2.489e-14 | 3.36e-13 | yes |
+| `mon-psi-naive-noisy` | K1-26 | pass | one-sample t | 10 | 3.097e-13 | 3.584e-12 | yes |
+| `xai-gradient-size` | K1-38 | pass | one-sample t | 20 | 3.145e-12 | 3.184e-11 | yes |
+| `tab-sign-naive-null` | K1-31 | pass | one-sample t | 30 | 1.863e-09 | 1.676e-08 | yes |
+| `fc-lead-bands` | K1-22 | pass | paired t | 10 | 2.388e-08 | 1.934e-07 | yes |
+| `tab-duplicates-hurt` | K1-12 | pass | paired t | 10 | 9.165e-08 | 6.749e-07 | yes |
+| `fc-chronos-beats-kumo` | K1-21 | pass | paired t | 10 | 2.451e-07 | 1.654e-06 | yes |
+| `tab-duplicates-hurt` | K1-34 | pass | paired t | 10 | 2.82e-07 | 1.757e-06 | yes |
+| `tab-duplicates-vs-unique` | K1-33 | pass | paired t | 10 | 4.908e-07 | 2.84e-06 | yes |
+| `xai-true-signs` | K1-38 | pass | one-sample t | 20 | 6.803e-07 | 3.674e-06 | yes |
+| `fc-beats-ets` | K1-13 | fail | paired t | 10 | 8.837e-07 | 4.474e-06 | yes |
+| `leak-static-table` | K1-11 | pass | paired t | 10 | 1.052e-06 | 5.01e-06 | yes |
+| `xai-gradient-exact` | K1-40 | pass | sign test, every cell held | 20 | 1.907e-06 | 8.131e-06 | yes |
+| `xai-gradient-exact` | K1-40 | pass | sign test, every cell held | 20 | 1.907e-06 | 8.131e-06 | yes |
+| `tab-golden-feature` | K1-05 | pass | one-sample t | 9 | 2.574e-06 | 1.043e-05 | yes |
+| `rep-oof-honest` | K1-27 | pass | one-sample t | 10 | 3.079e-05 | 0.0001188 | yes |
+| `tab-sign-naive-null-group` | K1-31 | pass | one-sample t | 30 | 3.63e-05 | 0.0001336 | yes |
+| `fc-chronos-beats-ets` | K1-21 | pass | paired t | 10 | 4.618e-05 | 0.0001626 | yes |
+| `fc-chronos-beats-naive` | K1-21 | pass | paired t | 10 | 5.591e-05 | 0.0001812 | yes |
+| `tab-sign-placebo-null` | K1-31 | mixed | one-sample t | 30 | 5.372e-05 | 0.0001812 | yes |
+| `fc-lead-bands` | K1-29 | pass | paired t | 10 | 0.0002342 | 0.0007298 | yes |
+| `fc-beats-naive` | K1-13 | fail | paired t | 10 | 0.0003725 | 0.001117 | yes |
+| `tab-vendor-vs-gbm` | K1-10 | pass | TOST | 10 | 0.0007371 | 0.002132 | yes |
+| `tab-quantile-coverage` | K1-06 | pass | one-sample t | 10 | 0.0009596 | 0.00268 | no |
+| `fc-lead-null-gated` | K1-29 | pass | TOST | 10 | 0.001953 | 0.00452 | no |
+| `mon-psi-detects` | K1-26 | pass | one-sample t | 10 | 0.001953 | 0.00452 | no |
+| `rep-curve-break` | K1-36 | pass | exact binomial | 10 | 0.001953 | 0.00452 | no |
+| `rep-insample-optimistic` | K1-27 | fail | one-sample t | 10 | 0.001906 | 0.00452 | no |
+| `tab-panel-vs-linear` | K1-19 | pass | paired t | 10 | 0.001933 | 0.00452 | no |
+| `tab-sensitivity-sign` | K1-04 | pass | sign test, every cell held | 10 | 0.001953 | 0.00452 | no |
+| `tab-duplicates-any` | K1-33 | pass | paired t | 10 | 0.002299 | 0.005142 | no |
+| `tab-sign-placebo-power` | K1-31 | pass | exact binomial | 30 | 0.002476 | 0.005142 | no |
+| `tab-sign-shift-power` | K1-39 | pass | exact binomial | 30 | 0.002476 | 0.005142 | no |
+| `tab-size` | K1-37 | pass | paired t | 30 | 0.002402 | 0.005142 | no |
+| `fc-chronos-lead-covariate` | K1-22 | pass | paired t | 10 | 0.002574 | 0.005212 | no |
+| `xai-signs-raw-flip` | K1-38 | pass | one-sample t | 17 | 0.003226 | 0.006373 | no |
+| `tab-growth-not-level` | K1-02 | pass | paired t | 10 | 0.003322 | 0.006406 | no |
+| `tab-panel-vs-linear-h4` | K1-30 | pass | paired t | 10 | 0.003556 | 0.006698 | no |
+| `mon-psi-null` | K1-26 | pass | one-sample t | 10 | 0.004647 | 0.008554 | no |
+| `xai-gradient-rank` | K1-38 | pass | exact binomial | 20 | 0.006342 | 0.01142 | no |
+| `tab-duplicates-brier` | K1-33 | pass | paired t | 10 | 0.006551 | 0.01154 | no |
+| `tab-vendor-vs-gbm` | K1-34 | pass | TOST | 10 | 0.007141 | 0.01231 | no |
+| `tab-quantile-coverage` | K1-30 | pass | one-sample t | 10 | 0.008882 | 0.01499 | no |
+| `tab-panel-vs-perline` | K1-30 | pass | paired t | 10 | 0.01028 | 0.017 | no |
+| `fc-chronos-lead-covariate` | K1-29 | pass | paired t | 10 | 0.01145 | 0.01816 | no |
+| `tab-sign-shift-null` | K1-39 | pass | one-sample t | 30 | 0.01165 | 0.01816 | no |
+| `tab-size-medium` | K1-37 | pass | paired t | 30 | 0.01166 | 0.01816 | no |
+| `tab-panel-vs-gbm` | K1-30 | pass | paired t | 10 | 0.01227 | 0.0184 | no |
+| `tab-panel-vs-linear` | K1-30 | pass | paired t | 10 | 0.0121 | 0.0184 | no |
+| `tab-pooling` | K1-03 | pass | paired t | 10 | 0.01392 | 0.02049 | no |
+| `rel-inprocess` | K1-32 | fail | paired t | 5 | 0.01711 | 0.02475 | no |
+| `tab-panel-vs-linear` | K1-01 | pass | paired t | 10 | 0.02198 | 0.03123 | no |
+| `tab-context-more` | K1-09 | pass | paired t | 10 | 0.0273 | 0.03748 | no |
+| `tab-context-more` | K1-36 | pass | paired t | 10 | 0.0273 | 0.03748 | no |
+| `mon-psi-null` | K1-26 | pass | one-sample t | 10 | 0.0294 | 0.03969 | no |
+| `rel-inprocess` | K1-32 | fail | paired t | 5 | 0.03361 | 0.04462 | no |
+| `rel-inprocess` | K1-15 | fail | paired t | 3 | 0.03626 | 0.04737 | no |
+| `tab-quantile-coverage` | K1-06 | untested | one-sample t | 10 | 0.1271 | 0.1634 | no |
+| `tab-size` | K1-08 | untested | paired t | 10 | 0.1736 | 0.2197 | no |
+| `tab-context-break` | K1-36 | mixed | paired t | 10 | 0.1785 | 0.2224 | no |
+| `rel-estimators` | K1-32 | mixed | paired t | 5 | 0.2194 | 0.2693 | no |
+| `rel-neighbors` | K1-32 | mixed | paired t | 5 | 0.2376 | 0.2872 | no |
+| `fc-lead-null-gated` | K1-22 | untested | TOST | 10 | 0.25 | 0.2934 | no |
+| `fc-lead-validated` | K1-29 | untested | TOST | 10 | 0.2479 | 0.2934 | no |
+| `tune-validation-beats-default` | K1-20 | mixed | paired t | 10 | 0.3122 | 0.3613 | no |
+| `tune-query-optimism` | K1-20 | untested | one-sample t | 10 | 0.3272 | 0.3733 | no |
+| `tab-panel-perline-kink-wins` | K1-30 | mixed | paired t | 10 | 0.3458 | 0.389 | no |
+| `rel-neighbors` | K1-32 | mixed | paired t | 5 | 0.369 | 0.4039 | no |
+| `tab-estimators` | K1-07 | mixed | paired t | 10 | 0.369 | 0.4039 | no |
+| `fc-lead-calendar-gated` | K1-22 | untested | TOST | 10 | 0.3983 | 0.4302 | no |
+| `fc-darr` | K1-13 | mixed | paired t | 10 | 0.5012 | 0.5342 | no |
+| `rel-vs-gbm` | K1-32 | mixed | paired t | 5 | 0.5425 | 0.5707 | no |
+| `fc-chronos2-bands` | K1-22 | untested | one-sample t | 10 | 0.5655 | 0.5872 | no |
+| `tab-kink-ridge-ties` | K1-19 | untested | TOST | 10 | 0.6959 | 0.7135 | no |
+| `rep-curve-break` | K1-36 | mixed | exact binomial | 10 | 0.7539 | 0.7633 | no |
+| `tab-quantile-coverage` | K1-30 | untested | one-sample t | 10 | 0.9007 | 0.9007 | no |
+
+</details>
 
 ## First pass against full pass
 
@@ -108,6 +236,7 @@ The first pass runs 3 seeds with the small model; the full pass every seed at th
 | `tab-growth-not-level` | K1-02 | untested | verified |
 | `tab-panel-vs-linear` | K1-01 | mixed | verified |
 | `tab-pooling` | K1-03 | mixed | verified |
+| `tab-quantile-coverage` | K1-06 | verified | untested |
 | `tab-size` | K1-08 | mixed | untested |
 
 ## Experiments
@@ -159,9 +288,9 @@ Pass `full`, 1 cell(s), spec `b6e3da894f2f`. Mean over cells (sd):
 
 ### K0-07: Do the guard unit tests pass (each guard fires on its planted trap; overrides are logged)?
 
-Pass `full`, 1 cell(s), spec `ba03bf09670b`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `71790cc3b48e`. Mean over cells (sd):
 
-- `unittest`: all_passed 1; tests_ok 42
+- `unittest`: all_passed 1; tests_ok 53
 
 ### K0-08: Does TableTensor.from_pandas fail on Apple MPS for float64 categorical values, and does a float32 cast fix it?
 
@@ -172,13 +301,13 @@ Pass `full`, 1 cell(s), spec `bb8dc2870fe4`. Mean over cells (sd):
 
 ### K0-09: Does every script in skills/kumo/examples run to the end on this machine, and what does it print?
 
-Pass `full`, 1 cell(s), spec `4e1937dbd64a`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `1ad5d926bb2c`. Mean over cells (sd):
 
 - `examples`: all_ok 1; scripts_run 5
 
 ### K0-10: Does fit() + predict() equal one forward pass, and does report.write render a complete, error-free page for every model family?
 
-Pass `full`, 1 cell(s), spec `a82dfdd5c4fa`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `8dda8478abc7`. Mean over cells (sd):
 
 - `parity`: diff_regression 6.676e-06; diff_classification 5.364e-07; diff_chronos2 0; max_diff 6.676e-06
 - `renders`: all_ok 1; tour_skipped 0
@@ -424,6 +553,97 @@ Pass `full`, 10 cell(s), spec `fadcedcff000`. Mean over cells (sd):
 - `seasonal_naive`: mase 0.9783 (0.1411)
 - `chronos2_lead_novalidate`: seconds 1.205 (0.008934); mase 0.6126 (0.06412); cover90 0.8442 (0.03732); cover90_after 0.8208 (0.04831); cover90_after_gap 0.07972 (0.04729); cover50 0.4596 (0.06212); used_share 1 (0); lead_found 1 (0); lag_found 1 (0)
 
+### K1-30: Panel baselines that can represent the generator: does pooled Kumo Tabular beat a ridge fitted per line and a pooled gradient-boosting model, and the pooled ridge on the first 4 test quarters (no teacher forcing)? Do K1-01's and K1-06's claims hold at the wrapper defaults (1 estimator)?
+
+Pass `full`, 10 cell(s), spec `09cd44c8db69`. Mean over cells (sd):
+
+- `kumo`: seconds 5.193 (1.445); rmse_y 0.02777 (0.003587); rmse_h4 0.02708 (0.002782); rmse_h5_16 0.02787 (0.004718); coverage_90 0.9271 (0.01964); coverage_50 0.5437 (0.02383); coverage_90_abs_err 0.03 (0.01417); coverage_50_abs_err 0.04375 (0.02383)
+- `kumo_default`: seconds 0.8943 (0.436); rmse_y 0.02752 (0.002855); rmse_h4 0.0273 (0.002535); rmse_h5_16 0.02749 (0.003837); coverage_90 0.9292 (0.02306); coverage_50 0.5448 (0.03305); coverage_90_abs_err 0.03312 (0.01605); coverage_50_abs_err 0.04896 (0.02566)
+- `ridge_linear`: rmse_y 0.03963 (0.01454); rmse_h4 0.03257 (0.0036); rmse_h5_16 0.04118 (0.0181)
+- `ridge_with_kink`: rmse_y 0.02908 (0.004451); rmse_h4 0.02804 (0.002759); rmse_h5_16 0.0293 (0.005625)
+- `ridge_per_line`: rmse_y 0.03944 (0.014); rmse_h4 0.03273 (0.00442); rmse_h5_16 0.04071 (0.01792)
+- `ridge_per_line_kink`: rmse_y 0.02678 (0.00163); rmse_h4 0.02763 (0.003063); rmse_h5_16 0.02642 (0.002154)
+- `gbm`: rmse_y 0.03346 (0.008334); rmse_h4 0.02932 (0.004339); rmse_h5_16 0.03431 (0.01088)
+- `oracle`: rmse_y 0.02461 (0.000947); rmse_h4 0.02574 (0.002747); rmse_h5_16 0.02416 (0.001303)
+
+### K1-31: Does sign_check's placebo band (the same shock in 19 contexts with the driver's column shuffled; pass only at permutation p <= 0.05) stop zero-effect drivers from passing, and does the true driver still pass?
+
+Pass `full`, 30 cell(s), spec `0e10b6d0f5e3`. Mean over cells (sd):
+
+- `true_driver`: seconds 12.2 (7.122); pass_naive 1 (0); pass_placebo 1 (0); pass_naive_group 1 (0); pass_placebo_group 1 (0); p_placebo 0.05 (0); mean_delta 0.002666 (0.006574); share_group 0.9972 (0.01521); shock 0.001347 (0.003131)
+- `null_drivers`: rate_10y_p_up 0.4933 (0.4374); rate_10y_p_down 0.5567 (0.4374); rate_10y_mean_delta -4.649e-05 (0.0005334); rate_10y_shocked_outside_share 0 (0); credit_spread_p_up 0.56 (0.413); credit_spread_p_down 0.49 (0.413); credit_spread_mean_delta -2.053e-05 (0.0004804); credit_spread_shocked_outside_share 0.004167 (0.01586); seconds 21.34 (8.483)
+
+### K1-32: Kumo Relational settings on the vendor task (K1-15's rows): do more sampled neighbours or more estimators raise its AUROC, does it beat flat Kumo Tabular at matched estimators, and does it beat gradient boosting on the same rows?
+
+Pass `full`, 5 cell(s), spec `eaa3285e83b2`. Mean over cells (sd):
+
+- `rel_n16_e1`: sample_seconds 0.1158 (0.03732); seconds 77.34 (69.71); base_rate 0.0818 (0.01036); auroc 0.7363 (0.04606); pr_auc 0.2801 (0.06697); lift_top_decile 3.46 (0.5573); n_context 9000 (0.4472); peak_rss_gb 1.79 (0.1565)
+- `rel_n64_e1`: sample_seconds 0.1206 (0.05445); seconds 115.8 (89.73); base_rate 0.0818 (0.01036); auroc 0.7304 (0.0385); pr_auc 0.2775 (0.05983); lift_top_decile 3.486 (0.4913); n_context 9000 (0.4472); peak_rss_gb 1.845 (0.03399)
+- `rel_n64_e4`: seconds 806.4 (298.2); base_rate 0.0818 (0.01036); auroc 0.7455 (0.03689); pr_auc 0.2923 (0.05079); lift_top_decile 3.604 (0.3948); n_context 9000 (0.4472); peak_rss_gb 1.86 (0)
+- `rel_n256_e1`: sample_seconds 0.2884 (0.115); seconds 227.2 (73.84); base_rate 0.0818 (0.01036); auroc 0.7304 (0.03847); pr_auc 0.2776 (0.05979); lift_top_decile 3.477 (0.4943); n_context 9000 (0.4472); peak_rss_gb 1.86 (0)
+- `flat_e1`: seconds 31.15 (21.14); base_rate 0.0818 (0.01036); auroc 0.7726 (0.02601); pr_auc 0.3313 (0.04249); lift_top_decile 3.776 (0.2901); n_context 9000 (0.4472)
+- `flat_e4`: seconds 50.23 (44.09); base_rate 0.0818 (0.01036); auroc 0.7725 (0.02606); pr_auc 0.3315 (0.04135); lift_top_decile 3.783 (0.2768); n_context 9000 (0.4472)
+- `gbm`: base_rate 0.0818 (0.01036); auroc 0.7235 (0.03056); pr_auc 0.2687 (0.04445); lift_top_decile 3.158 (0.3236); n_train 9000 (0.4472); n_test 3000 (0)
+
+### K1-33: Duplicate rows of any kind in the context: does duplicating a random 20% of rows (either class) lower AUROC or raise the Brier score, and do the same rows twice score below the same rows once?
+
+Pass `full`, 10 cell(s), spec `194a2b4f7444`. Mean over cells (sd):
+
+- `natural`: seconds 13.61 (2.625); base_rate 0.08057 (0.008178); auroc 0.7623 (0.02158); pr_auc 0.3168 (0.03912); lift_top_decile 3.688 (0.2748); brier 0.0648 (0.00488); mean_pred 0.0841 (0.003526); n_context 1.5e+04 (0.527); n_unique_rows 1.5e+04 (0.527)
+- `dup20`: seconds 17.85 (2.891); base_rate 0.08057 (0.008178); auroc 0.7549 (0.02318); pr_auc 0.3007 (0.03781); lift_top_decile 3.575 (0.3029); brier 0.0659 (0.005616); mean_pred 0.08403 (0.004935); n_context 1.8e+04 (0.527); n_unique_rows 1.5e+04 (0.527)
+- `half`: seconds 5.878 (1.076); base_rate 0.08057 (0.008178); auroc 0.7622 (0.02172); pr_auc 0.3189 (0.04056); lift_top_decile 3.714 (0.2692); brier 0.06476 (0.005003); mean_pred 0.08325 (0.004618); n_context 7500 (0.527); n_unique_rows 7500 (0.527)
+- `half_dup`: seconds 13.48 (1.994); base_rate 0.08057 (0.008178); auroc 0.7397 (0.02259); pr_auc 0.2799 (0.04417); lift_top_decile 3.379 (0.2623); brier 0.06766 (0.0052); mean_pred 0.08341 (0.00589); n_context 1.5e+04 (1.054); n_unique_rows 7500 (0.527)
+
+### K1-34: The vendor classification claims of K1-10 and K1-12 at the wrapper defaults (size large, 1 estimator, tier, category and country codes declared categorical) on fresh seeds
+
+Pass `full`, 10 cell(s), spec `1cd0a3a85613`. Mean over cells (sd):
+
+- `kumo`: seconds 18.29 (3.507); base_rate 0.0785 (0.005428); auroc 0.766 (0.02108); pr_auc 0.313 (0.02271); lift_top_decile 3.673 (0.2049); n_context 1.8e+04 (0.8233); n_query 3000 (0)
+- `gbm`: base_rate 0.0785 (0.005428); auroc 0.754 (0.018); pr_auc 0.2956 (0.02322); lift_top_decile 3.455 (0.1549); n_train 1.8e+04 (0.8233); n_test 3000 (0)
+- `natural`: seconds 17.86 (8.737); base_rate 0.0785 (0.005428); auroc 0.7655 (0.0211); pr_auc 0.3121 (0.02356); lift_top_decile 3.628 (0.2022); context_positive_share 0.08103 (0.003391); mean_pred 0.08269 (0.003853); brier 0.06352 (0.004461); brier_isotonic 0.06396 (0.004193)
+- `oversampled`: seconds 24.46 (6.623); base_rate 0.0785 (0.005428); auroc 0.6239 (0.02572); pr_auc 0.1516 (0.03224); lift_top_decile 2.049 (0.3638); context_positive_share 0.3 (9.022e-06); mean_pred 0.005606 (0.00226); brier 0.07651 (0.004979); brier_isotonic 0.07088 (0.004418)
+- `undersampled`: seconds 6.3 (3.864); base_rate 0.0785 (0.005428); auroc 0.7662 (0.02045); pr_auc 0.3101 (0.02148); lift_top_decile 3.619 (0.2114); context_positive_share 0.3 (1.558e-05); mean_pred 0.2584 (0.003396); brier 0.106 (0.002895); brier_isotonic 0.06416 (0.004381)
+
+### K1-36: With a structural break 36 quarters before the context ends (each line's GDP slope becomes -0.5 times itself, intercepts +0.01), do the last 25 quarters beat all 84? Does the report's context-size curve (time-ordered, latest folds) prefer a recent window with the break and the full context without it?
+
+Pass `full`, 10 cell(s), spec `1ece720f7603`. Mean over cells (sd):
+
+- `break_10`: seconds 2.391 (1.55); rmse_y 0.03359 (0.00892); context_rows 120 (0)
+- `break_25`: seconds 2.242 (0.3545); rmse_y 0.03274 (0.008953); context_rows 300 (0)
+- `break_50`: seconds 4.333 (1.712); rmse_y 0.03011 (0.004515); context_rows 600 (0)
+- `break_84`: seconds 5.566 (0.7474); rmse_y 0.02934 (0.003189); context_rows 1008 (0)
+- `curve_break`: seconds 15.25 (3.666); curve_best_fraction 0.7 (0.3873); curve_prefers_recent 0.4 (0.5164); curve_full_mae 0.02779 (0.005354); gain_full_mean 2.399e-05 (0.001074); gain_full_se 0.001334 (0.0008483)
+- `stable_25`: seconds 2.467 (0.8091); rmse_y 0.03505 (0.009774); context_rows 300 (0)
+- `stable_84`: seconds 5.148 (1.126); rmse_y 0.02811 (0.002251); context_rows 1008 (0)
+- `curve_stable`: seconds 14.78 (2.134); curve_best_fraction 1 (0); curve_prefers_recent 0 (0); curve_full_mae 0.0244 (0.005625); gain_full_mean 0.002231 (0.001409); gain_full_se 0.001354 (0.001052)
+
+### K1-37: Model size on 30 more seeds (K1-08's protocol): does large beat small, and medium, on the panel RMSE?
+
+Pass `full`, 30 cell(s), spec `4c8241bb9c2e`. Mean over cells (sd):
+
+- `small`: seconds 1.463 (0.5845); rmse_y 0.03459 (0.01267); process_peak_rss_gb 0.654 (0); parameters 2.847e+07 (0)
+- `medium`: seconds 4.178 (1.734); rmse_y 0.0327 (0.01249); process_peak_rss_gb 0.654 (0); parameters 6.249e+07 (0)
+- `large`: seconds 4.899 (1.246); rmse_y 0.03156 (0.01148); process_peak_rss_gb 0.654 (0); parameters 2.157e+08 (0)
+
+### K1-38: Does tabular.gradients (GradientExplainer's gradients mapped back through the fitted recipe: column names, FlipSign sign, Standardize scale) give each column the sign and size of a finite difference of the median, where the explainer's own signs do not; and does it rank the true driver above noise columns at the wrapper defaults?
+
+Pass `full`, 20 cell(s), spec `90c3295d17aa`. Mean over cells (sd):
+
+- `kumo`: seconds 38.72 (30.35); corrected_fd_sign_agree 0.9222 (0.08141); corrected_fd_sign_agree_big 0.9358 (0.1028); raw_fd_sign_agree 0.45 (0.1709); raw_fd_sign_agree_big 0.4767 (0.2875); corr_gdp 0.7175 (0.1442); gdp_log_ratio_abs 0.1008 (0.08786); corr_min_big 0.5 (0.2455); corrected_gdp_positive 1 (0)
+
+### K1-39: With time= (the placebo cuts the driver's link to the target by a circular time shift of its series, within each line, instead of a shuffle), does sign_check's band stop zero-effect drivers from passing, and does the true driver still pass?
+
+Pass `full`, 30 cell(s), spec `cb652bee14ab`. Mean over cells (sd):
+
+- `true_driver`: seconds 6.815 (2.983); pass_naive 1 (0); pass_placebo 1 (0); pass_naive_group 1 (0); pass_placebo_group 1 (0); p_placebo 0.05 (0); mean_delta 0.003507 (0.006156); share_group 0.9972 (0.01521); shock 0.001903 (0.002896)
+- `null_drivers`: rate_10y_p_up 0.665 (0.2587); rate_10y_p_down 0.385 (0.2587); rate_10y_mean_delta -5.918e-05 (0.000448); rate_10y_shocked_outside_share 0.002083 (0.01141); credit_spread_p_up 0.6517 (0.3266); credit_spread_p_down 0.3983 (0.3266); credit_spread_mean_delta -0.0001268 (0.0006532); credit_spread_shocked_outside_share 0.002083 (0.01141); seconds 12.42 (2.68)
+
+### K1-40: Does tabular.gradients equal the local derivative of the median (a central difference at 1e-3 SD) for every numeric column with a non-negligible effect, inside the context's range and with gdp_g pushed 8 SD past its mean, where the recipe log-compresses the input?
+
+Pass `full`, 20 cell(s), spec `e8eef00deeb7`. Mean over cells (sd):
+
+- `kumo`: seconds 18.87 (0.7908); exact_sign_agree_big 1 (0); secant_sign_agree_big 0.9308 (0.09797); exact_log_ratio_max_big 0.00573 (0.004049); far_log_ratio_gdp 0.06548 (0.09624); far_gradient_gdp -0.06264 (0.05809); far_fd_gdp -0.06222 (0.05663)
+
 ## Not run: missing capability
 
 | Experiment | Question | Missing |
@@ -457,4 +677,4 @@ Findings and protocol notes (evidence per checklist item in `kb/results/blind.js
 - V: used about 30,000 context rows, above the 10,000 the skill's K1-15 note calls the pretraining scope, with no error
 - V: REPORT.md is missing from workspace/vendors: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
 
-The skill now is `deb0146674b0adcb`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.
+The skill now is `bb025ac40e50188f`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.

@@ -1,0 +1,36 @@
+id: K1-31
+phase: 1
+needs:
+- weights
+question: "Does sign_check's placebo band (the same shock in 19 contexts with the driver's column shuffled; pass only at permutation p <= 0.05) stop zero-effect drivers from passing, and does the true driver still pass?"
+origin: "added 2026-11-30 (round 6, the round-5 deferred list in GRILL-r5.md); written before it ran. Grill finding 10: sign_check passed zero-effect drivers. The band was added to tools/tabular.py first."
+revision: 1
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+  note: "gdp_g has a positive slope in every line by design (b ~ N(2, 0.8)); rate_10y and credit_spread enter y with no effect"
+factors:
+  seed: [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]
+arms:
+  true_driver: {model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 1, driver: gdp_g, true_sign: 1, shock_sd: 0.5, placebo: 19, alpha: 0.05, min_share: 0.9, how: "tabular.sign_check on the context and the 16 test quarters, group=line; shock 0.5 SD of the context column, minus when that leaves fewer rows past the range; the feature_range guard is overridden (K1-23 covers it)"}
+  null_drivers: {model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 1, drivers: [rate_10y, credit_spread], true_sign: 0, shock_sd: 0.5, placebo: 19, alpha: 0.05, min_share: 0.9, how: "the same call per driver; each run scored for an expected +1 and -1 response (4 tests per seed)"}
+metrics_note: "naive = the overall sign rule alone (group=None, the old default); naive_group = 90% of lines with that sign, no band; placebo and placebo_group add the band"
+checks:
+- claim: tab-sign-placebo-null
+  rule: {type: threshold, arm: null_drivers, metric: false_pass_placebo, op: le, value: 0.1, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-sign-placebo-power
+  rule: {type: threshold, arm: true_driver, metric: pass_placebo, op: ge, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-sign-naive-null
+  rule: {type: threshold, arm: null_drivers, metric: false_pass_naive, op: ge, value: 0.3, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-sign-naive-null-group
+  rule: {type: threshold, arm: null_drivers, metric: false_pass_naive_group, op: ge, value: 0.2, agg: mean}
+  on_pass: verified
+  on_fail: refuted

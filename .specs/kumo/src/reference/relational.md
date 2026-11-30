@@ -12,7 +12,10 @@
 - The sampler needs `pyg-lib`, which `sdm` does not declare; without it `RelationalSampler(...)` raises `ImportError` (install: `ops.md`). [claim: ops-pyg-lib]
 - Build the `RelationalData` and sample on CPU (the sampler refuses MPS tensors), then move the sampled task table and `related_tables` to the model's device with `.to(device)`. [claim: rel-sampler-cpu]
 - On MPS, set `PYTORCH_ENABLE_MPS_FALLBACK=1` before Python starts: the Kumo Relational forward calls `aten::_convert_indices_from_coo_to_csr`, which MPS lacks, and raises `NotImplementedError`; with the variable that op runs on CPU and the forward completes. [claim: rel-mps-fallback]
-- On the vendor backtest it scored below Kumo Tabular on hand-built as-of features over the same rows: AUROC 0.704 against 0.760 over 3 seeds, with one hop of 64 neighbours and 1 estimator against large with 4 estimators; a gradient-boosting model on the same rows scored 0.709, level with Kumo Relational. The settings differ between the arms, so this is a verdict on this setting, not on the model. Build as-of features and use Kumo Tabular first; run Kumo Relational only as a comparison on the same rows. [claim: rel-inprocess=refuted]
+- On the vendor backtest it scored below Kumo Tabular on hand-built as-of features over the same rows at matched estimators, on every one of 5 seeds: AUROC 0.730 against 0.773 with 1 estimator each, 0.746 against 0.773 with 4 (one hop of 64 neighbours; the first test, 3 seeds: 0.704 against 0.760). Build as-of features and use Kumo Tabular first; run Kumo Relational only as a comparison on the same rows. [claim: rel-inprocess=refuted]
+- Gradient boosting on the same as-of rows scored 0.724, level with Kumo Relational (ahead of it in 1 of 5 seeds). [claim: rel-vs-gbm=mixed]
+- Four estimators raised its AUROC by 0.015 (in 4 of 5 seeds, not settled on 5) for about 7 times the forward time. [claim: rel-estimators=mixed]
+- Fan-out (`num_neighbors`): no vendor had more than 39 related rows of a kind before an anchor, so 64 and 256 neighbours sampled the same rows and scored the same; 16 trimmed most vendors' spend history and scored 0.736 against 0.730. Count an entity's related rows before raising the fan-out. [claim: rel-neighbors=mixed]
 
 ## PQL
 

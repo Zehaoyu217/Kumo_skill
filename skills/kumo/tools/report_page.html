@@ -329,7 +329,7 @@
       box.append(DP.h('h3', { text: 'All measures' }));
       box.append(DP.table([{ key: 'name', label: 'Model' }, ...keys.map(k => ({ key: k, label: lbl[k], num: true, fmt: v => k === 'cover80' ? DP.pct(v) : DP.sig(v) }))],
         names.map(n => Object.assign({ name: n }, d.overall[n]))));
-      box.append(DP.para('The training distribution baseline predicts the training targets\' quantiles for every row, so its band coverage and CRPS are comparable. Gradient boosting runs with early stopping on 15% of the training rows when a fold has 200 rows or more.'));
+      box.append(DP.para('The training distribution baseline predicts the training targets\' quantiles for every row, so its band coverage and CRPS are comparable. With time and groups given, the ridge per group is fitted on each group\'s own training rows (the pooled ridge for groups with too few). Gradient boosting runs with early stopping on 15% of the training rows when a fold has 200 rows or more.'));
     }))();
   </script>
 </section>
@@ -351,16 +351,18 @@
   <div class="inner"><div class="pad"></div></div>
   <script>
     (() => DP.detail(document.currentScript.closest('section'), DP.read('data-effects'), DP.read('data-gaps'), (box, d) => {
-      DP.head(box, 'How the prediction moves', `${d.target} as one feature sweeps its range, the others held at each row's values: the average (navy) and one line per row (grey), on ${d.rows}. Shaded: beyond the context's range, where the model squashes inputs.`);
+      DP.head(box, 'How the prediction moves', `${d.target} as one feature sweeps its range, the others held at each row's values: the average (navy) and one line per row (grey), on ${d.rows}. Shaded: beyond the context's range, where the model squashes inputs. Dashed grey, for the top features: the same sweep after that column was shuffled in the context (its link to the target cut); a curve that swings no more than twice that one is within noise.`);
       const grid = DP.h('div', { class: 'grid3' }); box.append(grid);
       d.features.forEach(e => {
         const cell = DP.h('div'); grid.append(cell);
         const dir = e.direction > 0 ? '↑' : e.direction < 0 ? '↓' : '';
-        cell.append(DP.h('div', { class: 'small' }, DP.h('strong', { text: e.feature + ' ', class: e.direction < 0 ? 'tone-bad' : 'tone-good' }), `${dir} swing ${DP.sig(e.swing)}` + (e.spread != null ? ` · row spread ${DP.sig(e.spread)}` : '')));
+        cell.append(DP.h('div', { class: 'small' }, DP.h('strong', { text: e.feature + ' ', class: e.direction < 0 ? 'tone-bad' : 'tone-good' }), `${dir} swing ${DP.sig(e.swing)}` + (e.spread != null ? ` · row spread ${DP.sig(e.spread)}` : '') + (e.placebo_swing != null ? ` · shuffled ${DP.sig(e.placebo_swing)}` : '') + (e.slope ? ` · local slope ${DP.sig(e.slope.mean)} (middle half ${DP.sig(e.slope.q25)} to ${DP.sig(e.slope.q75)})` : '')));
+        if (e.within_noise) cell.append(DP.para('Within noise: the shuffled column moves the prediction about as much.', 'small tone-bad'));
         if (e.kind === 'numeric') {
           const xs = e.grid, L = [{ type: 'shade', from: xs[0], to: e.range[0] }, { type: 'shade', from: e.range[1], to: xs[xs.length - 1] }];
           if (e.lo) L.push({ type: 'area', x: xs, lo: e.lo, hi: e.hi, cls: 'band' });
           L.push({ type: 'lines', x: xs, ys: e.ice }, { type: 'line', x: xs, y: e.pd }, { type: 'rug', x: e.rug });
+          if (e.placebo_pd) L.push({ type: 'line', x: xs, y: e.placebo_pd, cls: 'grey', dash: true });
           cell.append(DP.chart({ w: 360, h: 220, m: { t: 12, l: 46, b: 30, r: 8 }, layers: L, nx: 4, ny: 4 }));
           const bc = e.beyond_change; if (bc && e.swing) { const flat = Math.max(Math.abs(bc[0]), Math.abs(bc[1])) < 0.15 * e.swing;
             cell.append(DP.para(flat ? 'Flat beyond the context range: the model does not extrapolate this feature.' : `Beyond the range the average still moves by ${DP.sig(bc[0])} (low side) and ${DP.sig(bc[1])} (high side).`, 'small')); }

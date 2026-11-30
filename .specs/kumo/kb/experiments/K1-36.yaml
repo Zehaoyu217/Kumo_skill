@@ -1,0 +1,44 @@
+id: K1-36
+phase: 1
+needs:
+- weights
+question: "With a structural break 36 quarters before the context ends (each line's GDP slope becomes -0.5 times itself, intercepts +0.01), do the last 25 quarters beat all 84? Does the report's context-size curve (time-ordered, latest folds) prefer a recent window with the break and the full context without it?"
+origin: "added 2026-11-30 (round 6, the round-5 deferred list in GRILL-r5.md); written before it ran. Grill finding 6: 'use all the history' rests on stationary generators and a reviewer's planted break reversed it. The report's curve was first changed to use the latest time-ordered folds; it used the earliest, which cannot see a recent break."
+revision: 1
+generator:
+  name: make_macro_panel_break
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+  break_from_end: 52
+  slope_factor: -0.5
+  level_shift: 0.01
+  note: "break_from_end counts the 16 test quarters, so the break is 36 quarters before the context ends; the stable regime is make_macro_panel with the same seed (identical until the break)"
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  break_10: {regime: break, model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 8, point: q500, context_quarters: 10}
+  break_25: {regime: break, model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 8, point: q500, context_quarters: 25}
+  break_50: {regime: break, model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 8, point: q500, context_quarters: 50}
+  break_84: {regime: break, model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 8, point: q500, context_quarters: 84}
+  stable_25: {regime: stable, model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 8, point: q500, context_quarters: 25}
+  stable_84: {regime: stable, model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 8, point: q500, context_quarters: 84}
+  curve_break: {regime: break, model: report_curve, size: large, size_fixed: true, num_estimators: 1, how: "tabular.fit at the wrapper defaults, then the report's CV and curve (budget normal: 5 time-ordered folds; fractions 0.25, 0.5 and 1 on the latest 3; importance off)"}
+  curve_stable: {regime: stable, model: report_curve, size: large, size_fixed: true, num_estimators: 1, how: "tabular.fit at the wrapper defaults, then the report's CV and curve (budget normal: 5 time-ordered folds; fractions 0.25, 0.5 and 1 on the latest 3; importance off)"}
+checks:
+- claim: tab-context-break
+  rule: {type: beats, a: break_25, b: break_84, metric: rmse_y, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-context-more
+  rule: {type: beats, a: stable_84, b: stable_25, metric: rmse_y, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-curve-break
+  rule: {type: threshold, arm: curve_break, metric: curve_prefers_recent, op: gt, value: 0.5, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-curve-break
+  rule: {type: threshold, arm: curve_stable, metric: curve_prefers_recent, op: lt, value: 0.5, agg: mean}
+  on_pass: verified
+  on_fail: refuted

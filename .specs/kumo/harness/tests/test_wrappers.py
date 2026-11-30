@@ -26,6 +26,28 @@ except Exception:  # no weights: the guard tests still cover the traps
 import guards as G  # noqa: E402
 
 
+class PlaceboColumn(unittest.TestCase):
+    """placebo_column: a shuffle for rows without time, a circular time shift (within groups) with time= (K1-39)."""
+
+    def test_shift_keeps_values_and_autocorrelation(self):
+        import generators as GEN
+        import tabular as T
+        hist, _ = GEN.make_macro_panel(n_lines=3, n_q=60, seed=5)
+        rng = np.random.default_rng(0)
+        out = T.placebo_column(hist, "rate_10y", rng, time="quarter_end", group="line")
+        for line, g in hist.assign(p=out).groupby("line"):
+            self.assertEqual(sorted(np.round(g["p"], 12)), sorted(np.round(g["rate_10y"], 12)))   # same values
+            ac = lambda x: np.corrcoef(x[:-1], x[1:])[0, 1]                                      # noqa: E731
+            self.assertGreater(ac(g["p"].to_numpy()), 0.5)                    # still persistent (phi 0.95)
+            self.assertFalse(np.allclose(g["p"].to_numpy(), g["rate_10y"].to_numpy()))       # but moved
+        shuffled = T.placebo_column(hist, "rate_10y", np.random.default_rng(0))
+        self.assertLess(abs(np.corrcoef(shuffled[:-1], shuffled[1:])[0, 1]), 0.3)          # a shuffle is noise
+        with self.assertRaises(ValueError):           # cold review, item 3: one series for every line is wrong
+            T.placebo_column(hist, "y_lag4", rng, time="quarter_end")
+        same = T.placebo_column(hist, "rate_10y", rng, time="quarter_end")                # a macro column is fine
+        self.assertEqual(len(same), len(hist))
+
+
 @unittest.skipUnless(WEIGHTS, "weights do not load")
 class TabularWrappers(unittest.TestCase):
     @classmethod
@@ -81,8 +103,9 @@ class TabularWrappers(unittest.TestCase):
         with self.assertRaises(G.GuardError):
             T.scenario(self.ctx, {"base": self.qry}, self.feats, "y", overrides=ov, size="small", num_estimators=1)
         chk = T.sign_check(self.ctx, self.qry, self.feats, "y", "gdp_g", 0.01, +1, overrides=ov,
-                           min_share=0.0, size="small", num_estimators=1)
+                           min_share=0.0, placebo=0, size="small", num_estimators=1)
         self.assertTrue(chk["ok"])
+        self.assertIn("no placebo band", chk["note"])
         up = self.qry.assign(gdp_g=self.qry.gdp_g + 0.01)             # pushes some rows past the context max
         with self.assertRaises(G.GuardError) as e:                        # tab-range-cap: capped there
             T.scenario(self.ctx, {"base": self.qry, "up": up}, self.feats, "y", overrides=ov, size="small",
@@ -95,6 +118,41 @@ class TabularWrappers(unittest.TestCase):
             T.scenario(self.ctx, {"base": self.qry}, self.feats, "y", overrides=ov, drivers=["rate_10y"],
                        size="small", num_estimators=1)
 
+    def test_sign_check_placebo_band(self):        # grill round 5, finding 10: zero-effect drivers passed
+        import fitted as FT
+        import tabular as T
+        ov = {"line": "categorical", "qtr": "categorical"}
+        with self.assertRaises(ValueError):                              # 9 placebos cannot reach p <= 0.05
+            T.sign_check(self.ctx, self.qry, self.feats, "y", "rate_10y", 0.002, +1, overrides=ov, placebo=9,
+                         size="small")
+        chk = T.sign_check(self.ctx, self.qry, self.feats, "y", "rate_10y", 0.002, +1, overrides=ov,
+                           min_share=0.0, size="small", num_estimators=1, seed=0)
+        self.assertEqual(chk["placebo_n"], 19)
+        self.assertEqual(len(chk["placebo_deltas"]), 19)
+        self.assertEqual(chk["ok"], chk["ok_without_placebo"] and chk["p_placebo"] <= 0.05)
+        self.assertIs(FT.LAST.context is not None, True)
+        self.assertTrue(np.allclose(FT.LAST.context["rate_10y"].to_numpy(), self.ctx["rate_10y"].to_numpy()))
+
+    def test_gradients_mapped_back(self):              # grill round 5, finding 11; K1-38
+        import tabular as T
+        ov = {"line": "categorical", "qtr": "categorical"}
+        ctx = self.ctx.assign(count=(np.arange(len(self.ctx)) % 4).astype(int))           # a discrete column
+        qry = self.qry.assign(count=(np.arange(len(self.qry)) % 4).astype(int))
+        feats = self.feats + ["count"]
+        f4 = T.fit(ctx, feats, "y", task="regression", overrides=ov, size="small", num_estimators=2, seed=0)
+        with self.assertRaises(ValueError):                             # the explainer needs one estimator
+            T.gradients(f4, qry)
+        f = T.fit(ctx, feats, "y", task="regression", overrides=ov, size="small", num_estimators=1, seed=0)
+        g = T.gradients(f, qry.iloc[:8])
+        self.assertIn("count", g.attrs["discrete"])
+        self.assertTrue(g["count"].isna().all())
+        self.assertNotIn("line", g.columns)                             # categorical: no gradient
+        e = 0.01 * float(ctx["gdp_g"].std())
+        rows = qry.iloc[:8].reset_index(drop=True)
+        med = lambda r: f.predict(r, check=False)["q500"].to_numpy()   # noqa: E731
+        fd = (med(rows.assign(gdp_g=rows.gdp_g + e)) - med(rows.assign(gdp_g=rows.gdp_g - e))) / (2 * e)
+        self.assertEqual(np.sign(g["gdp_g"].mean()), np.sign(fd.mean()))  # the recipe's flips undone
+
     @unittest.skipUnless(WEIGHTS and torch.backends.mps.is_available(), "no Apple MPS")
     def test_sign_check_and_scenario_on_mps(self):   # both built CPU tables and moved them: the float64 trap
         import tabular as T
@@ -102,7 +160,7 @@ class TabularWrappers(unittest.TestCase):
         band = lambda f: f.assign(band=(f.gdp_g > 0).astype(float) / 2)        # noqa: E731  float64 categorical
         ctx, qry, feats = band(self.ctx), band(self.qry), self.feats + ["band"]
         chk = T.sign_check(ctx, qry, feats, "y", "gdp_g", 0.01, +1, overrides=ov, min_share=0.0,
-                           size="small", device="mps")
+                           placebo=0, size="small", device="mps")
         self.assertTrue(chk["ok"])
         out = T.scenario(ctx, {"base": qry}, feats, "y", overrides=ov, size="small", device="mps")
         self.assertEqual(len(out["base"]), len(qry))

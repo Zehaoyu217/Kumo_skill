@@ -41,11 +41,11 @@ SKILL = HERE.parent
 
 BUDGETS = {
     "quick": dict(folds=3, imp_folds=2, imp_rows=400, effects=4, ice=30, curve=(), curve_folds=0, seeds=0,
-                  refresh=False, estimators=False, origins=3),
+                  refresh=False, estimators=False, origins=3, placebo=0, slopes=False),
     "normal": dict(folds=5, imp_folds=3, imp_rows=1000, effects=6, ice=40, curve=(0.25, 0.5), curve_folds=3,
-                   seeds=2, refresh=True, estimators=True, origins=5),
+                   seeds=2, refresh=True, estimators=True, origins=5, placebo=3, slopes=False),
     "full": dict(folds=5, imp_folds=5, imp_rows=3000, effects=10, ice=60, curve=(0.125, 0.25, 0.5),
-                 curve_folds=5, seeds=4, refresh=True, estimators=True, origins=8),
+                 curve_folds=5, seeds=4, refresh=True, estimators=True, origins=8, placebo=6, slopes=True),
 }
 TRANSFORMS = ["identity", "power (Yeo-Johnson)", "robust scale, clip at 3", "rank to Gaussian"]
 LEVELS = np.arange(1, 1000) / 1000.0            # Kumo Tabular's 999 regression quantiles
@@ -256,10 +256,15 @@ class _Tab:
             self.y = self.y_raw.to_numpy(float)
             self.labels, self.positive, self.binary = None, None, False
             self.primary, self.higher = "mae", False
-        self.time = None if time_ is None else (
-            ctx[time_].to_numpy() if isinstance(time_, str) and time_ in ctx else np.asarray(time_))
-        self.groups = None if groups is None else (
-            ctx[groups].to_numpy() if isinstance(groups, str) and groups in ctx else np.asarray(groups))
+        for name, val in (("time", time_), ("groups", groups)):
+            if isinstance(val, str) and val not in ctx:
+                raise ValueError(f"{name}={val!r} is not a column of the fit's context (its features and target): pass "
+                                 f"the values instead, an array aligned with the context rows, e.g. {name}=df[{val!r}].to_numpy()")
+            if val is not None and not isinstance(val, str) and len(np.asarray(val)) != len(ctx):
+                raise ValueError(f"{name} has {len(np.asarray(val))} values for {len(ctx)} context rows")
+        self.time = None if time_ is None else (ctx[time_].to_numpy() if isinstance(time_, str) else np.asarray(time_))
+        self.groups = None if groups is None else (ctx[groups].to_numpy() if isinstance(groups, str) else np.asarray(groups))
+        self.group_col = groups if isinstance(groups, str) and groups in ctx else None
         self.query, self.truth = query, truth
         self.fold0 = None           # (fit, held-out index) of the first fold, kept for effects and stability
         self.oof = None
@@ -388,9 +393,41 @@ def _prep_frames(S, tr_idx, te_X: pd.DataFrame):
     return conv(S.X.iloc[tr_idx]), conv(te_X)
 
 
-def _baselines(S, tr_idx, te_X: pd.DataFrame) -> dict:
+def _ridge_per_group(S, tr_idx, te_idx, Xtr, Xte, ytr, pooled, nums):
+    """A ridge per group (an entity of a panel) on that group's own training rows; the pooled ridge stands in for
+    groups with too few. A per-entity generator needs this baseline (grill round 5, finding 13; K1-30)."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import RidgeCV
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+    cats = [c for c in S.cat if c != S.group_col]
+    parts = []
+    if nums:
+        parts.append(("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), nums))
+    if cats:
+        parts.append(("cat", make_pipeline(SimpleImputer(strategy="constant", fill_value="(missing)"),
+                                           OneHotEncoder(handle_unknown="ignore", sparse_output=False)), cats))
+    if not parts:
+        return None
+    k = len(nums) + sum(min(int(Xtr[c].nunique()), 30) for c in cats)
+    gtr, gte = S.groups[tr_idx], S.groups[te_idx]
+    pred = np.asarray(pooled, float).copy()
+    fitted = 0
+    for g in pd.unique(gte):
+        tm, qm = gtr == g, gte == g
+        if tm.sum() < max(12, 3 * k):
+            continue
+        m = make_pipeline(ColumnTransformer(parts), RidgeCV(alphas=np.logspace(-3, 3, 13))).fit(Xtr[tm], ytr[tm])
+        pred[qm] = m.predict(Xte[qm])
+        fitted += 1
+    return pred                     # with no group large enough (early time folds) it is the pooled ridge
+
+
+def _baselines(S, tr_idx, te_X: pd.DataFrame, te_idx=None) -> dict:
     """{name: predictions on te_X}: regression (n x 999 quantiles for the training distribution, a point
-    vector for the others), classification (n x labels probabilities)."""
+    vector for the others), classification (n x labels probabilities). With te_idx, groups and time-ordered
+    folds, regression adds a ridge per group."""
     from sklearn.compose import ColumnTransformer
     from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
     from sklearn.impute import SimpleImputer
@@ -423,6 +460,10 @@ def _baselines(S, tr_idx, te_X: pd.DataFrame) -> dict:
             if lin_parts:
                 m = make_pipeline(ColumnTransformer(lin_parts), RidgeCV(alphas=np.logspace(-3, 3, 13)))
                 out["ridge"] = m.fit(Xtr, ytr).predict(Xte)
+                if te_idx is not None and S.groups is not None and S.time is not None:
+                    per = _ridge_per_group(S, tr_idx, np.asarray(te_idx), Xtr, Xte, ytr, out["ridge"], nums)
+                    if per is not None:
+                        out["ridge per group"] = per
                 m = make_pipeline(ColumnTransformer(gbm_parts), HistGradientBoostingRegressor(**hgb))
                 out["gradient boosting"] = m.fit(Xtr, ytr).predict(Xte)
         else:
@@ -498,7 +539,7 @@ def _cv(S) -> dict:
                "models": {"Kumo": (_reg_metrics(y_te, out, train_mean=train_mean) if S.task == "regression"
                                    else _cls_metrics(y_te, out, S.labels, S.positive))}}
         try:
-            for name, pred in _baselines(S, tr, S.X.iloc[te]).items():
+            for name, pred in _baselines(S, tr, S.X.iloc[te], te_idx=te).items():
                 rec["models"][name] = _base_metrics(S, name, y_te, pred, train_mean)
                 S.base_oof.setdefault(name, np.full((n,) + pred.shape[1:], np.nan))
                 S.base_oof[name][te] = pred
@@ -580,6 +621,76 @@ def _permute(S, ff, te, out_te) -> dict:
         if sc is not None and base is not None:
             drops[c] = (base - sc) if S.higher else (sc - base)
     return {"rows": len(take), "base": base, "drop": drops}
+
+
+def _placebo_effects(S, ff, rows, out):
+    """For the top numeric effects: the same sweep after the column is shuffled in the fit's context (its link to
+    the target cut), refit once per feature. Its swing is the noise floor of that curve (grill round 5, finding
+    10; sign_check's placebo band, K1-31). Budget: placebo = how many features."""
+    k = int(S.o.get("placebo", 0) or 0)
+    ctx = getattr(ff, "context", None)
+    if not k or ctx is None:
+        return
+    import tabular as T
+    tt = gg = None                                        # time and groups aligned with the fit's rows
+    if S.time is not None or S.groups is not None:
+        idx = None
+        if ff is S.fit:
+            idx = np.arange(len(S.y))
+        elif S.fold0 is not None and ff is S.fold0[0]:
+            idx = np.asarray(S.folds[0][0]) if getattr(S, "folds", None) else None
+        if idx is not None and len(idx) == len(ctx):
+            tt = None if S.time is None else S.time[idx]
+            gg = None if S.groups is None else S.groups[idx]
+    pos = S.labels.index(S.positive) if S.task == "classification" and S.binary else None
+    for rec in [r for r in out if r["kind"] == "numeric"][:k]:
+        c = rec["feature"]
+        try:
+            shuffled = ctx.copy()
+            kind = "circular time shift" if tt is not None else "shuffle"
+            try:
+                shuffled[c] = T.placebo_column(ctx, c, S.rng, time=tt, group=gg if tt is not None else None)
+            except ValueError:      # times repeat across entities and no groups were given: shuffle instead
+                shuffled[c], kind = S.rng.permutation(ctx[c].to_numpy()), "shuffle (times repeat, no groups)"
+            pf = ff.refit(shuffled)
+            grid = rec["grid"]
+            big = pd.concat([rows.assign(**{c: float(v)}) for v in grid], ignore_index=True)
+            pred = S.predict(pf, big)
+            pf.release()
+            m = len(rows)
+            col = pred[:, 499] if S.task == "regression" else (pred[:, pos] if pos is not None else None)
+            if col is None:
+                continue
+            pdp = col.reshape(len(grid), m).mean(1)
+            inside = [i for i in range(len(grid)) if not rec["beyond"][i]]
+            ps = float(pdp[inside].max() - pdp[inside].min()) if inside else None
+            rec["placebo_pd"], rec["placebo_swing"] = pdp, ps
+            rec["placebo_kind"] = kind
+            rec["within_noise"] = bool(ps is not None and rec["swing"] is not None and rec["swing"] <= 2 * ps)
+        except Exception as error:  # noqa: BLE001
+            rec["placebo_error"] = f"{type(error).__name__}: {str(error)[:160]}"
+
+
+def _slopes(S, ff, rows, out):
+    """Local slope of the median per numeric feature at the effect rows: GradientExplainer's gradients mapped
+    back through the recipe (tabular.gradients; K1-38). One-estimator regression fits, budget full only."""
+    if not S.o.get("slopes") or S.task != "regression" or int((ff.settings or {}).get("num_estimators", 1)) != 1:
+        return
+    try:
+        import tabular as T
+        g = T.gradients(ff, rows)
+    except Exception as error:  # noqa: BLE001
+        for rec in out:
+            rec["slope_error"] = f"{type(error).__name__}: {str(error)[:160]}"
+        return
+    for rec in out:
+        c = rec["feature"]
+        if rec["kind"] == "numeric" and c in g.attrs.get("discrete", []):
+            rec["slope_note"] = "few distinct values: no gradient (read the sweep)"
+        elif rec["kind"] == "numeric" and c in g:
+            v = g[c].to_numpy(float)
+            rec["slope"] = {"mean": float(v.mean()), "q25": float(np.quantile(v, 0.25)), "q75": float(np.quantile(v, 0.75)),
+                            "flipped_by_recipe": c in g.attrs.get("flipped", [])}
 
 
 def _imp_summary(S, imp) -> dict | None:
@@ -704,6 +815,8 @@ def _effects(S) -> dict:
             rec["counts"] = [int(S.X[c].isna().sum()) if g == "(missing)" else 0 if g == "(unseen)" else int(cnt.get(g, 0))
                              for g in rec["grid"]]
         out.append(rec)
+    _placebo_effects(S, ff, rows, out)
+    _slopes(S, ff, rows, out)
     return {"rows": label, "target": "median (q500)" if S.task == "regression" else
             (f"P({S.positive})" if S.binary else "probability of the most moved class"),
             "features": out}
@@ -1022,9 +1135,14 @@ def _curve(S) -> dict:
     o = S.o
     if not o["curve"] or S.oof is None:
         raise Gap("not run at this budget" if not o["curve"] else "cross-validation did not run")
+    nf = min(int(o["curve_folds"]), len(S.folds))
+    # time-ordered folds: use the latest ones, which test the rows most like the query period (a recent break
+    # shows only there); the earliest folds train on the oldest block alone
+    use = list(range(len(S.folds)))[-nf:] if S.time is not None else list(range(nf))
     pts = []
     for frac in o["curve"]:
-        for i, (tr, te) in enumerate(S.folds[:o["curve_folds"]]):
+        for i in use:
+            tr, te = S.folds[i]
             k = max(20, int(round(frac * len(tr))))
             if S.time is not None:
                 sub = tr[np.argsort(S.time[tr], kind="stable")][-k:]
@@ -1042,7 +1160,8 @@ def _curve(S) -> dict:
             except Exception:  # noqa: BLE001
                 pass
             pts.append(rec)
-    for i, (tr, te) in enumerate(S.folds[:o["curve_folds"]]):
+    for i in use:
+        tr, te = S.folds[i]
         out = S.oof[te]
         rec = {"fraction": 1.0, "fold": i + 1, "rows": len(tr), "Kumo": S.score(S.y[te], out)}
         if "gradient boosting" in S.base_oof:
@@ -1060,14 +1179,15 @@ def _curve(S) -> dict:
     # paired gain of the full context over the largest subsample, per fold
     big = max(o["curve"])
     gains = []
-    for i in range(o["curve_folds"]):
+    for i in use:
         a = [p["Kumo"] for p in pts if p["fraction"] == 1.0 and p["fold"] == i + 1]
         b = [p["Kumo"] for p in pts if p["fraction"] == big and p["fold"] == i + 1]
         if a and b and a[0] is not None and b[0] is not None:
             gains.append((a[0] - b[0]) if S.higher else (b[0] - a[0]))
     g = {"from": big, "mean": float(np.mean(gains)) if gains else None,
          "se": float(np.std(gains, ddof=1) / math.sqrt(len(gains))) if len(gains) > 1 else None, "folds": len(gains)}
-    order = "most recent rows kept" if S.time is not None else "random subsample of each fold's training rows"
+    order = (f"most recent rows kept, on the latest {nf} time-ordered folds" if S.time is not None
+             else "random subsample of each fold's training rows")
     return {"metric": S.primary, "higher_better": S.higher, "points": pts, "summary": summ, "gain_full": g, "how": order}
 
 
@@ -1208,6 +1328,27 @@ def _next_tab(S, P) -> list:
         elif g["se"] and abs(g["mean"]) <= 2 * g["se"]:
             out.append({"level": "note", "text": f"Going from {_pct(g['from'])} of the rows to all of them changed the score by "
                         f"{_g(g['mean'])} (SE {_g(g['se'])}): the context size is not what limits this model.", "claim": None})
+        if S.time is not None and cur.get("summary"):
+            summ = [r for r in cur["summary"] if r.get("Kumo") is not None]
+            best = (max if cur["higher_better"] else min)(summ, key=lambda r: r["Kumo"]) if summ else None
+            full = next((r for r in summ if r["fraction"] == 1.0), None)
+            if best and full and best["fraction"] < 1.0:
+                out.append({"level": "check", "text": f"On the latest time-ordered folds the most recent {_pct(best['fraction'])} of the "
+                            f"training rows scored {_g(best['Kumo'])} against {_g(full['Kumo'])} with all of them: the older rows may "
+                            "follow other rules (a break or drift). Compare a recent window on validation before using all the history.",
+                            "claim": "tab-context-break"})
+    dups = int(S.ctx[S.feats + [S.target]].duplicated().sum())
+    if dups:
+        out.append({"level": "check", "text": f"{dups:,} context rows ({_pct(dups / len(S.ctx))}) repeat another row exactly, features "
+                    "and target. If they are the same record twice (a join, an append run twice), drop them and refit: duplicated "
+                    "records lowered AUROC here; if they are distinct cases with the same values, keep them.",
+                    "claim": "tab-duplicates-any"})
+    eff = P.get("effects") or {}
+    noisy = [e["feature"] for e in eff.get("features", []) if e.get("within_noise")]
+    if noisy:
+        out.append({"level": "check", "text": f"{', '.join(noisy)} {'moves' if len(noisy) == 1 else 'move'} the prediction no more than twice as "
+                    "much as the same column shuffled in the context: do not read those curves as effects; check a driver's "
+                    "sign with sign_check (its placebo band) before any scenario.", "claim": "tab-sign-placebo-null"})
     extreme = [c["feature"] for c in proc.get("columns", []) if c.get("extreme")]
     ne = int(S.fit.settings.get("num_estimators", 1) or 1)
     if extreme and ne < 4:

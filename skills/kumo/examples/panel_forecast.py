@@ -8,7 +8,9 @@ The steps follow reference/explore.md, section Panel:
   3. Baselines on the same rows: line mean, pooled ridge, ridge with the known kink.
   4. Kumo Tabular, all lines pooled in one context, categoricals declared, seeded.
   5. Report Kumo next to the baselines (report() refuses a score without them).
-  6. Sign check: shock a driver whose direction you know before quoting any scenario.
+  6. Sign check: shock a driver whose direction you know before quoting any scenario. It passes only
+     beyond a placebo band: the same shock with the driver's series shifted in time (time="t"), which
+     keeps its persistence; a shuffle band is too narrow for a macro series.
   7. Scenario: base and downside paths for the next quarter, median and 90% band per line.
 
 Run:  python panel_forecast.py        (seconds on Apple MPS once the weights are cached; synthetic data, seed 0)
@@ -101,9 +103,10 @@ for col in ("gdp_growth", "rate_change"):                       # where do the s
                      for n, p in paths.items())
     print(f"scenario {col}: {vals} the history, which spans {lo:+.3f} to {hi:+.3f}")
 check = T.sign_check(df, paths["base"], FEATS, "growth", driver="gdp_growth", shock=0.01, expected_sign=1,
-                     overrides=OV, group="line", seed=SEED, device=DEVICE)
+                     overrides=OV, group="line", time="t", seed=SEED, device=DEVICE)
 print(f"\nsign check: +1pp GDP growth moved the median up in {check['share']:.0%} of lines "
-      f"(mean {check['mean_delta']:+.4f}); ok={check['ok']}")
+      f"(mean {check['mean_delta']:+.4f}); placebo band {check['placebo_band'][0]:+.4f} to "
+      f"{check['placebo_band'][1]:+.4f} ({check['placebo_n']} time shifts), p {check['p_placebo']:.2f}; ok={check['ok']}")
 res = T.scenario(df, paths, FEATS, "growth", overrides=OV, seed=SEED, device=DEVICE)
 table = pd.DataFrame({f"{n}_{c}": res[n][f"q{c}"].to_numpy() for n in paths for c in ("050", "500", "950")},
                      index=last.index)

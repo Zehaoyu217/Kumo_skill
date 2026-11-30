@@ -16,13 +16,16 @@ fit.save("model.fit")                                 # data, settings and the r
 - Scores come from refits on cross-validation folds of the context, with the training targets' distribution or the class shares, a ridge or logistic model and gradient boosting fitted on the same folds; the paired difference has a bootstrap interval. Its out-of-fold MAE was within 4 percent of the MAE on fresh rows on average (worst 15 percent, 5 folds). [claim: rep-oof-honest]
 - Never score an in-context model on its own context rows: that read 12 percent better than fresh rows here (0.81 to 1.01 times the fresh-row MAE), less optimistic than the 20 percent the claim expected, but optimistic. [claim: rep-insample-optimistic=refuted]
 - `fit()` then `predict()` returned the forward pass's output to within 7e-6, so the fitted model the report reads is the model the wrappers score with. [claim: api-fit-predict]
+- With both `time=` and `groups=`, a regression's accuracy panel adds a ridge per group (each entity's own training rows; the pooled ridge for entities with too few), the baseline a panel with per-entity slopes needs: on the macro panel a ridge per line given the true kink was level with Kumo Tabular. [claim: rep-renders, tab-panel-perline-kink-wins=mixed]
 
 ## The tabs
 
 - Understand: accuracy against the baselines, drivers (rise in the score when a column is shuffled in held-out rows), effects (partial dependence and one line per row, including values past the context's range and unseen categories), interval coverage or calibration, weak segments, residuals, and the query rows against the context. [claim: rep-renders]
+- Effects also draw, for the top numeric features (3 at `budget="normal"`, 6 at `"full"`), the same sweep after that column's link to the target was cut in a refit (shuffled; shifted in time when `time=` is given), and flag a curve that swings no more than twice that one as within noise; `"full"` adds each feature's local slope from `tabular.gradients` (one-estimator regression fits). [claim: rep-renders, tab-sign-naive-null]
 - Refine: what the model sees (read from the fitted recipe in the cache: dropped constant columns, category codes, count columns, the transform and sign flips per estimator), the context-size curve, seed and estimator spread as noise floors, the settings with this skill's evidence, and next steps derived from the numbers on the page. [claim: rep-renders, tab-estimators-outliers]
+- With `time=` the context-size curve keeps the most recent rows and runs on the latest time-ordered folds, where a recent break shows; a next step flags a recent window that beats the full context. With a planted break it preferred a recent window in 4 of 10 runs, and never without one: a warning when it appears, no proof of stability when it does not. [claim: rep-curve-break=mixed]
 - Monitor: the baseline profile, batches checked against it, the guards that ran, the weights (repo, revision, resolved commit, file hash) and provenance. [claim: rep-renders]
-- For a forecast fit the Understand tab is a rolling-origin backtest against seasonal naive and ETS, the forecast with its history, and band coverage by step ahead. [claim: rep-renders, fc-chronos2-bands]
+- For a forecast fit the Understand tab is a rolling-origin backtest against seasonal naive and ETS, the forecast with its history, and band coverage by step ahead. [claim: rep-renders]
 
 ## Monitoring a later batch
 

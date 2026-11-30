@@ -8,6 +8,8 @@ The steps follow reference/explore.md, section Regression:
   4. Kumo Tabular regression: 999 quantiles per row; the median is the point forecast.
   5. Check the bands: share of outcomes inside q050-q950 and q250-q750.
   6. Use the quantiles as a distribution: the probability of exceeding a threshold per row.
+     Local slopes of the median: tabular.gradients on the one-estimator fit, mapped back through the
+     recipe (FlipSign signs, Standardize scale), so their signs can be read.
   7. Write the post-fit report (tools/report.py) on the fit the wrapper left in fitted.LAST.
 
 Run:  python regression.py        (seconds on Apple MPS once the weights are cached; synthetic data, seed 0)
@@ -86,8 +88,19 @@ for lo, hi in ((0, .1), (.1, .3), (.3, 1.01)):
     sel = (p_exceed >= lo) & (p_exceed < hi)
     if sel.any():
         print(f"  rows with predicted {lo:.0%}-{min(hi, 1):.0%}: {sel.sum():4d}, observed rate {np.mean(y[sel] > threshold):.3f}")
-print("\nwhat this cannot tell you: no coefficients; the effect of one column is only visible through a "
-      "sensitivity check (shock it, compare medians); the quantiles are checked here on one split.")
+import fitted as FT                                               # noqa: E402
+rows40 = qry.iloc[:40].reset_index(drop=True)
+g = T.gradients(FT.LAST, rows40)
+print("\nlocal slope of the median (log severity per unit), 40 held-out rows: "
+      + ", ".join(f"{c} {g[c].mean():+.3g}" for c in g.columns if c not in g.attrs["discrete"])
+      + (f"; the explainer's own sign was reversed for {', '.join(g.attrs['flipped'])}" if g.attrs["flipped"] else ""))
+for c in g.attrs["discrete"]:                    # a count: its slope is not a gradient, take one whole step
+    med = lambda r: FT.LAST.predict(r, check=False)["q500"].to_numpy()  # noqa: E731
+    step = med(rows40.assign(**{c: rows40[c] + 1})) - med(rows40)
+    print(f"  {c} takes {ctx[c].nunique()} values, so no gradient: one more {c} moves the median by {step.mean():+.3f} on average")
+print("\nwhat this cannot tell you: no coefficients; the slopes above describe the fitted surface at these rows, "
+      "not a causal effect, and say nothing beyond the context's range; check a driver's direction with "
+      "sign_check (its placebo band); the quantiles are checked here on one split.")
 
 # 7. the post-fit report: out-of-fold scores against baselines, drivers, effects, what the model sees, a monitoring baseline
 import json                                                       # noqa: E402

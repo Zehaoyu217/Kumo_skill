@@ -48,7 +48,8 @@ cd pyg-lib && MACOSX_DEPLOYMENT_TARGET=11.0 FORCE_ONLY_CPU=1 \
    `arms`, and `checks`, each with a claim, a rule and both outcomes. Rule types are listed at the top
    of `seed_kb.py` (`beats`, `within`, `greater`, `threshold`, `all_true`, `record`).
 2. Add a new claim as `kb/claims/<id>.md` with `status: seed` (never set any other status by hand).
-3. Implement `def k1_xx(spec, cell, opts)` in `experiments/k1.py` (or a new module) returning
+3. Implement `def k1_xx(spec, cell, opts)` in `experiments/k1.py` (or a new module: `k5.py` for round 5,
+   `k6.py` for round 6) returning
    `{"data_sha", "arms": {name: {"arm", "metrics", "warnings", "error"}}, "baseline"}`, and register it.
    Use `experiments/common.py` for every model call: one-frame encoding, seeded generators, labels.
 4. `run.py --experiment <ID> --pass first`, then `promote.py`.
@@ -66,6 +67,14 @@ Editing a spec changes its hash, so its next run records afresh; old records sta
   than half the cells the check is untested (`tests/test_promote.py`).
 - A `beats` check needs the mean paired difference beyond 2 standard errors; a split (a better in
   20 to 80 percent of cells) is mixed, anything else untested and inconclusive.
+- Multiplicity: every Phase-1 check with sampling error also gets a one-sided p-value for its pass and
+  its fail side (paired t for `beats` and `greater`, two one-sided tests for `within`, a one-sample t, an
+  exact binomial on true/false cells or a sign test for every-cell rules on `threshold`). Benjamini-Hochberg
+  at q = 0.05 runs over that family; a pass or a fail with q above 0.05 is untested (inconclusive), with
+  the reason in the verdict. Holm is recorded beside it. `promote.py --dry --no-gate` shows the rules alone.
+  Write a 10-seed claim about a share of yes/no cells with its threshold in mind: 10 of 10 cannot show a
+  rate of 0.8 or more (0.8^10 = 0.11); use more seeds or a per-cell rate.
+- Source lines may cite `[claim: x=untested]` to state a measurement that did not settle its claim.
 - `KUMO_RELATIONAL_EXPLAIN_LLM_API_KEY` is never set; explanations pass `skip_summary=True`.
 - `check_skills.py` is not in this repository; `lint.py` checks R9 (15,000 body characters), the
   root-markdown rule and the front matter by hand. Run the real script when it is available.

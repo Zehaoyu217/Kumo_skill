@@ -9,7 +9,7 @@ Pick the model from the task, then read its file. Each model below has a hard li
 | Kumo Tabular | context rows with a target, query rows with the same features | 999 quantiles `q001..q999` (regression) or one probability column per class label | read time order on its own; every lag or window must be a column [claim: tab-quantile-coverage, api-class-order]
 | Kumo Forecast | one or more series with at least 512 history rows, past covariates | one point per step and target | take future covariates (dropped with a warning) or give intervals [claim: route-forecast-512, route-forecast-nofuture, route-forecast-point]
 | Chronos-2 | one series, alone (it beat Kumo Forecast, ETS and seasonal naive on every seed here) or with covariates whose future path you pass | 21 quantiles per step, columns `<target>__q01..__q99` | use covariates whose future path you do not pass [claim: route-chronos-future, fc-chronos-beats-kumo]
-| Kumo Relational (in process) | task rows linked to related tables sampled up to each row's time | class probabilities or quantiles | be assumed to beat a flat table: it scored below Kumo Tabular on hand-built as-of features here [claim: rel-inprocess=refuted]
+| Kumo Relational (in process) | task rows linked to related tables sampled up to each row's time | class probabilities or quantiles | be assumed to beat a flat table: it scored below Kumo Tabular on hand-built as-of features here, at 1 and at 4 estimators on every seed [claim: rel-inprocess=refuted]
 
 ## Scenario forecasts
 
@@ -17,6 +17,7 @@ Pick the model from the task, then read its file. Each model below has a hard li
 - Kumo Forecast returned exactly the same forecast for a base and a shocked future covariate path in every run; never use it for a scenario. [claim: route-forecast-nofuture]
 - Chronos-2 moved with a shocked future covariate path in the true direction, by roughly the true size of the effect (0.85 to 1.41 times it here). [claim: route-chronos-future]
 - Kumo Tabular moved the forecast with the true sign for every line when one driver was shocked, but slope sizes were off by up to 3 times (11 to 306 percent for a linear driver, 3 to 97 for a kinked one); quote directions with confidence and sizes with care. [claim: tab-sensitivity-sign]
+- A driver with no effect also gets a sign: check it against `sign_check`'s placebo band, with `time=` for a driver that moves slowly over time. [claim: tab-sign-naive-null, tab-sign-shift-null]
 
 ## Short history
 

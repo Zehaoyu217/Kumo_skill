@@ -80,6 +80,59 @@ def make_macro_panel(n_lines: int = 12, n_q: int = 100, seed: int = 0, noise: fl
     return hist, truth
 
 
+def make_macro_panel_break(n_lines: int = 12, n_q: int = 100, seed: int = 0, noise: float = 0.025,
+                           break_from_end: int = 52, slope_factor: float = -0.5, level_shift: float = 0.01):
+    """make_macro_panel with one structural break (K1-36). Same draws as make_macro_panel for the same seed;
+    from quarter n_q - break_from_end on (counted after the burn-in), each line's GDP slope b_l becomes
+    slope_factor * b_l and its intercept a_l + level_shift. Everything before the break, the drivers and the
+    noise are identical to make_macro_panel(seed). truth carries the break quarter and the post-break slopes."""
+    rng = np.random.default_rng(seed)
+    burn = 8
+    T = n_q + burn
+    t_break = burn + n_q - break_from_end
+    gdp = _ar1(rng, T, 0.006, 0.5, 0.006)
+    rate = _ar1(rng, T, 0.035, 0.95, 0.003)
+    vol = np.exp(_ar1(rng, T, np.log(0.18), 0.7, 0.25))
+    spread = _ar1(rng, T, 0.015, 0.8, 0.003)
+    dates = pd.date_range("2002-03-31", periods=T, freq="QE")
+    qtr = dates.quarter.to_numpy()
+
+    a = rng.normal(0.010, 0.004, n_lines)
+    b = rng.normal(2.0, 0.8, n_lines)
+    c = rng.normal(1.0, 0.5, n_lines)
+    d = np.abs(rng.normal(1.2, 0.4, n_lines))
+    s = rng.normal(0, 0.01, (n_lines, 4))
+    s -= s.mean(axis=1, keepdims=True)
+    phi = 0.25
+
+    rows = []
+    for l in range(n_lines):
+        y = np.zeros(T)
+        m = np.zeros(T)
+        for t in range(T):
+            ylag4 = y[t - 4] if t >= 4 else 0.0
+            glag = gdp[t - 1] if t >= 1 else gdp[0]
+            a_t, b_t = (a[l], b[l]) if t < t_break else (a[l] + level_shift, slope_factor * b[l])
+            m[t] = (a_t + b_t * gdp[t] + c[l] * glag
+                    - d[l] * max(vol[t] - VOL_KINK, 0.0) + s[l, qtr[t] - 1] + phi * ylag4)
+            y[t] = m[t] + rng.normal(0, noise)
+        rev = 100.0 * (l + 1) * np.exp(np.cumsum(y))
+        rows.append(pd.DataFrame({
+            "line": f"L{l:02d}", "quarter_end": dates, "qtr": qtr, "revenue": rev,
+            "gdp_g": gdp, "rate_10y": rate, "equity_vol": vol, "credit_spread": spread,
+            "y": y, "y_mean": m,
+        }))
+    hist = pd.concat(rows, ignore_index=True)
+    g = hist.groupby("line", sort=False)
+    hist["y_lag4"] = g["y"].shift(4)
+    hist["gdp_g_lag1"] = g["gdp_g"].shift(1)
+    hist = hist[hist["quarter_end"] >= dates[burn]].reset_index(drop=True)
+    truth = {"y_mean": hist.pop("y_mean").to_numpy(), "a": a, "b": b, "c": c, "d": d, "phi": phi,
+             "noise": noise, "break_quarter": dates[t_break], "b_after": slope_factor * b,
+             "a_after": a + level_shift}
+    return hist, truth
+
+
 def split_panel(hist: pd.DataFrame, n_test_q: int = 16):
     """Last n_test_q quarters are the query; everything before is context."""
     cut = np.sort(hist["quarter_end"].unique())[-n_test_q]

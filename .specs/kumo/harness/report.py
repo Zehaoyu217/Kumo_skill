@@ -91,6 +91,32 @@ def results_md():
         ev = ", ".join(f"{e['experiment']} {e['outcome']}" for e in v.get("evidence", []))
         scope = (c.get("scope") or "").replace("|", "/")[:160]
         L.append(f"| `{cid}` | {c.get('status')} | {c.get('level')} | {ev} | {scope} |")
+    fam = [(cid, e) for cid, v in sorted(verdicts.items()) for e in v.get("evidence", [])
+           if (e.get("detail") or {}).get("q_bh") is not None]
+    if fam:
+        m = fam[0][1]["detail"].get("family")
+        gated = [x for x in fam if x[1]["detail"].get("ungated_outcome")]
+        holm = sum(1 for _, e in fam if e["detail"].get("holm_reject"))
+        L += ["", "## Multiplicity control", "",
+              f"`promote.py` gives each Phase-1 check with sampling error a one-sided p-value for its pass and its fail "
+              f"side from the per-cell values (paired t for beats and greater, two one-sided tests for within, a one-sample "
+              f"t, an exact binomial for yes/no cells or a sign test for every-cell rules on threshold), and a two-sided "
+              f"p = 2 min(p_pass, p_fail). Benjamini-Hochberg at q = 0.05 runs over the {m} checks in the family; a pass "
+              f"or a fail whose q is above 0.05 is untested (inconclusive). {holm} of the {m} also pass Holm's family-wise "
+              f"rule at 0.05. Outside the family: Phase 0, all_true facts, one-cell checks and universal rules refuted by a "
+              f"counterexample. {len(gated)} outcome(s) changed:", ""]
+        if gated:
+            L += ["| Claim | Experiment | Rule alone | Test | n | p | q (BH) |", "| --- | --- | --- | --- | --- | --- | --- |"]
+            L += [f"| `{c}` | {e['experiment']} | {e['detail']['ungated_outcome']} | {e['detail'].get('test')} | "
+                  f"{e['detail'].get('test_n')} | {fmt(e['detail'].get('p_two'))} | {fmt(e['detail'].get('q_bh'))} |"
+                  for c, e in gated]
+        L += ["", "<details><summary>Every check in the family</summary>", "",
+              "| Claim | Experiment | Outcome | Test | n | p | q (BH) | Holm |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+        L += [f"| `{c}` | {e['experiment']} | {e['outcome']} | {e['detail'].get('test')} | {e['detail'].get('test_n')} | "
+              f"{fmt(e['detail'].get('p_two'))} | {fmt(e['detail'].get('q_bh'))} | "
+              f"{'yes' if e['detail'].get('holm_reject') else 'no'} |"
+              for c, e in sorted(fam, key=lambda x: x[1]["detail"].get("q_bh"))]
+        L += ["", "</details>"]
     flips = [(cid, e["experiment"], e["detail"].get("first_pass_verdict"), e["verdict"])
              for cid, v in sorted(verdicts.items()) for e in v.get("evidence", [])
              if e.get("detail", {}).get("first_pass_verdict") not in (None, e["verdict"])]

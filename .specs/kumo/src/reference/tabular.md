@@ -9,13 +9,15 @@ In-context prediction: no training. The context rows carry the target; the model
 - For a forecast, put one row per entity and period with the target and its drivers on the same row; for an h-period-ahead forecast use only lags of h or more, so every query row has them. [claim: tab-panel-vs-linear]
 - Predict a growth rate or a ratio, not a level: a level that trends out of the context range is extrapolation, and here growth beat level on every seed. [claim: tab-growth-not-level]
 - Use all the context history you have when the process is stable: on the panel (fixed coefficients), all 84 quarters per line beat the last 25 on every seed. [claim: tab-context-more]
-- After a break in the relationship, recent rows can beat all of the history: with a slope flipped in the last 400 of 2,400 rows, a reviewer's probe gave RMSE 3.05 with all history against 0.51 with the last 400 rows. Validate the window on recent blocks; tools/report.py draws the curve. [doc: grill round 5 probe, not rerun here]
+- After a break, test the window instead of assuming all of the history: with each line's GDP slope reversed (to -0.5 times itself) 36 quarters before the context ended, all 84 quarters still had the lowest mean RMSE (0.0293, against 0.0301 for the last 50 and 0.0327 for the last 25), but the last 25 beat all 84 in 6 of 10 seeds. Compare a recent window on validation blocks; the report's context-size curve with `time=` does that on its latest folds. [claim: tab-context-break=mixed]
+- A stronger break reverses it: with a slope flipped in the last 400 of 2,400 rows, a reviewer's probe gave RMSE 3.05 with all history against 0.51 with the last 400 rows. [doc: grill round 5 probe, not rerun here]
 - Add your strongest hand-built features: a near-oracle column closed about 93 percent of the gap to the oracle on average, so the model does use a decisive feature. [claim: tab-golden-feature=refuted]
 - Declare categorical columns explicitly in `infer_stypes(overrides=...)`, including integer codes such as quarter or line: `sdm.infer_stypes` reads integer columns as numerical. Declared against undeclared was not compared here. [doc: sdm.infer_stypes, checked in grill round 5]
 
 ## Call it
 
 - `size` defaults to `"large"`. Small has 28.5M parameters, medium 62.5M, large 215.7M. [claim: lim-tabular-small-params]
+- Large beat small on the panel over 30 more seeds (lower RMSE in 22 of 30) and medium (20 of 30), at 8 estimators, but by about 1 percent in a typical seed (median RMSE 0.0283 for large and for medium, 0.0288 for small); the mean gap (0.0316 against 0.0346 for small) comes mostly from a few volatile seeds. On 10 seeds alone the gain had been inconclusive. [claim: tab-size, tab-size-medium]
 - More estimators did not reliably lower error on the panel: 8 against 1 split across seeds, and 1 had the lower mean RMSE. The wrappers default to `num_estimators=1`; raise it only if a backtest on your rows says so. [claim: tab-estimators=mixed]
 - One estimator runs only the identity transform; the power, robust and rank transforms come with estimators 2 to 4. With 3 of 400 context values of a driver at 1e6, one estimator's RMSE was 2.08 against 0.72 with 4 (0.51 on clean rows): clip or log extreme values, or use 4 estimators. [claim: tab-estimators-outliers]
 - Past the context's range the response fades: a linear driver kept 97 percent of its true effect 1 SD past the context maximum, 66 percent at 2 SD and 31 percent at 4 SD, against 99 to 102 percent inside the range. Predictions there are understated; `fit.predict` refuses a query with more than 25 percent of its rows outside the range on a feature, `scenario()` any row. [claim: tab-range-cap=mixed, guards-tested]
@@ -27,21 +29,25 @@ In-context prediction: no training. The context rows carry the target; the model
 
 ## Quantiles
 
-- Regression returns 999 quantiles; q050 to q950 covered close to 90 percent and q250 to q750 close to 50 percent of outcomes here. Use them as intervals and as probabilities of beating a threshold. [claim: tab-quantile-coverage]
+- Regression returns 999 quantiles; q050 to q950 covered close to 90 percent and q250 to q750 close to 50 percent of outcomes here (at 8 estimators; at the wrapper default of 1, 92.9 and 54.5 percent on 10 fresh seeds). Use them as intervals and as probabilities of beating a threshold. [claim: tab-quantile-coverage]
 
 ## Against baselines
 
 - Pooled Kumo Tabular beat a pooled ridge with line and quarter intercepts (one slope for every line) on a macro panel with a kink, in 19 of 20 seeds (mean RMSE 0.0281 against 0.0351 on seeds 0 to 9, 0.0315 against 0.0434 on fresh seeds 10 to 19). [claim: tab-panel-vs-linear]
-- A ridge given the true nonlinearity (the kink term) was never beaten on average: it tied Kumo Tabular on seeds 0 to 9, and on fresh seeds 10 to 19 Kumo was better in 6 but missed badly in 3 (RMSE about 0.04 against 0.03), so the ridge had the lower mean. Fit the linear baseline and one with every nonlinear term you know of, and report all of them. [claim: tab-kink-ridge-ties=refuted]
+- The strongest baseline was a ridge per line given the true kink (the generator's form): on 10 fresh seeds it scored 0.0268 against 0.0278 for Kumo Tabular, ahead in 5 of 10, so neither won. Without the kink a ridge per line (0.0394) was no better than the pooled ridge (0.0396). Fit the linear baseline and one with every nonlinear term you know of, per entity when entities have their own slopes, and report all of them. [claim: tab-panel-perline-kink-wins=mixed, tab-panel-vs-perline]
+- Pooled gradient boosting (line and quarter as categories) scored 0.0335, behind Kumo Tabular on every one of those seeds. On the first 4 test quarters, where the 4-quarter lag of y is known at the forecast origin (the later 12 use realised lags: teacher forcing), Kumo Tabular still beat the pooled ridge, 0.0271 against 0.0326 (9 of 10). [claim: tab-panel-vs-gbm, tab-panel-vs-linear-h4]
+- At the wrapper default of 1 estimator the panel RMSE was 0.0275 (0.0278 with 8), ahead of the pooled ridge on all 10 fresh seeds. [claim: tab-panel-vs-linear]
+- Against a pooled ridge given the kink, Kumo Tabular tied on seeds 0 to 9 and on fresh seeds 10 to 19 was better in 6 but missed badly in 3 (RMSE about 0.04 against 0.03); whether the two differ by more than 0.001 RMSE is not settled (multiplicity control). [claim: tab-kink-ridge-ties=untested]
 - Pooling all lines into one context beat one context per line (mean RMSE 0.0281 against 0.0290 over 10 seeds). [claim: tab-pooling]
-- On the vendor incident task, Kumo Tabular on as-of features scored within 0.02 AUROC of a gradient-boosting baseline on the same rows (mean 0.764 against 0.754 over 10 seeds). [claim: tab-vendor-vs-gbm]
+- On the vendor incident task, Kumo Tabular on as-of features scored within 0.02 AUROC of a gradient-boosting baseline on the same rows (mean 0.764 against 0.754 over 10 seeds; at the wrapper defaults, 1 estimator and the integer codes declared categorical, 0.766 against 0.754 on 10 fresh seeds). [claim: tab-vendor-vs-gbm]
 
 ## Class balance
 
 - Do not oversample by duplicating positive rows: on the vendor task (base rate 0.081), duplicates to a 30 percent positive share cut AUROC from 0.763 to 0.661 and pushed the mean predicted probability from 0.084 down to 0.004, the opposite of the intended shift (10 seeds). [claim: tab-duplicates-hurt, tab-oversample-calibration=refuted]
 - To raise the positive share, drop negative rows at random instead (no duplicates): the mean prediction rose to 0.256 and AUROC stayed at 0.764. Read those outputs as scores until recalibrated on held-out context rows; an isotonic fit on the last training anchor brought the Brier score from 0.105 to 0.065, level with the natural context. [claim: tab-undersample-shift]
 - With the natural base rate the mean prediction (0.084) sat near the observed rate; rebalance only when you have a reason. [claim: tab-duplicates-hurt]
+- The same held at the wrapper defaults on 10 fresh seeds: duplicated positives cut AUROC to 0.624 and the mean prediction to 0.006; dropped negatives kept AUROC at 0.766 and raised the mean prediction to 0.258. [claim: tab-duplicates-hurt, tab-undersample-shift, tab-oversample-calibration=refuted]
+- Remove duplicate rows of any kind before fitting: appending a random 20 percent of the context rows again (either class) cut AUROC from 0.762 to 0.755 (9 of 10 seeds) and raised the Brier score; a random half of the rows scored as well as all of them (0.762), but that half twice scored 0.740 (10 of 10). [claim: tab-duplicates-any, tab-duplicates-brier, tab-duplicates-vs-unique]
 
 ## Upstream documentation, untested
 
-- Large against small on the panel: large had the lower RMSE in 9 of 10 seeds, about 2 percent lower on average (0.02811 against 0.02867), but one seed carried most of the gain and the 2-standard-error test was inconclusive; medium scored the same as large (0.02812) with 29 percent of its parameters. [doc: K1-08, inconclusive]

@@ -259,28 +259,97 @@ def check_features(features: dict, tables_meta: dict, allow_columns: dict | None
     return G.enforce(G.undated_table_columns(features, tables_meta, allow_columns), allow)
 
 
+def placebo_column(ctx: pd.DataFrame, col: str, rng, time=None, group=None) -> np.ndarray:
+    """The column with its link to the target cut. Rows without time order: shuffled. With time= (a column of
+    ctx, or an array aligned with it): the column's series shifted circularly in time by a random lag of at least
+    a tenth of the span, within each group when group= is given, which keeps its autocorrelation. A shuffled
+    persistent series looks like noise to the model, so a shuffle band is too narrow for it (K1-31)."""
+    v = ctx[col].to_numpy()
+    if time is None:
+        return rng.permutation(v)
+    t = ctx[time].to_numpy() if isinstance(time, str) else np.asarray(time)
+    times = np.unique(t)
+    n = len(times)
+    if group is None and n < len(t) and pd.Series(v).groupby(t).nunique().max() > 1:
+        raise ValueError(f"time= with repeated times needs group= (the entity column): {col} differs between "
+                         "rows of the same time, so one series cannot be shifted for all of them")
+    if n < 8:
+        return rng.permutation(v)
+    m = max(2, n // 10)
+    k = int(rng.integers(m, n - m + 1))
+    moved = times[(np.searchsorted(times, t) + k) % n]
+    out = v.copy()
+    keys = [None] if group is None else list(pd.unique(ctx[group] if isinstance(group, str) else np.asarray(group)))
+    gvals = None if group is None else (ctx[group].to_numpy() if isinstance(group, str) else np.asarray(group))
+    for g in keys:
+        sel = np.ones(len(ctx), bool) if g is None else (gvals == g)
+        series = pd.Series(v[sel], index=t[sel])
+        series = series[~series.index.duplicated()]
+        vals = series.reindex(moved[sel]).to_numpy()
+        gap = pd.isna(vals)
+        if gap.any():                                     # times this group lacks: its own values, shuffled
+            vals[gap] = rng.permutation(v[sel])[gap]
+        out[sel] = vals
+    return out
+
+
 def sign_check(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: str, driver: str,
-               shock: float, expected_sign: int, *, overrides=None, min_share=0.9, group=None, **kw) -> dict:
-    """Shock one driver whose true direction is known; pass if the mean response has that sign in at
-    least min_share of groups (or overall). Registers the context as sign-checked for scenario()."""
+               shock: float, expected_sign: int, *, overrides=None, min_share=0.9, group=None, placebo=19,
+               alpha=0.05, time=None, **kw) -> dict:
+    """Shock one driver whose true direction is known. Passes when the mean response has that sign in at
+    least min_share of groups (or overall) AND lies beyond the placebo band: the same shock in `placebo`
+    contexts where the driver's link to the target is cut moves the forecast as far in that direction in at
+    most a share alpha of them (p = (1 + hits) / (placebo + 1)). The link is cut by shuffling the column, or,
+    with time= (a column of ctx), by shifting its series circularly in time (within group= when given): pass
+    time= for any driver that moves slowly over time, because a shuffle band is too narrow for it (K1-31).
+    Without a band a driver with no effect passes for one of the two signs in every run; placebo=0 skips it
+    (the result says so). Cost: placebo + 1 forward passes. Registers (context, driver) for scenario()."""
+    if placebo and 1 / (int(placebo) + 1) > alpha:
+        raise ValueError(f"placebo={placebo} can never reach p <= {alpha}: use at least {int(np.ceil(1 / alpha)) - 1}")
     base = qry.copy()
     up = qry.copy()
     up[driver] = up[driver] + shock
     G.enforce(G.feature_range(ctx[[driver]], up[[driver]], [driver]), kw.get("allow"))
     stacked = pd.concat([base, up], ignore_index=True)
-    xc, yc, xq = tables(ctx, stacked, feats, target, overrides, device=kw.get("device", "cpu"))
-    q = regress(xc, yc, xq, **kw)["q500"].to_numpy()
-    delta = q[len(base):] - q[:len(base)]
+
+    def response(c):
+        xc, yc, xq = tables(c, stacked, feats, target, overrides, device=kw.get("device", "cpu"))
+        q = regress(xc, yc, xq, **kw)["q500"].to_numpy()
+        return q[len(base):] - q[:len(base)]
+
+    delta = response(ctx)
+    real = FT.LAST                                   # the real fit, not a placebo, stays in fitted.LAST
     if group:
         means = pd.Series(delta).groupby(base[group].to_numpy()).mean()
         share = float((np.sign(means) == expected_sign).mean())
     else:
         share = float(np.sign(delta.mean()) == expected_sign)
-    ok = share >= min_share
+    out = {"share": share, "mean_delta": float(delta.mean()), "driver": driver, "shock": shock,
+           "expected_sign": int(expected_sign), "ok_without_placebo": bool(share >= min_share)}
+    if placebo:
+        seed = kw.get("seed", 0)
+        rng = np.random.default_rng(10_007 + (0 if seed is None else int(seed)))
+        nulls = []
+        for _ in range(int(placebo)):
+            c = ctx.copy()
+            c[driver] = placebo_column(ctx, driver, rng, time=time, group=group if time is not None else None)
+            nulls.append(float(response(c).mean()))
+        FT.keep(real)
+        hits = sum(1 for d in nulls if expected_sign * d >= expected_sign * out["mean_delta"])
+        out.update(p_placebo=(1 + hits) / (int(placebo) + 1), placebo_n=int(placebo), placebo_deltas=nulls,
+                   placebo_kind="circular time shift" if time is not None else "shuffle",
+                   placebo_band=[float(np.quantile(nulls, alpha / 2)), float(np.quantile(nulls, 1 - alpha / 2))],
+                   alpha=alpha)
+        ok = out["ok_without_placebo"] and out["p_placebo"] <= alpha
+    else:
+        ok = out["ok_without_placebo"]
+        out["note"] = ("no placebo band: a driver with no effect passes this check for one of the two signs "
+                       "[claim: tab-sign-naive-null]")
+    out["ok"] = bool(ok)
     if ok:
         _SIGN_CHECKS.add(frame_sha(ctx[feats + [target]]))
         _SIGN_CHECKS.add((frame_sha(ctx[feats + [target]]), driver))
-    return {"ok": ok, "share": share, "mean_delta": float(delta.mean()), "driver": driver, "shock": shock}
+    return out
 
 
 def scenario(ctx: pd.DataFrame, scenarios: dict[str, pd.DataFrame], feats, target, *, overrides=None,
@@ -305,6 +374,85 @@ def scenario(ctx: pd.DataFrame, scenarios: dict[str, pd.DataFrame], feats, targe
         k = len(scenarios[n])
         out[n] = q.iloc[i:i + k].reset_index(drop=True)
         i += k
+    return out
+
+
+def _recipe_numeric(f: FT.Fit) -> tuple[dict, dict]:
+    """{column: FlipSign sign} and {column: Standardize scale} of member 0, for the numerical columns the
+    fitted recipe kept (read from the model's cache, as tools/report.py does)."""
+    num_in = [c for c in f.features if str(f.stypes.get(c, "")).endswith("numerical")]
+    kept, signs, scale = list(num_in), {}, {}
+    for name, mod in f.cache["recipe_execution"].recipe._features.named_modules(prefix="features"):
+        cls = type(mod).__name__
+        if cls == "DropConstantColumns" and ".numerical." in name and mod._kept_indices:
+            kept = [num_in[i] for i in mod._kept_indices[0]]
+        elif cls == "FlipSign":
+            signs = dict(zip(kept, getattr(mod._signs, "0").flatten().tolist()))
+        elif (cls == "EnsembleProcessorAdapter" and ".numerical." in name and ".options." not in name
+              and type(getattr(mod, "processor", None)).__name__ == "Standardize"):
+            scale = dict(zip(kept, mod.processor.scale.flatten().tolist()))
+    return {c: signs.get(c, 1.0) for c in kept}, {c: scale.get(c, 1.0) or 1.0 for c in kept}
+
+
+def gradients(f: FT.Fit, rows: pd.DataFrame, *, quantile: float = 0.5, device=None, discrete: int = 20) -> pd.DataFrame:
+    """Signed gradient of one predicted quantile (the median by default) with respect to each raw numerical
+    feature, per row, in target units per unit of the feature. sdm's GradientExplainer differentiates with
+    respect to the preprocessed inputs (standardized, clipped with a log beyond about 4 SD, sign-flipped per
+    column by the recipe's FlipSign, columns shuffled); this maps them back by column name and multiplies by the
+    recipe's own derivative for each row and column, measured by a central difference of the preprocessed input
+    (sdm's CaptureInputs), so flips, scales and the compression past the range are all undone. That matched
+    finite differences of the median on continuous columns (K1-38, K1-40). A numeric column with at most
+    `discrete` distinct context values gets NaN: there the query values sit on the column's own values and the
+    explainer's slope disagreed in sign with finite differences of the prediction (a count, round 6); use a
+    unit step (or sign_check) for it. Regression fits with one estimator only (the explainer's requirement);
+    categorical columns get none. frame.attrs["flipped"] lists the columns whose raw explainer sign was
+    reversed, frame.attrs["discrete"] the columns left out."""
+    if f.family != "tabular" or f.task != "regression":
+        raise ValueError("gradients() takes a regression Fit from tabular.fit or tabular.regress")
+    if int(f.settings.get("num_estimators", 1)) != 1:
+        raise ValueError("GradientExplainer needs exactly one estimator: f1 = f.refit(f.context, num_estimators=1)")
+    if f.cache is None:
+        raise RuntimeError("this Fit was released; call fit.refit(context) for a new one")
+    from sdm.explain import GradientExplainer
+    sdm = _sdm()
+    dev = device or f.settings.get("device", "cpu")
+    df = rows[f.features].reset_index(drop=True)
+    if str(dev).startswith("mps"):
+        df = df.astype({c: "float32" for c in df.select_dtypes("float64").columns})
+    st = sdm.infer_stypes(df, overrides={c: f.stypes[c] for c in f.features if c in f.stypes})
+    xq = sdm.TableTensor.from_pandas(df=df, stypes=st, device=dev)
+    m = f.model
+    m._cache = f.cache
+    res = GradientExplainer().explain(m, xq)
+    attr = res[0] if isinstance(res, tuple) else res
+    names = [str(c) for group in attr.columns.values() for c in group]
+    arr = attr.numerical.detach().float().cpu().numpy()
+    g = arr[int(round(quantile * 1000)) - 1].reshape(len(df), -1)
+    signs, scale = _recipe_numeric(f)
+    from sdm.explain.gradient import CaptureInputs
+
+    def captured(d):                                 # the preprocessed block the explainer differentiates
+        x = sdm.TableTensor.from_pandas(df=d, stypes=st, device=dev)
+        cb = CaptureInputs()
+        m.predict(x=x, callbacks=(cb,))
+        t, _ = cb.inputs[0]
+        return [str(c) for group in t.columns.values() for c in group], t.numerical.detach().float().cpu().numpy()
+
+    cols = [c for c in signs if c in names]
+    jac = {}
+    for c in cols:                                   # d(preprocessed c) / d(raw c), row by row
+        h = 1e-3 * (scale[c] or 1.0)
+        n_p, xp = captured(df.assign(**{c: df[c] + h}))
+        _, xm = captured(df.assign(**{c: df[c] - h}))
+        jac[c] = (xp[:, n_p.index(c)] - xm[:, n_p.index(c)]) / (2 * h)
+    m._cache = f.cache
+    out = pd.DataFrame({c: g[:, names.index(c)] * jac[c] for c in cols})
+    few = [c for c in out.columns if f.context is not None and c in f.context and f.context[c].nunique() <= discrete]
+    for c in few:
+        out[c] = np.nan
+    out.attrs["flipped"] = [c for c, s in signs.items() if s < 0]
+    out.attrs["discrete"] = few
+    out.attrs["quantile"] = quantile
     return out
 
 

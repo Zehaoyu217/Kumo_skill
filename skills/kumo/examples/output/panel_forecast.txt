@@ -1,4 +1,4 @@
-# printed by examples/panel_forecast.py when K0-09 ran it (run 20261130T010411Z-959916, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
+# printed by examples/panel_forecast.py when K0-09 ran it (run 20261130T075805Z-353dae, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
 data: panel seed 0, sha 4f6616d2279ebb2c; 12 lines x 99 quarters; device mps
 context 996 rows (quarters < 84), query 192 rows (quarters 84-99)
 level target refused: 8% of the reference targets fall outside the context range [57.04, 1714]: predict a growth or ratio target and ...
@@ -13,7 +13,7 @@ backtest, RMSE of quarterly log growth on the test block:
 scenario gdp_growth: base +0.005 (inside), downside -0.012 (inside) the history, which spans -0.013 to +0.031
 scenario rate_change: base +0.000 (inside), downside +0.003 (inside) the history, which spans -0.005 to +0.004
 
-sign check: +1pp GDP growth moved the median up in 100% of lines (mean +0.0115); ok=True
+sign check: +1pp GDP growth moved the median up in 100% of lines (mean +0.0115); placebo band -0.0049 to +0.0050 (19 time shifts), p 0.05; ok=True
 
 next quarter log growth by line (median and 90% band):
       base_050  base_500  base_950  downside_050  downside_500  downside_950

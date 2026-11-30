@@ -1,0 +1,49 @@
+id: K1-32
+phase: 1
+needs:
+- weights
+question: "Kumo Relational settings on the vendor task (K1-15's rows): do more sampled neighbours or more estimators raise its AUROC, does it beat flat Kumo Tabular at matched estimators, and does it beat gradient boosting on the same rows?"
+origin: "added 2026-11-30 (round 6, the round-5 deferred list in GRILL-r5.md); written before it ran. Grill finding 14: K1-15 compared 1 relational estimator with 4 tabular ones at one neighbour count, and left gradient boosting on the same rows unreported."
+revision: 1
+generator:
+  name: make_vendor_tables
+  n_vendors: 3000
+  months: 48
+  train_anchors: "the last 3 of 2024-07-01..2025-10-01 quarterly (K1-15's rows)"
+  test_anchor: '2026-04-01'
+factors:
+  seed: [0, 1, 2, 3, 4]
+arms:
+  rel_n16_e1: {model: KumoRelational, related_tables: "incidents, spend, assessments", num_neighbors: 16, num_estimators: 1, hops: 1}
+  rel_n64_e1: {model: KumoRelational, related_tables: "incidents, spend, assessments", num_neighbors: 64, num_estimators: 1, hops: 1, note: "K1-15's setting"}
+  rel_n256_e1: {model: KumoRelational, related_tables: "incidents, spend, assessments", num_neighbors: 256, num_estimators: 1, hops: 1}
+  rel_n64_e4: {model: KumoRelational, related_tables: "incidents, spend, assessments", num_neighbors: 64, num_estimators: 4, hops: 1}
+  flat_e1: {model: KumoTabular, task: classification, size: large, size_fixed: true, num_estimators: 1}
+  flat_e4: {model: KumoTabular, task: classification, size: large, size_fixed: true, num_estimators: 4, note: "K1-15's flat arm"}
+  gbm: {baseline: vendor_gbm_baseline, rows: "the same three anchors"}
+scope_note: "The schema is a star (incidents, spend and assessments each link to vendors), so a second hop only returns to the vendor row: one hop throughout."
+checks:
+- claim: rel-neighbors
+  rule: {type: beats, a: rel_n256_e1, b: rel_n64_e1, metric: auroc, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: rel-neighbors
+  rule: {type: beats, a: rel_n64_e1, b: rel_n16_e1, metric: auroc, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: rel-estimators
+  rule: {type: beats, a: rel_n64_e4, b: rel_n64_e1, metric: auroc, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: rel-inprocess
+  rule: {type: beats, a: rel_n64_e4, b: flat_e4, metric: auroc, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: rel-inprocess
+  rule: {type: beats, a: rel_n64_e1, b: flat_e1, metric: auroc, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: rel-vs-gbm
+  rule: {type: beats, a: rel_n64_e1, b: gbm, metric: auroc, direction: max}
+  on_pass: verified
+  on_fail: refuted

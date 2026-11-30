@@ -25,8 +25,8 @@ import kb  # noqa: E402
 
 
 def registry():
-    from experiments import k0, k1, k5
-    return {**k0.REGISTRY, **k1.REGISTRY, **k5.REGISTRY}
+    from experiments import k0, k1, k5, k6
+    return {**k0.REGISTRY, **k1.REGISTRY, **k5.REGISTRY, **k6.REGISTRY}
 
 
 def cells(spec, pass_name):

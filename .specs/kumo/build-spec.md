@@ -16,10 +16,8 @@ Upstream-only lines: 0.
 | `fc-chronos-beats-kumo` | 1 | verified |
 | `fc-chronos-beats-naive` | 1 | verified |
 | `fc-chronos-lead-covariate` | 1 | verified |
-| `fc-chronos2-bands` | 1 | verified |
 | `fc-lead-bands` | 1 | verified |
 | `fc-lead-null-gated` | 1 | verified |
-| `fc-lead-validated` | 1 | verified |
 | `fc-lead-xcorr` | 1 | verified |
 | `fc-mps` | 1 | verified |
 | `guards-tested` | 7 | verified |
@@ -41,17 +39,18 @@ Upstream-only lines: 0.
 | `route-forecast-point` | 1 | verified |
 | `skill-examples-run` | 4 | verified |
 | `tab-context-more` | 1 | verified |
+| `tab-duplicates-any` | 1 | verified |
 | `tab-duplicates-hurt` | 1 | verified |
 | `tab-quantile-coverage` | 2 | verified |
 | `tab-range-cap=mixed` | 1 | mixed |
 | `tab-sensitivity-sign` | 2 | verified |
+| `tab-sign-shift-null` | 1 | verified |
 | `tab-vendor-vs-gbm` | 1 | verified |
-| `tune-query-optimism` | 1 | verified |
 | `tune-validation-beats-default=mixed` | 1 | mixed |
 
 ## src/reference/backtest.md
 
-Upstream-only lines: 5.
+Upstream-only lines: 4.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
@@ -62,8 +61,12 @@ Upstream-only lines: 5.
 | `leak-static-table` | 2 | verified |
 | `tab-duplicates-hurt` | 1 | verified |
 | `tab-estimators=mixed` | 1 | mixed |
-| `tab-kink-ridge-ties=refuted` | 1 | refuted |
+| `tab-kink-ridge-ties=untested` | 1 | untested |
+| `tab-panel-perline-kink-wins=mixed` | 1 | mixed |
+| `tab-panel-vs-gbm` | 1 | verified |
 | `tab-panel-vs-linear` | 1 | verified |
+| `tab-panel-vs-linear-h4` | 1 | verified |
+| `tab-panel-vs-perline` | 1 | verified |
 | `tab-vendor-vs-gbm` | 2 | verified |
 
 ## src/reference/explain.md
@@ -75,7 +78,19 @@ Upstream-only lines: 2.
 | `guards-tested` | 1 | verified |
 | `route-forecast-point` | 1 | verified |
 | `tab-sensitivity-sign` | 3 | verified |
+| `tab-sign-naive-null` | 1 | verified |
+| `tab-sign-naive-null-group` | 1 | verified |
+| `tab-sign-placebo-null=mixed` | 1 | mixed |
+| `tab-sign-placebo-power` | 1 | verified |
+| `tab-sign-shift-null` | 1 | verified |
+| `tab-sign-shift-power` | 1 | verified |
+| `xai-gradient-exact` | 1 | verified |
+| `xai-gradient-far=mixed` | 1 | mixed |
 | `xai-gradient-rank` | 2 | verified |
+| `xai-gradient-size` | 1 | verified |
+| `xai-signs-corrected=mixed` | 1 | mixed |
+| `xai-signs-raw-flip` | 1 | verified |
+| `xai-true-signs` | 1 | verified |
 
 ## src/reference/explore.md
 
@@ -92,7 +107,7 @@ Upstream-only lines: 0.
 | `fc-chronos-beats-kumo` | 2 | verified |
 | `fc-chronos-beats-naive` | 2 | verified |
 | `fc-chronos-lead-covariate` | 3 | verified |
-| `fc-chronos2-bands` | 1 | verified |
+| `fc-chronos2-bands=untested` | 1 | untested |
 | `fc-cross-channel` | 2 | verified |
 | `fc-darr=mixed` | 1 | mixed |
 | `fc-lead-null-gated` | 2 | verified |
@@ -107,20 +122,28 @@ Upstream-only lines: 0.
 | `route-forecast-point` | 1 | verified |
 | `skill-examples-run` | 7 | verified |
 | `tab-context-more` | 2 | verified |
-| `tab-duplicates-hurt` | 4 | verified |
+| `tab-duplicates-any` | 1 | verified |
+| `tab-duplicates-hurt` | 5 | verified |
+| `tab-duplicates-vs-unique` | 1 | verified |
 | `tab-estimators=mixed` | 1 | mixed |
 | `tab-golden-feature=refuted` | 1 | refuted |
 | `tab-growth-not-level` | 4 | verified |
-| `tab-kink-ridge-ties=refuted` | 2 | refuted |
 | `tab-oversample-calibration=refuted` | 1 | refuted |
+| `tab-panel-perline-kink-wins=mixed` | 2 | mixed |
+| `tab-panel-vs-gbm` | 1 | verified |
 | `tab-panel-vs-linear` | 3 | verified |
+| `tab-panel-vs-linear-h4` | 1 | verified |
+| `tab-panel-vs-perline` | 1 | verified |
 | `tab-pooling` | 2 | verified |
 | `tab-quantile-coverage` | 6 | verified |
 | `tab-sensitivity-sign` | 4 | verified |
+| `tab-sign-shift-null` | 1 | verified |
 | `tab-undersample-shift` | 1 | verified |
-| `tab-vendor-vs-gbm` | 4 | verified |
+| `tab-vendor-vs-gbm` | 5 | verified |
 | `tune-validation-beats-default=mixed` | 3 | mixed |
-| `xai-gradient-rank` | 2 | verified |
+| `xai-gradient-rank` | 1 | verified |
+| `xai-signs-corrected=mixed` | 1 | mixed |
+| `xai-true-signs` | 1 | verified |
 
 ## src/reference/forecast.md
 
@@ -134,12 +157,12 @@ Upstream-only lines: 3.
 | `fc-chronos-beats-kumo` | 2 | verified |
 | `fc-chronos-beats-naive` | 1 | verified |
 | `fc-chronos-lead-covariate` | 2 | verified |
-| `fc-chronos2-bands` | 1 | verified |
+| `fc-chronos2-bands=untested` | 1 | untested |
 | `fc-cross-channel` | 1 | verified |
 | `fc-lead-bands` | 1 | verified |
-| `fc-lead-calendar-gated=refuted` | 1 | refuted |
+| `fc-lead-calendar-gated=untested` | 1 | untested |
 | `fc-lead-null-gated` | 1 | verified |
-| `fc-lead-validated` | 1 | verified |
+| `fc-lead-validated=untested` | 1 | untested |
 | `fc-lead-xcorr` | 1 | verified |
 | `fc-mps` | 3 | verified |
 | `fc-nan-zero=refuted` | 1 | refuted |
@@ -181,11 +204,14 @@ Upstream-only lines: 9.
 | `leak-static-table` | 1 | verified |
 | `lim-pred-size` | 1 | verified |
 | `ops-pyg-lib` | 1 | verified |
+| `rel-estimators=mixed` | 1 | mixed |
 | `rel-graph-offline` | 1 | verified |
 | `rel-inprocess=refuted` | 1 | refuted |
 | `rel-mps-fallback` | 1 | verified |
+| `rel-neighbors=mixed` | 1 | mixed |
 | `rel-sampler-asof` | 1 | verified |
 | `rel-sampler-cpu` | 1 | verified |
+| `rel-vs-gbm=mixed` | 1 | mixed |
 
 ## src/reference/report.md
 
@@ -194,14 +220,16 @@ Upstream-only lines: 2.
 | Citation | Lines | Current status |
 | --- | --- | --- |
 | `api-fit-predict` | 1 | verified |
-| `fc-chronos2-bands` | 1 | verified |
 | `mon-psi-detects` | 2 | verified |
 | `mon-psi-naive-noisy` | 1 | verified |
 | `mon-psi-null` | 2 | verified |
+| `rep-curve-break=mixed` | 1 | mixed |
 | `rep-insample-optimistic=refuted` | 1 | refuted |
 | `rep-oof-honest` | 1 | verified |
-| `rep-renders` | 5 | verified |
+| `rep-renders` | 7 | verified |
 | `tab-estimators-outliers` | 1 | verified |
+| `tab-panel-perline-kink-wins=mixed` | 1 | mixed |
+| `tab-sign-naive-null` | 1 | verified |
 
 ## src/reference/route.md
 
@@ -219,10 +247,12 @@ Upstream-only lines: 2.
 | `route-forecast-point` | 1 | verified |
 | `tab-quantile-coverage` | 1 | verified |
 | `tab-sensitivity-sign` | 1 | verified |
+| `tab-sign-naive-null` | 1 | verified |
+| `tab-sign-shift-null` | 1 | verified |
 
 ## src/reference/tabular.md
 
-Upstream-only lines: 4.
+Upstream-only lines: 3.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
@@ -235,25 +265,35 @@ Upstream-only lines: 4.
 | `cost-one-core` | 1 | verified |
 | `guards-tested` | 2 | verified |
 | `lim-tabular-small-params` | 1 | verified |
+| `tab-context-break=mixed` | 1 | mixed |
 | `tab-context-more` | 1 | verified |
-| `tab-duplicates-hurt` | 2 | verified |
+| `tab-duplicates-any` | 1 | verified |
+| `tab-duplicates-brier` | 1 | verified |
+| `tab-duplicates-hurt` | 3 | verified |
+| `tab-duplicates-vs-unique` | 1 | verified |
 | `tab-estimators-outliers` | 1 | verified |
 | `tab-estimators=mixed` | 1 | mixed |
 | `tab-golden-feature=refuted` | 1 | refuted |
 | `tab-growth-not-level` | 1 | verified |
-| `tab-kink-ridge-ties=refuted` | 1 | refuted |
-| `tab-oversample-calibration=refuted` | 1 | refuted |
-| `tab-panel-vs-linear` | 2 | verified |
+| `tab-kink-ridge-ties=untested` | 1 | untested |
+| `tab-oversample-calibration=refuted` | 2 | refuted |
+| `tab-panel-perline-kink-wins=mixed` | 1 | mixed |
+| `tab-panel-vs-gbm` | 1 | verified |
+| `tab-panel-vs-linear` | 3 | verified |
+| `tab-panel-vs-linear-h4` | 1 | verified |
+| `tab-panel-vs-perline` | 1 | verified |
 | `tab-pooling` | 1 | verified |
 | `tab-quantile-coverage` | 1 | verified |
 | `tab-range-cap=mixed` | 1 | mixed |
 | `tab-seed-moves-rows=refuted` | 1 | refuted |
-| `tab-undersample-shift` | 1 | verified |
+| `tab-size` | 1 | verified |
+| `tab-size-medium` | 1 | verified |
+| `tab-undersample-shift` | 2 | verified |
 | `tab-vendor-vs-gbm` | 1 | verified |
 
 ## src/reference/tune.md
 
-Upstream-only lines: 4.
+Upstream-only lines: 3.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
@@ -267,14 +307,21 @@ Upstream-only lines: 4.
 | `fc-mps` | 1 | verified |
 | `guards-tested` | 2 | verified |
 | `ops-mps` | 1 | verified |
+| `rel-estimators=mixed` | 1 | mixed |
+| `rel-inprocess=refuted` | 1 | refuted |
+| `rel-neighbors=mixed` | 1 | mixed |
 | `route-forecast-512` | 1 | verified |
 | `skill-examples-run` | 1 | verified |
+| `tab-context-break=mixed` | 1 | mixed |
 | `tab-context-more` | 2 | verified |
+| `tab-duplicates-any` | 1 | verified |
 | `tab-duplicates-hurt` | 1 | verified |
 | `tab-estimators=mixed` | 1 | mixed |
 | `tab-golden-feature=refuted` | 2 | refuted |
 | `tab-growth-not-level` | 2 | verified |
 | `tab-pooling` | 2 | verified |
-| `tune-query-optimism` | 1 | verified |
-| `tune-validation-beats-default=mixed` | 4 | mixed |
+| `tab-size` | 1 | verified |
+| `tab-size-medium` | 1 | verified |
+| `tune-query-optimism=untested` | 1 | untested |
+| `tune-validation-beats-default=mixed` | 5 | mixed |
 

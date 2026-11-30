@@ -3,7 +3,7 @@
  "version": 1,
  "family": "forecast",
  "task": "forecast",
- "created": "2026-11-30T01:04:06+00:00",
+ "created": "2026-11-30T07:57:57+00:00",
  "model": {
   "model": "Chronos2",
   "settings": {

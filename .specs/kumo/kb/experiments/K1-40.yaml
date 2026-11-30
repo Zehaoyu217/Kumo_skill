@@ -1,0 +1,31 @@
+id: K1-40
+phase: 1
+needs:
+- weights
+question: "Does tabular.gradients equal the local derivative of the median (a central difference at 1e-3 SD) for every numeric column with a non-negligible effect, inside the context's range and with gdp_g pushed 8 SD past its mean, where the recipe log-compresses the input?"
+origin: "added 2026-11-30 (round 6) after the cold review of the round-6 code found that K1-38's 0.05 SD finite difference measures the model's smoothness, and that gradients() missed the recipe's log compression past the range; gradients() now measures the recipe's derivative per row; written before it ran"
+revision: 1
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+  noise_columns: 3
+factors:
+  seed: [90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109]
+arms:
+  kumo: {model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 1, query_rows: 24, far_sd: 8, fd_exact: 0.001, fd_secant: 0.05, how: "tabular.fit on all 84 context quarters; tabular.gradients on the first 24 test rows and on the same rows with gdp_g at its context mean plus 8 SD; central differences of the median at 1e-3 SD (the local derivative) and 0.05 SD (K1-38's secant)"}
+metrics_note: "big columns: |1e-3 SD difference| above 10% of the largest; a log ratio of 10 marks opposite signs"
+checks:
+- claim: xai-gradient-exact
+  rule: {type: threshold, arm: kumo, metric: exact_sign_agree_big, op: ge, value: 0.99, agg: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: xai-gradient-exact
+  rule: {type: threshold, arm: kumo, metric: exact_log_ratio_max_big, op: le, value: 0.1, agg: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: xai-gradient-far
+  rule: {type: threshold, arm: kumo, metric: far_log_ratio_gdp, op: le, value: 0.1, agg: max}
+  on_pass: verified
+  on_fail: refuted

@@ -1,0 +1,40 @@
+id: K1-38
+phase: 1
+needs:
+- weights
+question: "Does tabular.gradients (GradientExplainer's gradients mapped back through the fitted recipe: column names, FlipSign sign, Standardize scale) give each column the sign and size of a finite difference of the median, where the explainer's own signs do not; and does it rank the true driver above noise columns at the wrapper defaults?"
+origin: "added 2026-11-30 (round 6, the round-5 deferred list in GRILL-r5.md); written before it ran. Grill finding 11: gradient signs flip with the recipe's FlipSign. The tool was written first and checked against finite differences on one CPU fit (small model)."
+revision: 1
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+  noise_columns: 3
+  note: "gdp_g, gdp_g_lag1 and y_lag4 have a positive slope in every line; three N(0, 1) noise columns are added"
+factors:
+  seed: [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89]
+arms:
+  kumo: {model: KumoTabular, task: regression, size: large, size_fixed: true, num_estimators: 1, query_rows: 24, how: "tabular.fit on all 84 context quarters, tabular.gradients on the first 24 test rows; finite differences of the median at 0.05 SD of each column"}
+metrics_note: "big columns: |finite-difference mean| above 10% of the largest; raw = the explainer's own gradient on the preprocessed column"
+checks:
+- claim: xai-signs-corrected
+  rule: {type: threshold, arm: kumo, metric: corrected_fd_sign_agree_big, op: ge, value: 0.99, agg: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: xai-signs-raw-flip
+  rule: {type: threshold, arm: kumo, metric: raw_wrong_when_flipped, op: ge, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: xai-gradient-size
+  rule: {type: threshold, arm: kumo, metric: gdp_log_ratio_abs, op: le, value: 0.405, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: xai-true-signs
+  rule: {type: threshold, arm: kumo, metric: corrected_true_signs, op: ge, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: xai-gradient-rank
+  rule: {type: threshold, arm: kumo, metric: noise_below_gdp_g, op: ge, value: 0.75, agg: mean}
+  on_pass: verified
+  on_fail: refuted

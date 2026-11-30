@@ -6,7 +6,8 @@ The steps follow reference/explore.md, section Classification:
      strictly after it. Context rows only where the label window has closed by the test anchor.
   3. Leak check: check_features() refuses a column from an undated table unless you give a reason;
      the planted current_risk_rating is computed from every month, future ones included.
-  4. Base rate first; keep the natural class balance (never duplicate positives). Check the query
+  4. Base rate first; keep the natural class balance (never duplicate positives) and drop duplicate
+     rows of any kind (a random 20 percent of duplicates cut AUROC in 9 of 10 seeds). Check the query
      against the context's range: tenure grows with time, so a third of the query vendors sit past the
      longest tenure in the context; clip it there (the feature_range guard refuses the query otherwise).
   5. Baseline on the same rows: gradient boosting, plus a one-feature heuristic.
@@ -83,7 +84,10 @@ T.check_features(SOURCES, META, allow_columns=REASONS)
 FEATS = list(SOURCES)
 print("leak check passed for", len(FEATS), "features")
 
-# 4. base rate
+# 4. base rate, duplicates, range
+dups = int(ctx.duplicated().sum())
+ctx = ctx.drop_duplicates().reset_index(drop=True)
+print(f"duplicate context rows dropped: {dups}")
 y = qry.label.to_numpy()
 print(f"base rate: context {ctx.label.mean():.3f}, query {y.mean():.3f}")
 past = G.feature_range(ctx[FEATS], qry[FEATS], FEATS)              # past the context the response fades
