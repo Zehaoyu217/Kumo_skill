@@ -11,3 +11,6 @@ __pycache__/
 # Claude Code local state
 /.claude/worktrees/
 /.claude/settings.local.json
+
+# guard override logs written by runs (not source)
+kumo_guard_overrides.jsonl

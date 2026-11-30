@@ -667,8 +667,8 @@
         if (b.alerts && b.alerts.length) box.append(DP.h('ul', {}, ...b.alerts.map(a => DP.h('li', { text: a }))));
         if (!b.features) { if (b.mase != null) box.append(DP.para(`MASE ${DP.sig(b.mase)}, 80% band held ${DP.pct(b.cover80)}, tracking signal ${DP.sig(b.tracking_signal, 2)}.`)); return; }
         box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'psi', label: 'PSI', num: true, fmt: v => DP.sig(v, 2), cls: (v, r) => r.status === 'alert' && v != null && r.threshold != null && v > r.threshold ? 'hot' : null },
-          { key: 'threshold', label: 'Alarm above', num: true, fmt: v => DP.sig(Math.max(v || 0, 0.1), 2) }, { key: 'outside', label: 'Outside range', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.02 ? 'hot' : null },
-          { key: 'unseen', label: 'Unseen', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.01 ? 'hot' : null }, { key: 'missing', label: 'Missing (ref → now)', num: true, fmt: (v, r) => `${DP.pct(r.missing_ref, 1)} → ${DP.pct(v, 1)}`, cls: (v, r) => r.missing_changed ? 'hot' : null },
+          { key: 'threshold', label: 'Alarm above', num: true, fmt: v => DP.sig(Math.max(v || 0, 0.1), 2) }, { key: 'outside', label: 'Outside range', num: true, fmt: v => DP.pct(v, 1), cls: (v, r) => r.outside_alarm ? 'hot' : null },
+          { key: 'unseen', label: 'Unseen', num: true, fmt: v => DP.pct(v, 1), cls: (v, r) => r.unseen_alarm ? 'hot' : null }, { key: 'missing', label: 'Missing (ref → now)', num: true, fmt: (v, r) => `${DP.pct(r.missing_ref, 1)} → ${DP.pct(v, 1)}`, cls: (v, r) => r.missing_changed ? 'hot' : null },
           { key: 'flags', label: 'Flags', fmt: v => (v || []).join(', ') }], b.features));
         const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
         const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));

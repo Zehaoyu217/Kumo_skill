@@ -15,8 +15,8 @@ Pick the model from the task, then read its file. Each model below has a hard li
 
 - A scenario (drivers given for future periods) needs a model that reads future values: put the scenario drivers on Kumo Tabular query rows, or pass the future path to Chronos-2. [claim: route-forecast-nofuture, route-chronos-future]
 - Kumo Forecast returned exactly the same forecast for a base and a shocked future covariate path in every run; never use it for a scenario. [claim: route-forecast-nofuture]
-- Chronos-2 moved with a shocked future covariate path in the true direction, by roughly the true size of the effect (0.9 to 1.4 times it here). [claim: route-chronos-future]
-- Kumo Tabular moved the forecast with the true sign for every line when one driver was shocked, but slope sizes were off by 10 to 90 percent; quote directions with confidence and sizes with care. [claim: tab-sensitivity-sign]
+- Chronos-2 moved with a shocked future covariate path in the true direction, by roughly the true size of the effect (0.85 to 1.41 times it here). [claim: route-chronos-future]
+- Kumo Tabular moved the forecast with the true sign for every line when one driver was shocked, but slope sizes were off by up to 3 times (11 to 306 percent for a linear driver, 3 to 97 for a kinked one); quote directions with confidence and sizes with care. [claim: tab-sensitivity-sign]
 
 ## Short history
 

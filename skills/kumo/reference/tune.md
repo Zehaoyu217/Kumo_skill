@@ -42,7 +42,6 @@ The `retrieval_inactive` guard raises when `alpha < 1` is asked for on a history
 
 - Time is linear in `num_estimators`, and large costs about 4 times small on CPU; `ops.md` has the measured seconds and memory. [claim: cost-linear-estimators, cost-one-core]
 
-## Upstream documentation, untested
 
 
 ## Upstream documentation, untested

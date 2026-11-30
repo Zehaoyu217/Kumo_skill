@@ -56,6 +56,8 @@ def compile_file(src: Path, claims: dict) -> tuple[str, dict]:
             if code_ok:
                 out.append(line)
             continue
+        if line.strip() == UPSTREAM:            # the builder writes this heading itself, once, at the end
+            continue
         if structural(line) or (line.lstrip().startswith("|") and i + 1 < len(lines)
                                 and re.fullmatch(r"\|?[\s:|-]+\|?", lines[i + 1].strip() or "x")):
             out.append(line)

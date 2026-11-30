@@ -1,0 +1,25 @@
+id: K0-10
+phase: 0
+needs:
+- weights
+question: "Does fit() + predict() equal one forward pass, and does report.write render a complete, error-free page for every model family?"
+origin: "added 2026-11-30 after grill round 5 (.specs/kumo/GRILL-r5.md); written before it ran"
+revision: 1
+factors:
+  seed: [0]
+arms:
+  parity:
+    models: [KumoTabular regression (small), KumoTabular classification (small), Chronos2]
+  renders:
+    families: [regression, classification, chronos2, chronos2_lead, kumo_forecast]
+    budget: quick
+    checks: "every island present or its section named in data-gaps with a reason; no console errors when every card is opened in headless Chromium (skipped when node or playwright is missing); every column-0 tag is a top-level element with an id, closed at column 0"
+checks:
+- claim: api-fit-predict
+  rule: {type: threshold, arm: parity, metric: max_diff, op: "<=", value: 1.0e-5}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-renders
+  rule: {type: all_true, arm: renders, metric: all_ok}
+  on_pass: verified
+  on_fail: refuted

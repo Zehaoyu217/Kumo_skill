@@ -1,0 +1,35 @@
+id: K1-23
+phase: 1
+needs:
+- weights
+question: "Does Kumo Tabular's response to a linear driver hold beyond the context's range, and does the feature_range guard fire there?"
+origin: "added 2026-11-30 after grill round 5 (.specs/kumo/GRILL-r5.md); written before it ran"
+revision: 1
+generator:
+  name: linear_rows (experiments/k5.py)
+  rows: 600 context, 200 query, y = 2 x0 + x1 + N(0, 0.5), x0 and x1 standard normal
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  inside:
+    model: KumoTabular
+    size: large
+    size_fixed: true
+    num_estimators: 1
+    shock: "x0 + 0.5 on query rows that stay inside the context range; ratio = mean change in q500 / true change (1.0)"
+  beyond:
+    model: KumoTabular
+    size: large
+    size_fixed: true
+    num_estimators: 1
+    shock: "query rows with x0 set to the context max, then to max + 1, 2 and 4 SD; ratio_k = mean change in q500 from max to max + k SD / true change (2 k SD)"
+metrics_note: "inside_err = |ratio_inside - 1|; guard_fires = feature_range fails on the max + 2 SD rows"
+checks:
+- claim: tab-range-cap
+  rule: {type: threshold, arm: beyond, metric: ratio_beyond_2, op: "<", value: 0.5, agg: all}
+  on_pass: verified
+  on_fail: refuted
+- claim: tab-range-cap
+  rule: {type: threshold, arm: inside, metric: inside_err, op: "<", value: 0.25}
+  on_pass: verified
+  on_fail: refuted

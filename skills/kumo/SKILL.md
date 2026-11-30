@@ -17,7 +17,7 @@ description: "Model tabular, relational or time-series data with NVIDIA Kumo's o
 
 - Run `python tools/capabilities.py --check` once: it says whether the installed wheels still match the ones tested here (`structured-data-models` 0.3.x, `kumo-relational-client` and `kumo-relational-engine` 1.0.x) and prints the devices it finds. [claim: cap-cards-current]
 - The pinned packages install and load real weights on macOS arm64 with Python 3.13; a NIM URL is needed only for PQL. [claim: ops-macos-install]
-- On an Apple-silicon Mac pass `device="mps"` to Kumo Tabular: same score as CPU, several times faster. [claim: ops-mps]
+- On an Apple-silicon Mac pass `device="mps"` to Kumo Tabular: the RMSE matched CPU within 1 percent (single-row medians differed by up to 0.004) and it ran about 10 times faster. [claim: ops-mps]
 - Kumo Forecast runs on CPU only: on MPS it raises `TypeError` even with float32 inputs, because `sdm` casts to float64 inside its forward; Chronos-2 runs on MPS and matches CPU. [claim: fc-mps]
 - MPS has no float64: cast float64 columns to float32 before `TableTensor.from_pandas(device="mps")` (`tools/tabular.py: tables(..., device="mps")` does it), or a float-valued categorical column raises `TypeError`; moving a CPU table with `.to("mps")` fails the same way. [claim: ops-mps-float64]
 - Kumo Relational in process needs `pyg-lib`, which `sdm` does not install (`reference/ops.md` has the build), and on MPS Python must start with `PYTORCH_ENABLE_MPS_FALLBACK=1`, or its forward raises `NotImplementedError`. [claim: ops-pyg-lib, rel-mps-fallback]
@@ -29,10 +29,11 @@ description: "Model tabular, relational or time-series data with NVIDIA Kumo's o
 | --- | --- | --- |
 | Rows with features, predict a number or a class (including a forecast with drivers on the row) | Kumo Tabular | `reference/tabular.md`; code: `examples/panel_forecast.py` (a panel), `examples/classification.py`, `examples/regression.py` [claim: tab-quantile-coverage, api-class-order, skill-examples-run]
 | A scenario: drivers given for future periods | Kumo Tabular with the scenario values on the query rows, or Chronos-2 for one series with a future covariate path | `reference/route.md` [claim: route-forecast-nofuture, route-chronos-future]
-| One series, no scenario | Chronos-2 first: on a 700-week seasonal series it beat Kumo Forecast, a seasonal-naive forecast and ETS on every seed; report the seasonal-naive and ETS baselines next to it | `reference/forecast.md`; code: `examples/timeseries.py` [claim: fc-chronos-beats-kumo, fc-chronos-beats-naive, fc-chronos-beats-ets]
-| One series with a past covariate that has no future path | `tools/forecast.py: chronos2_lead()`: it finds the lag at which the covariate leads the series and uses it, or leaves the covariate out (mean MASE 0.68 against 0.80 for Chronos-2 alone) | `reference/forecast.md` [claim: fc-chronos-lead-covariate, fc-lead-xcorr, fc-lead-null-gated]
+| One series, no scenario | Chronos-2 first: on a 700-week seasonal series it beat Kumo Forecast, a seasonal-naive forecast and ETS on the 8-origin mean of every seed; report the seasonal-naive and ETS baselines next to it | `reference/forecast.md`; code: `examples/timeseries.py` [claim: fc-chronos-beats-kumo, fc-chronos-beats-naive, fc-chronos-beats-ets]
+| One series with a past covariate that has no future path | `tools/forecast.py: chronos2_lead()`: it finds the lag at which the covariate leads the series, uses it only when it also wins on the last 3 origins of the history, and mixes the covariate's own uncertainty into the bands (mean MASE 0.63 against 0.69 for Chronos-2 alone on fresh seeds) | `reference/forecast.md` [claim: fc-chronos-lead-covariate, fc-lead-xcorr, fc-lead-null-gated, fc-lead-validated, fc-lead-bands]
 | Several linked tables (entities and their events) | Kumo Tabular on as-of features built from the linked tables first; Kumo Relational in process (it scored lower here) or PQL through a NIM only as a comparison | `reference/relational.md`; code: `examples/classification.py` [claim: rel-inprocess=refuted, tab-vendor-vs-gbm]
 | Any score you will report | a baseline on the same rows | `reference/backtest.md` [claim: guards-tested]
+| After every fit: what the model learned, how to refine it, how to monitor it | `tools/report.py: write(fit, "report.html", query=qry)`: one offline page (Understand, Refine, Monitor) from refits on held-out folds with baselines on the same folds, and a monitoring baseline beside it; `monitor(profile, batch, fit=fit)` checks each later batch | `reference/report.md` [claim: rep-renders, rep-oof-honest, mon-psi-null, mon-psi-detects]
 | Why the model predicts what it does | sensitivity checks first, gradient attributions second | `reference/explain.md` [claim: tab-sensitivity-sign]
 | A new dataset: steps in order and what was learned, for a panel, a classification, a regression or one time series | the model the steps name | `reference/explore.md` and the matching script in `examples/` [claim: skill-examples-run, tab-context-more]
 | Tuning: context length, features, size, estimators, alpha | data choices first, defaults kept unless validation says otherwise | `reference/tune.md` [claim: tune-validation-beats-default=mixed, tune-query-optimism]
@@ -44,8 +45,9 @@ description: "Model tabular, relational or time-series data with NVIDIA Kumo's o
 2. Never use a non-key column from a table with no time column unless you can say why it is fixed in time; the guard names each one. [claim: leak-static-table]
 3. Read class probabilities by label (`probs["1"]`), never by position, and always pass a seeded `torch.Generator`. [claim: api-class-order, api-seeded-order-unsorted]
 4. Never duplicate rows to rebalance classes: duplicated positives lowered AUROC and pushed probabilities down. [claim: tab-duplicates-hurt]
-5. Before you quote a scenario number, shock one driver whose direction you know and check the sign (`tabular.sign_check`). [claim: tab-sensitivity-sign]
-6. Say what the model cannot explain: no fitted coefficients, no sign constraints, intervals only where the model returns quantiles. [claim: route-forecast-point, tab-quantile-coverage]
+5. Before you quote a scenario number, shock one driver whose direction you know and check the sign (`tabular.sign_check`), and keep scenario values inside the context's range: past it the response fades (31 percent of the true effect 4 SD past the maximum), and `scenario()` refuses such rows. [claim: tab-sensitivity-sign, tab-range-cap=mixed]
+6. Say what the model cannot explain: no fitted coefficients, no sign constraints, intervals only where the model returns quantiles and only after their coverage held on held-out rows or origins. [claim: route-forecast-point, tab-quantile-coverage, fc-chronos2-bands]
+7. Write the report after every fit (`report.write(fit, ...)`) and quote its out-of-fold score next to the baselines; scoring a model on its own context rows read 12 percent better than fresh rows here. [claim: rep-oof-honest, rep-insample-optimistic=refuted]
 
 ## Tools
 
@@ -53,7 +55,10 @@ Put `tools/` on `sys.path`. The wrappers run the guards and raise `GuardError` o
 
 ```python
 import sys; sys.path.insert(0, "<this skill>/tools")
-import tabular as T, forecast as F, relational as R
+import tabular as T, forecast as F, report as RP
+fit = T.fit(ctx, feats, "y", task="regression", overrides={"line": "categorical"}, device="mps")
+q = fit.predict(qry)                                      # regression: q001..q999 for the query rows
+RP.write(fit, "report.html", query=qry)                   # the post-fit report + report.profile.json
 xc, yc, xq = T.tables(ctx, qry, feats, "y", overrides={"line": "categorical"}, device="mps")
 q = T.regress(xc, yc, xq, seed=0, device="mps")          # regression: q001..q999
 p = T.classify(xc, yc, xq, seed=0, device="mps")["1"]    # classification: P(class "1"), by label
@@ -63,7 +68,7 @@ T.report({"auroc": a}, baseline={"auroc": b}, rows_sha=h, baseline_rows_sha=h)
 
 Start code from the example your route names: each runs as it is on seeded synthetic data, and `examples/output/` shows what it prints. `manual.html` is this skill laid out for people (about 50,000 tokens); an agent never needs to open it. [claim: skill-examples-run]
 
-The guards are `forecast_history`, `forecast_future_covariates`, `retrieval_inactive`, `seeded`, `prob_by_label`, `undated_table_columns`, `level_target`, `baseline_present`, `scenario_sign`, `explain_egress` and `pql_syntax`. [claim: guards-tested]
+The guards are `forecast_history`, `forecast_nan`, `forecast_future_covariates`, `retrieval_inactive`, `seeded`, `prob_by_label`, `undated_table_columns`, `feature_range`, `level_target`, `baseline_present`, `scenario_sign`, `explain_egress` and `pql_syntax`. [claim: guards-tested]
 
 ## Limits
 

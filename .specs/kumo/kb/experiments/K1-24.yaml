@@ -1,0 +1,25 @@
+id: K1-24
+phase: 1
+needs:
+- weights
+question: "Without a fixed seed, how far do single-row Kumo Tabular regression predictions move between runs?"
+origin: "added 2026-11-30 after grill round 5 (.specs/kumo/GRILL-r5.md); written before it ran"
+revision: 1
+generator:
+  name: linear_rows (experiments/k5.py)
+  rows: 600 context, 200 query, y = 2 x0 + x1 + N(0, 0.5)
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  seeds:
+    model: KumoTabular
+    size: large
+    size_fixed: true
+    num_estimators: 1
+    model_seeds: [0, 1, 2, 3, 4]
+metrics_note: "row_max_over_rmse = largest per-row SD of q500 across the 5 model seeds / RMSE of the seed-0 fit; row_mean_over_rmse the mean; score_sd = SD of the RMSE across seeds"
+checks:
+- claim: tab-seed-moves-rows
+  rule: {type: threshold, arm: seeds, metric: row_max_over_rmse, op: ">", value: 0.1, agg: all}
+  on_pass: verified
+  on_fail: refuted

@@ -15,6 +15,7 @@ from collections.abc import Mapping
 FORECAST_MIN_HISTORY = 512      # sdm.models.KumoForecast refuses fewer rows (route-forecast-512)
 FORECAST_NATIVE_HORIZON = 72    # retrieval needs 512 + max(72, horizon) rows (fc-darr)
 LEVEL_OUTSIDE_SHARE = 0.05      # level_target fires above this share of out-of-range rows
+RANGE_OUTSIDE_SHARE = 0.25      # feature_range fires when more query rows than this sit outside the context
 
 
 class GuardError(RuntimeError):
@@ -35,6 +36,17 @@ def forecast_history(n_rows: int):
               "route to Kumo Tabular or Chronos-2", "route-forecast-512")
 
 
+def forecast_nan(y_hist):
+    """Kumo Forecast's recipe replaces missing values by 0 in raw units before it scales the series."""
+    import numpy as np
+    y = np.asarray(y_hist, float).reshape(len(y_hist), -1)
+    n = int(np.isnan(y[-FORECAST_MIN_HISTORY:]).sum())
+    return _r("forecast_nan", n == 0,
+              f"{n} missing values in the last {FORECAST_MIN_HISTORY} history rows: Kumo Forecast fills them with 0 in "
+              "raw units (one missing value moved a 13-week forecast by 4 to 7 percent of the level); fill or "
+              "interpolate them first", "fc-nan-zero")
+
+
 def forecast_future_covariates(n_query_columns: int):
     return _r("forecast_future_covariates", n_query_columns == 0,
               f"x_query has {n_query_columns} columns: Kumo Forecast drops future covariates with a warning, "
@@ -51,9 +63,13 @@ def retrieval_inactive(alpha: float, n_history: int, horizon: int):
 
 # ---------------------------------------------------------------- classification
 def seeded(generator, task: str = "classification"):
-    ok = task != "classification" or generator is not None
-    return _r("seeded", ok, "classification call without a seeded torch.Generator: class column order "
-              "and probabilities change between runs", "api-class-order")
+    ok = generator is not None
+    if task == "classification":
+        return _r("seeded", ok, "classification call without a seeded torch.Generator: class column order "
+                  "and probabilities change between runs", "api-class-order")
+    return _r("seeded", ok, "regression call without a seed: the column shuffle, sign flips and transforms are "
+              "drawn at random, so the run cannot be repeated (single-row medians moved by up to 14 percent of "
+              "the RMSE across seeds)", "tab-seed-moves-rows")
 
 
 def prob_by_label(key, columns):
@@ -84,6 +100,32 @@ def undated_table_columns(features: Mapping[str, str], tables: Mapping[str, Mapp
               "allow it with a reason", "leak-static-table")
 
 
+def feature_range(context, query, features=None, max_share: float = RANGE_OUTSIDE_SHARE):
+    """context, query: frames (or anything pandas can frame). For each numeric feature, the share of query
+    rows outside the context's [min, max]: Kumo Tabular standardises with the context's mean and SD and
+    log-compresses values past about 4 SD, so its response flattens beyond the context."""
+    import numpy as np
+    import pandas as pd
+    ctx, qry = pd.DataFrame(context), pd.DataFrame(query)
+    cols = [c for c in (features or ctx.columns) if c in qry and pd.api.types.is_numeric_dtype(ctx[c])
+            and not pd.api.types.is_bool_dtype(ctx[c])]
+    bad = []
+    for c in cols:
+        v, w = pd.to_numeric(ctx[c], errors="coerce"), pd.to_numeric(qry[c], errors="coerce")
+        lo, hi = v.min(), v.max()
+        if not np.isfinite(lo) or not len(w):
+            continue
+        tol = 1e-9 * max(1.0, abs(hi - lo))
+        share = float(((w < lo - tol) | (w > hi + tol)).mean())
+        if share > max_share:
+            bad.append(f"{c} {share:.0%} (context {lo:.4g} to {hi:.4g})")
+    return _r("feature_range", not bad,
+              f"query rows outside the context range: {'; '.join(bad)}. The model's response fades beyond the "
+              "context (66 percent of a true effect 2 SD past the maximum, 31 percent at 4 SD), so these "
+              "predictions and effects are understated: add context rows that cover them, or treat them as out "
+              "of scope", "tab-range-cap")
+
+
 def level_target(y_context, y_reference):
     """y_reference: known query targets in a backtest, or the latest observed values."""
     import numpy as np
@@ -99,8 +141,10 @@ def level_target(y_context, y_reference):
 # ---------------------------------------------------------------- process rules
 def baseline_present(score: dict | None, baseline: dict | None, rows_sha: str | None = None,
                      baseline_rows_sha: str | None = None):
-    ok = bool(baseline) and (rows_sha is None or rows_sha == baseline_rows_sha)
-    why = "no baseline score" if not baseline else "baseline scored on different rows"
+    ok = bool(baseline) and rows_sha is not None and rows_sha == baseline_rows_sha
+    why = ("no baseline score" if not baseline else
+           "no row fingerprints (pass rows_sha and baseline_rows_sha from tabular.frame_sha)" if rows_sha is None
+           or baseline_rows_sha is None else "baseline scored on different rows")
     return _r("baseline_present", ok, f"{why}: report a Kumo score only next to a baseline on the same rows",
               None)
 
@@ -157,6 +201,6 @@ def enforce(result: dict, allow=None):
     return result
 
 
-ALL = ["forecast_history", "forecast_future_covariates", "retrieval_inactive", "seeded", "prob_by_label",
-       "undated_table_columns", "level_target", "baseline_present", "scenario_sign", "explain_egress",
-       "pql_syntax"]
+ALL = ["forecast_history", "forecast_nan", "forecast_future_covariates", "retrieval_inactive", "seeded",
+       "prob_by_label", "undated_table_columns", "feature_range", "level_target", "baseline_present",
+       "scenario_sign", "explain_egress", "pql_syntax"]

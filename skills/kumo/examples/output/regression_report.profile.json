@@ -1,0 +1,837 @@
+{
+ "kind": "kumo-report-profile",
+ "version": 1,
+ "family": "tabular",
+ "task": "regression",
+ "target": "log_severity",
+ "features": [
+  "age",
+  "vehicle_value",
+  "prior_claims",
+  "region",
+  "channel"
+ ],
+ "feature_ref": {
+  "age": {
+   "edges": [
+    23.8754,
+    30.02,
+    36.3514,
+    42.0414,
+    47.9319,
+    54.3678,
+    61.0489,
+    67.6688,
+    73.7997
+   ],
+   "ref": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "min": 18.0118,
+   "max": 79.9691,
+   "mean": 48.6361,
+   "sd": 17.902,
+   "n": 2000,
+   "kind": "numeric",
+   "constant": false,
+   "missing": 0.0
+  },
+  "vehicle_value": {
+   "edges": [
+    11883.8,
+    14514.4,
+    17088.7,
+    19538.6,
+    22132.1,
+    25365.6,
+    29071.5,
+    33827.9,
+    42107.1
+   ],
+   "ref": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "min": 5254.0,
+   "max": 112263.0,
+   "mean": 25339.0,
+   "sd": 13716.0,
+   "n": 2000,
+   "kind": "numeric",
+   "constant": false,
+   "missing": 0.0
+  },
+  "prior_claims": {
+   "edges": [
+    0.0,
+    1.0,
+    2.0
+   ],
+   "ref": [
+    0.0,
+    0.551,
+    0.318,
+    0.131
+   ],
+   "min": 0.0,
+   "max": 4.0,
+   "mean": 0.604,
+   "sd": 0.776649,
+   "n": 2000,
+   "kind": "numeric",
+   "constant": false,
+   "missing": 0.0
+  },
+  "region": {
+   "levels": {
+    "south": 0.2635,
+    "west": 0.2505,
+    "north": 0.244,
+    "east": 0.242
+   },
+   "other": 0.0,
+   "seen": [
+    "east",
+    "north",
+    "south",
+    "west"
+   ],
+   "n": 2000,
+   "singletons": 0,
+   "kind": "categorical",
+   "constant": false,
+   "missing": 0.0
+  },
+  "channel": {
+   "levels": {
+    "broker": 0.3855,
+    "direct": 0.3655,
+    "online": 0.249
+   },
+   "other": 0.0,
+   "seen": [
+    "broker",
+    "direct",
+    "online"
+   ],
+   "n": 2000,
+   "singletons": 0,
+   "kind": "categorical",
+   "constant": false,
+   "missing": 0.0
+  }
+ },
+ "n_ref": 2000,
+ "labels": null,
+ "positive": null,
+ "created": "2026-11-30T00:43:16+00:00",
+ "model": {
+  "model": "KumoTabular",
+  "settings": {
+   "size": "large",
+   "num_estimators": 1,
+   "seed": 0,
+   "device": "mps"
+  },
+  "context_sha": "0c446183e30af9f3",
+  "versions": {
+   "python": "3.13.12",
+   "sdm": "0.3.0",
+   "torch": "2.15.0",
+   "numpy": "2.5.5",
+   "pandas": "3.1.1",
+   "sklearn": "1.9.1",
+   "statsmodels": "0.15.0",
+   "structured-data-models": "0.3.0"
+  }
+ },
+ "weights": {
+  "repo": "nvidia/Kumo-Tabular",
+  "revision": "v1.0.1",
+  "file": "large/regressor.pt",
+  "revision_kind": "tag or branch (can move)",
+  "resolved_commit": "3c3e10bbdb590ace29e7026847f92db3c603096d",
+  "sha256": "745e0e5d97e4256d8a24cb61c2eecbd1128da6c83938c196b7589ea6f62e7421",
+  "bytes": 862909259
+ },
+ "primary": "mae",
+ "higher_better": false,
+ "importance": [
+  "prior_claims",
+  "vehicle_value",
+  "region",
+  "age",
+  "channel"
+ ],
+ "prediction_ref": {
+  "edges": [
+   6.03338,
+   6.1846,
+   6.29866,
+   6.40037,
+   6.50151,
+   6.5958,
+   6.70548,
+   6.84126,
+   7.03026
+  ],
+  "ref": [
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1
+  ],
+  "min": 5.40812,
+  "max": 8.05516,
+  "mean": 6.51929,
+  "sd": 0.389214,
+  "n": 2000,
+  "what": "median (q500)",
+  "width80": 0.646558
+ },
+ "performance_ref": {
+  "metric": "mae",
+  "overall": 0.213995,
+  "folds": [
+   0.22297,
+   0.202748,
+   0.216271
+  ],
+  "sd": 0.0103008,
+  "cover80": 0.797
+ },
+ "noise": {
+  "seed_row_sd": {},
+  "refresh_row_change": null,
+  "score_sd": null
+ },
+ "golden": {
+  "rows": [
+   {
+    "age": 44.6798,
+    "vehicle_value": 13725.9,
+    "prior_claims": 1.0,
+    "region": "west",
+    "channel": "online"
+   },
+   {
+    "age": 27.2568,
+    "vehicle_value": 15420.5,
+    "prior_claims": 0.0,
+    "region": "north",
+    "channel": "online"
+   },
+   {
+    "age": 20.5313,
+    "vehicle_value": 35300.3,
+    "prior_claims": 1.0,
+    "region": "west",
+    "channel": "direct"
+   },
+   {
+    "age": 73.1798,
+    "vehicle_value": 16285.6,
+    "prior_claims": 1.0,
+    "region": "west",
+    "channel": "direct"
+   },
+   {
+    "age": 28.1644,
+    "vehicle_value": 35429.9,
+    "prior_claims": 1.0,
+    "region": "east",
+    "channel": "broker"
+   },
+   {
+    "age": 60.3625,
+    "vehicle_value": 42232.9,
+    "prior_claims": 0.0,
+    "region": "south",
+    "channel": "broker"
+   },
+   {
+    "age": 29.8585,
+    "vehicle_value": 33091.4,
+    "prior_claims": 1.0,
+    "region": "north",
+    "channel": "broker"
+   },
+   {
+    "age": 29.6619,
+    "vehicle_value": 16087.7,
+    "prior_claims": 0.0,
+    "region": "east",
+    "channel": "direct"
+   },
+   {
+    "age": 27.7887,
+    "vehicle_value": 10230.7,
+    "prior_claims": 1.0,
+    "region": "west",
+    "channel": "online"
+   },
+   {
+    "age": 78.483,
+    "vehicle_value": 20951.6,
+    "prior_claims": 2.0,
+    "region": "north",
+    "channel": "direct"
+   },
+   {
+    "age": 22.829,
+    "vehicle_value": 20188.8,
+    "prior_claims": 1.0,
+    "region": "north",
+    "channel": "online"
+   },
+   {
+    "age": 56.2415,
+    "vehicle_value": 30390.1,
+    "prior_claims": 0.0,
+    "region": "south",
+    "channel": "direct"
+   },
+   {
+    "age": 63.6831,
+    "vehicle_value": 24321.8,
+    "prior_claims": 2.0,
+    "region": "east",
+    "channel": "broker"
+   },
+   {
+    "age": 73.197,
+    "vehicle_value": 44973.7,
+    "prior_claims": 0.0,
+    "region": "west",
+    "channel": "direct"
+   },
+   {
+    "age": 36.0582,
+    "vehicle_value": 17652.8,
+    "prior_claims": 0.0,
+    "region": "west",
+    "channel": "direct"
+   },
+   {
+    "age": 64.013,
+    "vehicle_value": 33966.8,
+    "prior_claims": 0.0,
+    "region": "south",
+    "channel": "broker"
+   },
+   {
+    "age": 37.9818,
+    "vehicle_value": 16031.0,
+    "prior_claims": 1.0,
+    "region": "west",
+    "channel": "online"
+   },
+   {
+    "age": 22.7707,
+    "vehicle_value": 34931.0,
+    "prior_claims": 0.0,
+    "region": "west",
+    "channel": "online"
+   },
+   {
+    "age": 43.8177,
+    "vehicle_value": 29243.6,
+    "prior_claims": 2.0,
+    "region": "west",
+    "channel": "direct"
+   },
+   {
+    "age": 22.2189,
+    "vehicle_value": 18953.4,
+    "prior_claims": 0.0,
+    "region": "north",
+    "channel": "broker"
+   },
+   {
+    "age": 45.8645,
+    "vehicle_value": 31268.6,
+    "prior_claims": 1.0,
+    "region": "west",
+    "channel": "broker"
+   },
+   {
+    "age": 28.8754,
+    "vehicle_value": 23360.2,
+    "prior_claims": 0.0,
+    "region": "east",
+    "channel": "direct"
+   },
+   {
+    "age": 69.3094,
+    "vehicle_value": 17201.0,
+    "prior_claims": 0.0,
+    "region": "south",
+    "channel": "broker"
+   },
+   {
+    "age": 25.7846,
+    "vehicle_value": 22961.8,
+    "prior_claims": 1.0,
+    "region": "west",
+    "channel": "direct"
+   },
+   {
+    "age": 34.7227,
+    "vehicle_value": 22464.4,
+    "prior_claims": 0.0,
+    "region": "east",
+    "channel": "broker"
+   },
+   {
+    "age": 69.7004,
+    "vehicle_value": 11210.2,
+    "prior_claims": 1.0,
+    "region": "north",
+    "channel": "direct"
+   },
+   {
+    "age": 39.1503,
+    "vehicle_value": 21519.6,
+    "prior_claims": 0.0,
+    "region": "east",
+    "channel": "broker"
+   },
+   {
+    "age": 73.1609,
+    "vehicle_value": 22871.3,
+    "prior_claims": 0.0,
+    "region": "east",
+    "channel": "direct"
+   },
+   {
+    "age": 19.4019,
+    "vehicle_value": 20557.4,
+    "prior_claims": 2.0,
+    "region": "west",
+    "channel": "direct"
+   },
+   {
+    "age": 40.6839,
+    "vehicle_value": 7348.52,
+    "prior_claims": 2.0,
+    "region": "north",
+    "channel": "broker"
+   },
+   {
+    "age": 32.2074,
+    "vehicle_value": 13129.7,
+    "prior_claims": 0.0,
+    "region": "south",
+    "channel": "broker"
+   },
+   {
+    "age": 26.4039,
+    "vehicle_value": 20298.3,
+    "prior_claims": 0.0,
+    "region": "south",
+    "channel": "online"
+   },
+   {
+    "age": 36.3619,
+    "vehicle_value": 14881.6,
+    "prior_claims": 0.0,
+    "region": "north",
+    "channel": "direct"
+   },
+   {
+    "age": 53.0984,
+    "vehicle_value": 46528.4,
+    "prior_claims": 2.0,
+    "region": "south",
+    "channel": "broker"
+   },
+   {
+    "age": 52.1415,
+    "vehicle_value": 23390.5,
+    "prior_claims": 0.0,
+    "region": "north",
+    "channel": "direct"
+   },
+   {
+    "age": 40.0946,
+    "vehicle_value": 12661.6,
+    "prior_claims": 1.0,
+    "region": "west",
+    "channel": "online"
+   },
+   {
+    "age": 26.7585,
+    "vehicle_value": 21239.5,
+    "prior_claims": 0.0,
+    "region": "north",
+    "channel": "online"
+   },
+   {
+    "age": 73.3074,
+    "vehicle_value": 12170.4,
+    "prior_claims": 0.0,
+    "region": "south",
+    "channel": "broker"
+   },
+   {
+    "age": 39.3021,
+    "vehicle_value": 22578.7,
+    "prior_claims": 1.0,
+    "region": "east",
+    "channel": "direct"
+   },
+   {
+    "age": 65.2943,
+    "vehicle_value": 24297.0,
+    "prior_claims": 3.0,
+    "region": "west",
+    "channel": "broker"
+   },
+   {
+    "age": 32.998,
+    "vehicle_value": 37171.6,
+    "prior_claims": 0.0,
+    "region": "east",
+    "channel": "broker"
+   },
+   {
+    "age": 79.0461,
+    "vehicle_value": 46807.8,
+    "prior_claims": 1.0,
+    "region": "south",
+    "channel": "online"
+   },
+   {
+    "age": 23.2353,
+    "vehicle_value": 22407.2,
+    "prior_claims": 0.0,
+    "region": "east",
+    "channel": "direct"
+   },
+   {
+    "age": 19.7537,
+    "vehicle_value": 36014.5,
+    "prior_claims": 2.0,
+    "region": "east",
+    "channel": "broker"
+   },
+   {
+    "age": 21.0749,
+    "vehicle_value": 21650.7,
+    "prior_claims": 1.0,
+    "region": "north",
+    "channel": "broker"
+   },
+   {
+    "age": 56.9749,
+    "vehicle_value": 27201.0,
+    "prior_claims": 1.0,
+    "region": "east",
+    "channel": "broker"
+   },
+   {
+    "age": 30.2732,
+    "vehicle_value": 21386.4,
+    "prior_claims": 2.0,
+    "region": "south",
+    "channel": "broker"
+   },
+   {
+    "age": 68.3648,
+    "vehicle_value": 46638.4,
+    "prior_claims": 1.0,
+    "region": "east",
+    "channel": "direct"
+   },
+   {
+    "age": 58.3122,
+    "vehicle_value": 24745.0,
+    "prior_claims": 0.0,
+    "region": "west",
+    "channel": "broker"
+   },
+   {
+    "age": 64.0938,
+    "vehicle_value": 32667.8,
+    "prior_claims": 0.0,
+    "region": "east",
+    "channel": "direct"
+   }
+  ],
+  "outputs": [
+   [
+    5.95266,
+    6.2678,
+    6.58949
+   ],
+   [
+    5.66519,
+    5.98542,
+    6.30859
+   ],
+   [
+    6.62568,
+    6.94559,
+    7.26623
+   ],
+   [
+    6.37648,
+    6.69013,
+    7.00422
+   ],
+   [
+    6.45371,
+    6.77264,
+    7.09233
+   ],
+   [
+    6.56856,
+    6.90007,
+    7.22692
+   ],
+   [
+    6.50052,
+    6.82172,
+    7.14304
+   ],
+   [
+    5.58506,
+    5.8956,
+    6.21035
+   ],
+   [
+    5.93682,
+    6.25292,
+    6.574
+   ],
+   [
+    6.54871,
+    7.07578,
+    7.59935
+   ],
+   [
+    6.15703,
+    6.47758,
+    6.80184
+   ],
+   [
+    6.19231,
+    6.51878,
+    6.84325
+   ],
+   [
+    6.39102,
+    6.92786,
+    7.45264
+   ],
+   [
+    6.5216,
+    6.84136,
+    7.15792
+   ],
+   [
+    5.80533,
+    6.1223,
+    6.44173
+   ],
+   [
+    6.52285,
+    6.85279,
+    7.17833
+   ],
+   [
+    6.03784,
+    6.35399,
+    6.67585
+   ],
+   [
+    6.24365,
+    6.57263,
+    6.9029
+   ],
+   [
+    6.38959,
+    6.92777,
+    7.45581
+   ],
+   [
+    6.04594,
+    6.36974,
+    6.69344
+   ],
+   [
+    6.53781,
+    6.85837,
+    7.18079
+   ],
+   [
+    5.75943,
+    6.0735,
+    6.3908
+   ],
+   [
+    6.30211,
+    6.63054,
+    6.95401
+   ],
+   [
+    6.35178,
+    6.66754,
+    6.9858
+   ],
+   [
+    5.86165,
+    6.18064,
+    6.50066
+   ],
+   [
+    5.99234,
+    6.30082,
+    6.61444
+   ],
+   [
+    5.82294,
+    6.14133,
+    6.46174
+   ],
+   [
+    5.97339,
+    6.28959,
+    6.60431
+   ],
+   [
+    6.47388,
+    7.00353,
+    7.52191
+   ],
+   [
+    5.79467,
+    6.33341,
+    6.84946
+   ],
+   [
+    5.98962,
+    6.31742,
+    6.64474
+   ],
+   [
+    6.04827,
+    6.37997,
+    6.71397
+   ],
+   [
+    5.58513,
+    5.89798,
+    6.21529
+   ],
+   [
+    6.9027,
+    7.45812,
+    7.99982
+   ],
+   [
+    5.79462,
+    6.11351,
+    6.43258
+   ],
+   [
+    5.92698,
+    6.24154,
+    6.56277
+   ],
+   [
+    5.81621,
+    6.13904,
+    6.46387
+   ],
+   [
+    6.22752,
+    6.55527,
+    6.87863
+   ],
+   [
+    5.96898,
+    6.27823,
+    6.59409
+   ],
+   [
+    6.88923,
+    7.40872,
+    7.9092
+   ],
+   [
+    6.10481,
+    6.42586,
+    6.74675
+   ],
+   [
+    7.05435,
+    7.38053,
+    7.70245
+   ],
+   [
+    5.81978,
+    6.13469,
+    6.45338
+   ],
+   [
+    6.67543,
+    7.20709,
+    7.72745
+   ],
+   [
+    6.43711,
+    6.75737,
+    7.07883
+   ],
+   [
+    6.28806,
+    6.60388,
+    6.92391
+   ],
+   [
+    6.62547,
+    7.17153,
+    7.70184
+   ],
+   [
+    6.50985,
+    6.82522,
+    7.14005
+   ],
+   [
+    6.20456,
+    6.52968,
+    6.85265
+   ],
+   [
+    5.97523,
+    6.29177,
+    6.60851
+   ]
+  ]
+ }
+}

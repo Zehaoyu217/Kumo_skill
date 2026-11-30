@@ -1,0 +1,1010 @@
+{
+ "kind": "kumo-report-profile",
+ "version": 1,
+ "family": "tabular",
+ "task": "classification",
+ "target": "label",
+ "features": [
+  "tenure",
+  "inc_3m",
+  "inc_12m",
+  "severity_12m",
+  "months_since_incident",
+  "spend_change",
+  "tier",
+  "country"
+ ],
+ "feature_ref": {
+  "tenure": {
+   "edges": [
+    6.0,
+    9.0,
+    11.0,
+    13.0,
+    14.0,
+    16.0,
+    18.0,
+    20.0,
+    23.0
+   ],
+   "ref": [
+    0.0872222,
+    0.101481,
+    0.0924074,
+    0.111111,
+    0.055,
+    0.111111,
+    0.111111,
+    0.10037,
+    0.120185,
+    0.11
+   ],
+   "min": 1.0,
+   "max": 28.0,
+   "mean": 14.445,
+   "sd": 6.25062,
+   "n": 5400,
+   "kind": "numeric",
+   "constant": false,
+   "missing": 0.0
+  },
+  "inc_3m": {
+   "edges": [
+    0.0,
+    1.0
+   ],
+   "ref": [
+    0.0,
+    0.891111,
+    0.108889
+   ],
+   "min": 0.0,
+   "max": 8.0,
+   "mean": 0.137593,
+   "sd": 0.456794,
+   "n": 5400,
+   "kind": "numeric",
+   "constant": false,
+   "missing": 0.0
+  },
+  "inc_12m": {
+   "edges": [
+    0.0,
+    1.0,
+    2.0
+   ],
+   "ref": [
+    0.0,
+    0.722963,
+    0.171296,
+    0.105741
+   ],
+   "min": 0.0,
+   "max": 17.0,
+   "mean": 0.466852,
+   "sd": 1.05375,
+   "n": 5400,
+   "kind": "numeric",
+   "constant": false,
+   "missing": 0.0
+  },
+  "severity_12m": {
+   "edges": [
+    0.0,
+    2.0,
+    3.0
+   ],
+   "ref": [
+    0.0,
+    0.781667,
+    0.0709259,
+    0.147407
+   ],
+   "min": 0.0,
+   "max": 36.0,
+   "mean": 0.915741,
+   "sd": 2.17105,
+   "n": 5400,
+   "kind": "numeric",
+   "constant": false,
+   "missing": 0.0
+  },
+  "months_since_incident": {
+   "edges": [
+    2.0,
+    6.0,
+    14.0,
+    99.0
+   ],
+   "ref": [
+    0.0794444,
+    0.106481,
+    0.10963,
+    0.0451852,
+    0.659259
+   ],
+   "min": 0.0,
+   "max": 99.0,
+   "mean": 67.4143,
+   "sd": 44.0555,
+   "n": 5400,
+   "kind": "numeric",
+   "constant": false,
+   "missing": 0.0
+  },
+  "spend_change": {
+   "edges": [
+    -0.0732533,
+    -0.0466259,
+    -0.027622,
+    -0.0136417,
+    -0.000564635,
+    0.00946538,
+    0.0239458,
+    0.0403232,
+    0.0638281
+   ],
+   "ref": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "min": -0.502123,
+   "max": 0.247804,
+   "mean": -0.00375364,
+   "sd": 0.0555442,
+   "n": 5400,
+   "kind": "numeric",
+   "constant": false,
+   "missing": 0.0
+  },
+  "tier": {
+   "levels": {
+    "B": 0.508333,
+    "A": 0.266667,
+    "C": 0.225
+   },
+   "other": 1.11022e-16,
+   "seen": [
+    "A",
+    "B",
+    "C"
+   ],
+   "n": 5400,
+   "singletons": 0,
+   "kind": "categorical",
+   "constant": false,
+   "missing": 0.0
+  },
+  "country": {
+   "levels": {
+    "VN": 0.22,
+    "MX": 0.208333,
+    "US": 0.193333,
+    "IN": 0.193333,
+    "DE": 0.185
+   },
+   "other": 0.0,
+   "seen": [
+    "DE",
+    "IN",
+    "MX",
+    "US",
+    "VN"
+   ],
+   "n": 5400,
+   "singletons": 0,
+   "kind": "categorical",
+   "constant": false,
+   "missing": 0.0
+  }
+ },
+ "n_ref": 5400,
+ "labels": [
+  "0",
+  "1"
+ ],
+ "positive": "1",
+ "created": "2026-11-30T00:43:04+00:00",
+ "model": {
+  "model": "KumoTabular",
+  "settings": {
+   "size": "large",
+   "num_estimators": 1,
+   "seed": 0,
+   "device": "mps"
+  },
+  "context_sha": "6c1a514972e86070",
+  "versions": {
+   "python": "3.13.12",
+   "sdm": "0.3.0",
+   "torch": "2.15.0",
+   "numpy": "2.5.5",
+   "pandas": "3.1.1",
+   "sklearn": "1.9.1",
+   "statsmodels": "0.15.0",
+   "structured-data-models": "0.3.0"
+  }
+ },
+ "weights": {
+  "repo": "nvidia/Kumo-Tabular",
+  "revision": "v1.0.1",
+  "file": "large/classifier.pt",
+  "revision_kind": "tag or branch (can move)",
+  "resolved_commit": "3c3e10bbdb590ace29e7026847f92db3c603096d",
+  "sha256": "cc21484316949641cc3d65a7bb6c36cdea854cc569435755ff23b850018ec613",
+  "bytes": 854850034
+ },
+ "primary": "auroc",
+ "higher_better": true,
+ "importance": [
+  "severity_12m",
+  "months_since_incident",
+  "inc_3m",
+  "country",
+  "tenure",
+  "spend_change",
+  "inc_12m",
+  "tier"
+ ],
+ "prediction_ref": {
+  "edges": [
+   0.0543399,
+   0.0634599,
+   0.0664881,
+   0.0699421,
+   0.0726979,
+   0.0791038,
+   0.10003,
+   0.154933,
+   0.223048
+  ],
+  "ref": [
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.1
+  ],
+  "min": 0.0407764,
+  "max": 0.842259,
+  "mean": 0.110541,
+  "sd": 0.0834961,
+  "n": 4050,
+  "what": "P(1)"
+ },
+ "performance_ref": {
+  "metric": "auroc",
+  "overall": 0.683865,
+  "folds": [
+   0.656077,
+   0.692803,
+   0.691165
+  ],
+  "sd": 0.0207468,
+  "cover80": null
+ },
+ "noise": {
+  "seed_row_sd": {},
+  "refresh_row_change": null,
+  "score_sd": null
+ },
+ "golden": {
+  "rows": [
+   {
+    "tenure": 6.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0113421,
+    "tier": "B",
+    "country": "MX"
+   },
+   {
+    "tenure": 9.0,
+    "inc_3m": 1.0,
+    "inc_12m": 1.0,
+    "severity_12m": 1.0,
+    "months_since_incident": 1.0,
+    "spend_change": -0.055484,
+    "tier": "A",
+    "country": "IN"
+   },
+   {
+    "tenure": 2.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0,
+    "tier": "B",
+    "country": "DE"
+   },
+   {
+    "tenure": 3.0,
+    "inc_3m": 0.0,
+    "inc_12m": 1.0,
+    "severity_12m": 1.0,
+    "months_since_incident": 3.0,
+    "spend_change": 0.00872114,
+    "tier": "A",
+    "country": "DE"
+   },
+   {
+    "tenure": 5.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0138182,
+    "tier": "B",
+    "country": "VN"
+   },
+   {
+    "tenure": 11.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.00191194,
+    "tier": "A",
+    "country": "US"
+   },
+   {
+    "tenure": 6.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0974774,
+    "tier": "B",
+    "country": "VN"
+   },
+   {
+    "tenure": 13.0,
+    "inc_3m": 1.0,
+    "inc_12m": 1.0,
+    "severity_12m": 1.0,
+    "months_since_incident": 2.0,
+    "spend_change": -0.118971,
+    "tier": "C",
+    "country": "MX"
+   },
+   {
+    "tenure": 3.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0330785,
+    "tier": "B",
+    "country": "MX"
+   },
+   {
+    "tenure": 9.0,
+    "inc_3m": 1.0,
+    "inc_12m": 1.0,
+    "severity_12m": 3.0,
+    "months_since_incident": 2.0,
+    "spend_change": 0.00179523,
+    "tier": "C",
+    "country": "VN"
+   },
+   {
+    "tenure": 8.0,
+    "inc_3m": 0.0,
+    "inc_12m": 2.0,
+    "severity_12m": 2.0,
+    "months_since_incident": 4.0,
+    "spend_change": -0.0648548,
+    "tier": "B",
+    "country": "US"
+   },
+   {
+    "tenure": 5.0,
+    "inc_3m": 1.0,
+    "inc_12m": 1.0,
+    "severity_12m": 2.0,
+    "months_since_incident": 1.0,
+    "spend_change": 0.0299726,
+    "tier": "B",
+    "country": "VN"
+   },
+   {
+    "tenure": 9.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0184178,
+    "tier": "A",
+    "country": "VN"
+   },
+   {
+    "tenure": 14.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0324887,
+    "tier": "B",
+    "country": "DE"
+   },
+   {
+    "tenure": 11.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0406332,
+    "tier": "C",
+    "country": "US"
+   },
+   {
+    "tenure": 13.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0195911,
+    "tier": "B",
+    "country": "DE"
+   },
+   {
+    "tenure": 12.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 12.0,
+    "spend_change": -0.0449646,
+    "tier": "B",
+    "country": "VN"
+   },
+   {
+    "tenure": 14.0,
+    "inc_3m": 0.0,
+    "inc_12m": 1.0,
+    "severity_12m": 1.0,
+    "months_since_incident": 8.0,
+    "spend_change": 0.00702031,
+    "tier": "A",
+    "country": "US"
+   },
+   {
+    "tenure": 14.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0481176,
+    "tier": "A",
+    "country": "US"
+   },
+   {
+    "tenure": 16.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0273044,
+    "tier": "A",
+    "country": "IN"
+   },
+   {
+    "tenure": 18.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.00255233,
+    "tier": "C",
+    "country": "MX"
+   },
+   {
+    "tenure": 15.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.00083641,
+    "tier": "C",
+    "country": "DE"
+   },
+   {
+    "tenure": 15.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0241806,
+    "tier": "B",
+    "country": "DE"
+   },
+   {
+    "tenure": 15.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.00195088,
+    "tier": "C",
+    "country": "MX"
+   },
+   {
+    "tenure": 18.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.024547,
+    "tier": "B",
+    "country": "MX"
+   },
+   {
+    "tenure": 12.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0204681,
+    "tier": "A",
+    "country": "US"
+   },
+   {
+    "tenure": 22.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0182824,
+    "tier": "B",
+    "country": "DE"
+   },
+   {
+    "tenure": 13.0,
+    "inc_3m": 0.0,
+    "inc_12m": 1.0,
+    "severity_12m": 1.0,
+    "months_since_incident": 6.0,
+    "spend_change": -0.036012,
+    "tier": "C",
+    "country": "VN"
+   },
+   {
+    "tenure": 20.0,
+    "inc_3m": 1.0,
+    "inc_12m": 1.0,
+    "severity_12m": 2.0,
+    "months_since_incident": 2.0,
+    "spend_change": -0.144888,
+    "tier": "A",
+    "country": "VN"
+   },
+   {
+    "tenure": 16.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0689378,
+    "tier": "B",
+    "country": "IN"
+   },
+   {
+    "tenure": 17.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.00322526,
+    "tier": "C",
+    "country": "VN"
+   },
+   {
+    "tenure": 13.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.00507002,
+    "tier": "A",
+    "country": "IN"
+   },
+   {
+    "tenure": 17.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0843879,
+    "tier": "B",
+    "country": "VN"
+   },
+   {
+    "tenure": 24.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 13.0,
+    "spend_change": 0.0781526,
+    "tier": "C",
+    "country": "US"
+   },
+   {
+    "tenure": 14.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0833581,
+    "tier": "B",
+    "country": "MX"
+   },
+   {
+    "tenure": 20.0,
+    "inc_3m": 0.0,
+    "inc_12m": 1.0,
+    "severity_12m": 1.0,
+    "months_since_incident": 3.0,
+    "spend_change": -0.0428867,
+    "tier": "A",
+    "country": "MX"
+   },
+   {
+    "tenure": 14.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0162428,
+    "tier": "B",
+    "country": "US"
+   },
+   {
+    "tenure": 13.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0317714,
+    "tier": "B",
+    "country": "VN"
+   },
+   {
+    "tenure": 19.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 13.0,
+    "spend_change": 0.00850635,
+    "tier": "C",
+    "country": "US"
+   },
+   {
+    "tenure": 19.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0627057,
+    "tier": "B",
+    "country": "VN"
+   },
+   {
+    "tenure": 22.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.000212726,
+    "tier": "A",
+    "country": "MX"
+   },
+   {
+    "tenure": 15.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0211458,
+    "tier": "A",
+    "country": "IN"
+   },
+   {
+    "tenure": 24.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.00946758,
+    "tier": "C",
+    "country": "VN"
+   },
+   {
+    "tenure": 23.0,
+    "inc_3m": 1.0,
+    "inc_12m": 2.0,
+    "severity_12m": 6.0,
+    "months_since_incident": 1.0,
+    "spend_change": -0.130032,
+    "tier": "B",
+    "country": "DE"
+   },
+   {
+    "tenure": 27.0,
+    "inc_3m": 1.0,
+    "inc_12m": 3.0,
+    "severity_12m": 8.0,
+    "months_since_incident": 2.0,
+    "spend_change": -0.00560847,
+    "tier": "B",
+    "country": "DE"
+   },
+   {
+    "tenure": 18.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": 0.0137703,
+    "tier": "B",
+    "country": "VN"
+   },
+   {
+    "tenure": 21.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0213571,
+    "tier": "B",
+    "country": "IN"
+   },
+   {
+    "tenure": 22.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 99.0,
+    "spend_change": -0.0639706,
+    "tier": "C",
+    "country": "US"
+   },
+   {
+    "tenure": 23.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 17.0,
+    "spend_change": -0.061596,
+    "tier": "C",
+    "country": "US"
+   },
+   {
+    "tenure": 18.0,
+    "inc_3m": 0.0,
+    "inc_12m": 0.0,
+    "severity_12m": 0.0,
+    "months_since_incident": 17.0,
+    "spend_change": 0.00208865,
+    "tier": "C",
+    "country": "MX"
+   }
+  ],
+  "outputs": [
+   [
+    0.9334,
+    0.0666003
+   ],
+   [
+    0.832123,
+    0.167877
+   ],
+   [
+    0.933377,
+    0.0666231
+   ],
+   [
+    0.860353,
+    0.139647
+   ],
+   [
+    0.932975,
+    0.0670254
+   ],
+   [
+    0.932816,
+    0.0671841
+   ],
+   [
+    0.933845,
+    0.0661545
+   ],
+   [
+    0.831357,
+    0.168643
+   ],
+   [
+    0.933656,
+    0.0663437
+   ],
+   [
+    0.778227,
+    0.221773
+   ],
+   [
+    0.749001,
+    0.250999
+   ],
+   [
+    0.769484,
+    0.230516
+   ],
+   [
+    0.933752,
+    0.0662484
+   ],
+   [
+    0.932808,
+    0.0671922
+   ],
+   [
+    0.931571,
+    0.0684292
+   ],
+   [
+    0.932957,
+    0.0670434
+   ],
+   [
+    0.906424,
+    0.0935761
+   ],
+   [
+    0.870853,
+    0.129147
+   ],
+   [
+    0.931627,
+    0.0683732
+   ],
+   [
+    0.933042,
+    0.0669579
+   ],
+   [
+    0.933204,
+    0.0667964
+   ],
+   [
+    0.932282,
+    0.0677176
+   ],
+   [
+    0.932586,
+    0.0674135
+   ],
+   [
+    0.933643,
+    0.0663572
+   ],
+   [
+    0.93304,
+    0.0669601
+   ],
+   [
+    0.932447,
+    0.0675526
+   ],
+   [
+    0.931815,
+    0.0681847
+   ],
+   [
+    0.858316,
+    0.141684
+   ],
+   [
+    0.818776,
+    0.181224
+   ],
+   [
+    0.932622,
+    0.0673779
+   ],
+   [
+    0.932455,
+    0.0675451
+   ],
+   [
+    0.933376,
+    0.0666236
+   ],
+   [
+    0.932098,
+    0.0679021
+   ],
+   [
+    0.907647,
+    0.0923533
+   ],
+   [
+    0.933109,
+    0.0668905
+   ],
+   [
+    0.852421,
+    0.147579
+   ],
+   [
+    0.931916,
+    0.0680843
+   ],
+   [
+    0.932359,
+    0.0676412
+   ],
+   [
+    0.908543,
+    0.0914571
+   ],
+   [
+    0.932431,
+    0.0675694
+   ],
+   [
+    0.932335,
+    0.0676646
+   ],
+   [
+    0.933522,
+    0.0664777
+   ],
+   [
+    0.930975,
+    0.0690253
+   ],
+   [
+    0.75986,
+    0.24014
+   ],
+   [
+    0.738889,
+    0.261111
+   ],
+   [
+    0.932375,
+    0.0676248
+   ],
+   [
+    0.932414,
+    0.0675855
+   ],
+   [
+    0.928381,
+    0.0716192
+   ],
+   [
+    0.910094,
+    0.0899058
+   ],
+   [
+    0.912215,
+    0.0877846
+   ]
+  ]
+ }
+}

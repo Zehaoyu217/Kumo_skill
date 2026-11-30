@@ -19,7 +19,7 @@ Script: `examples/panel_forecast.py`; tuning on the same panel: `examples/tuning
 
 ### What the experiments found (a macro panel of 12 lines, 84 context quarters and 16 test quarters, 10 seeds per experiment)
 
-- Pooled Kumo Tabular beat a linear ridge in 19 of 20 seeds (mean RMSE 0.0281 against 0.0351 on seeds 0 to 9). [claim: tab-panel-vs-linear]
+- Pooled Kumo Tabular beat a pooled ridge with one slope for every line in 19 of 20 seeds (mean RMSE 0.0281 against 0.0351 on seeds 0 to 9). [claim: tab-panel-vs-linear]
 - It did not beat a ridge given the true kink: tied on seeds 0 to 9, and on fresh seeds 10 to 19 it missed badly in 3 of 10. [claim: tab-kink-ridge-ties=refuted]
 - The amount of history mattered most: RMSE 0.0368 with the last 10 quarters per line, 0.0351 with 25, 0.0307 with 50 and 0.0281 with all 84. [claim: tab-context-more]
 - One pooled context beat one context per line (0.0281 against 0.0290). [claim: tab-pooling]
@@ -50,7 +50,7 @@ Script: `examples/classification.py` (three linked tables, a planted leak, a rar
 - Dropping negatives at random instead raised the mean prediction to 0.256 with AUROC unchanged (0.764); recalibrate on held-out context rows before reading those as probabilities. [claim: tab-undersample-shift]
 - With the natural balance the mean prediction (0.084) sat near the observed rate. [claim: tab-duplicates-hurt]
 - Flat Kumo Tabular on as-of features beat in-process Kumo Relational on the same linked tables (AUROC 0.760 against 0.704, 3 seeds), so start flat. [claim: rel-inprocess=refuted]
-- Gradient attributions ranked the true drivers above pure-noise columns. [claim: xai-gradient-rank]
+- Gradient attributions were tested on the regression panel only (K1-16), not on this task. [claim: xai-gradient-rank]
 
 ## Regression: a number per row
 
@@ -81,8 +81,8 @@ Script: `examples/timeseries.py` (700 weeks, a 52-week season and a leading cova
 3. Before you drop a past covariate that has no future path, check whether it leads the series: `forecast.chronos2_lead()` finds the lag on the history, uses the covariate only when the correlation clears its gate, and returns the lag and r to report; score it on the same origins as a candidate. [claim: fc-chronos-lead-covariate, fc-lead-xcorr, fc-lead-null-gated]
 4. Pick on the validation origins, but a gap smaller than the spread across those origins is noise: then keep Chronos-2 (with the lead when it is used), which won across 10 seeds. [claim: fc-chronos-beats-ets, fc-chronos-lead-covariate, tune-validation-beats-default=mixed]
 5. Run Kumo Forecast on CPU. [claim: fc-mps]
-6. Pass past covariates with `cross_channel=True`; Kumo Forecast ignores future covariates, and the wrapper refuses them. [claim: fc-cross-channel, route-forecast-nofuture]
-7. For an interval, or for a scenario path of a covariate, use Chronos-2: 21 quantiles per step and a future covariate path. [claim: route-forecast-point, route-chronos-future]
+6. Past covariates change Kumo Forecast's output only with `cross_channel=True`; whether that helps is for the validation origins to say (in `examples/timeseries.py` it scored worse with it on). Kumo Forecast ignores future covariates, and the wrapper refuses them. [claim: fc-cross-channel, route-forecast-nofuture, skill-examples-run]
+7. For an interval, or for a scenario path of a covariate, use Chronos-2: 21 quantiles per step and a future covariate path. Its 90% band held 86 percent of the actuals on this series; check coverage on your validation origins before quoting it. [claim: route-forecast-point, route-chronos-future, fc-chronos2-bands]
 8. With several drivers given for future periods, use Kumo Tabular with the scenario values on the query rows. [claim: route-forecast-nofuture, tab-sensitivity-sign]
 
 ### What the experiments found (a 700-week series with trend, season, a quarter-end spike and a leading covariate, 10 seeds)

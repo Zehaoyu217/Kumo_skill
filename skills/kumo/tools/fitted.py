@@ -39,9 +39,21 @@ def versions() -> dict:
 
 
 def frame_sha(df: pd.DataFrame | None) -> str | None:
+    """One fingerprint for a frame: column names and order, then the values with numbers as float64
+    (so a float32 cast keeps it) and everything else as text."""
     if df is None:
         return None
-    return hashlib.sha256(pd.util.hash_pandas_object(df, index=False).values.tobytes()).hexdigest()[:16]
+    h = hashlib.sha256("\x1f".join(map(str, df.columns)).encode())
+    for c in df.columns:
+        s = df[c]
+        if pd.api.types.is_bool_dtype(s):
+            v = s.astype("float64")
+        elif pd.api.types.is_numeric_dtype(s):
+            v = pd.to_numeric(s, errors="coerce").astype("float64")
+        else:
+            v = s.astype(object).where(s.notna(), None).map(lambda x: None if x is None else str(x))
+        h.update(pd.util.hash_pandas_object(v, index=False).values.tobytes())
+    return h.hexdigest()[:16]
 
 
 @dataclass

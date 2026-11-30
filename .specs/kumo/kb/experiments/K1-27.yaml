@@ -1,0 +1,34 @@
+id: K1-27
+phase: 1
+needs:
+- weights
+question: "Is the report's out-of-fold error an honest estimate of the error on fresh rows, and how optimistic is scoring the context rows?"
+origin: "added 2026-11-30 after grill round 5 (.specs/kumo/GRILL-r5.md); written before it ran"
+revision: 1
+generator:
+  name: nonlinear_rows (experiments/k5.py)
+  rows: 600 context, 2000 fresh rows, y = sin(2 x0) + 0.5 x1^2 + (x2 > 0) + 0.5 c_effect + N(0, 0.3), c categorical with 4 levels
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  report:
+    model: KumoTabular
+    size: large
+    size_fixed: true
+    num_estimators: 1
+    folds: 5
+  insample:
+    model: KumoTabular
+    size: large
+    size_fixed: true
+    note: "the full fit predicting its own 600 context rows"
+metrics_note: "oof_gap = |OOF MAE / fresh MAE - 1|; insample_over_test = in-sample MAE / fresh MAE; cover80 out of fold and on fresh rows recorded"
+checks:
+- claim: rep-oof-honest
+  rule: {type: threshold, arm: report, metric: oof_gap, op: "<", value: 0.15}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-insample-optimistic
+  rule: {type: threshold, arm: insample, metric: insample_over_test, op: "<", value: 0.8}
+  on_pass: verified
+  on_fail: refuted

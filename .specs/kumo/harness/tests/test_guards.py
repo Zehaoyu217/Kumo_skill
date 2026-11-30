@@ -41,7 +41,29 @@ class Traps(unittest.TestCase):
     def test_seeded(self):
         self.fires(G.seeded(None, "classification"), "api-class-order")
         self.assertTrue(G.seeded(7, "classification")["ok"])
-        self.assertTrue(G.seeded(None, "regression")["ok"])
+        self.fires(G.seeded(None, "regression"), "tab-seed-moves-rows")      # regression rows move too
+        self.assertTrue(G.seeded(0, "regression")["ok"])
+
+    def test_forecast_nan(self):
+        y = np.arange(600, dtype=float)
+        self.assertTrue(G.forecast_nan(y)["ok"])
+        y[-3] = np.nan
+        self.fires(G.forecast_nan(y), "fc-nan-zero")
+        y = np.arange(600, dtype=float)
+        y[10] = np.nan                                                       # outside the last 512 rows
+        self.assertTrue(G.forecast_nan(y)["ok"])
+
+    def test_feature_range(self):
+        import pandas as pd
+        ctx = pd.DataFrame({"x": np.linspace(0, 1, 100), "c": ["a", "b"] * 50})
+        inside = pd.DataFrame({"x": np.linspace(0.1, 0.9, 40), "c": "a"})
+        self.assertTrue(G.feature_range(ctx, inside)["ok"])
+        r = G.feature_range(ctx, inside.assign(x=np.linspace(0.5, 1.6, 40)))  # about half beyond the max
+        self.fires(r, "tab-range-cap")
+        self.assertIn("x ", r["message"])
+        one = inside.assign(x=[1.2] + [0.5] * 39)                             # one row in 40 beyond
+        self.assertTrue(G.feature_range(ctx, one)["ok"])
+        self.fires(G.feature_range(ctx, one, max_share=0.0), "tab-range-cap")
 
     def test_prob_by_label(self):
         cols = ["1", "0"]
@@ -68,6 +90,7 @@ class Traps(unittest.TestCase):
     def test_baseline_present(self):
         self.fires(G.baseline_present({"auroc": 0.8}, None))
         self.fires(G.baseline_present({"auroc": 0.8}, {"auroc": 0.75}, "aaa", "bbb"))
+        self.fires(G.baseline_present({"auroc": 0.8}, {"auroc": 0.75}))              # no fingerprints
         self.assertTrue(G.baseline_present({"auroc": 0.8}, {"auroc": 0.75}, "aaa", "aaa")["ok"])
 
     def test_scenario_sign(self):

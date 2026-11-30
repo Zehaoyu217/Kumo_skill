@@ -2,9 +2,9 @@ id: K1-22
 phase: 1
 needs:
 - weights
-question: "One long weekly series with a past covariate and no future path for it: does Chronos-2 with the covariate shifted by the lead found on the history (tools/forecast.py: chronos2_lead) beat Chronos-2 alone on MASE over the K1-13 rolling origins, and does the same tool leave an unrelated covariate out?"
-revision: 1
-revision_note: "Added on 2026-11-29 after round 3 of the cost-and-effect benchmark: on the 13-week task the skill's route (Chronos-2 alone) lost to seasonal naive on the hidden horizon, while Opus found that backlog leads y by 4 weeks and used it. Same generator, seeds and origins as K1-13 and K1-21; written before it ran."
+question: "One long weekly series with a past covariate and no future path for it: does Chronos-2 with the covariate shifted by the lead found on the history (tools/forecast.py: chronos2_lead) beat Chronos-2 alone on MASE over the K1-13 rolling origins, does the same tool leave out an unrelated covariate and one that only shares the series' calendar, and do its bands hold their coverage after the lead?"
+revision: 2
+revision_note: "r1 (2026-11-29, after round 3 of the cost-and-effect benchmark): the tool and the AR(1) null. r2 (2026-11-30, after grill round 5): four reviewers found that a covariate sharing only the quarter-end spike passed the gate at every origin (lag 13) and that the bands after the lead held about 55 to 65 percent in a 90% band, because the covariate's median forecast was plugged in as known. The tool now removes the calendar profile (the season, its half and its quarter) from both differenced series before correlating, and mixes y forecasts over 10 equal-probability quantile paths of the covariate (paths='mixture'); chronos2_lead_median keeps the old plug-in path as a measured arm. New arms calendar_null_lead and chronos2_lead_median; coverage metrics on every Chronos-2 arm. Same generator, seeds and origins; written before it ran."
 generator:
   name: make_weekly_series
   n_weeks: 700
@@ -12,6 +12,7 @@ generator:
   origins: 587 + 13k, k = 0..7
   lead: 4 (planted; the tool is not told)
   null_covariate: AR(1) around 10, phi 0.85, sd 2, seed 10000 + seed, independent of y
+  calendar_null: the same AR(1) (seed 20000 + seed) plus 5 in the last week of each quarter, the weeks where y has its spike; no lead
 factors:
   seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 arms:
@@ -24,6 +25,14 @@ arms:
     covariate: backlog
     max_lag: 13
     gate: 3.0
+    paths: mixture
+  chronos2_lead_median:
+    model: Chronos2
+    tool: forecast.chronos2_lead
+    covariate: backlog
+    max_lag: 13
+    gate: 3.0
+    paths: median
   chronos2_oracle:
     model: Chronos2
     covariate: backlog shifted by the true lead, true future values (an upper bound; measured only)
@@ -33,9 +42,16 @@ arms:
     covariate: unrelated AR(1)
     max_lag: 13
     gate: 3.0
+  calendar_null_lead:
+    model: Chronos2
+    tool: forecast.chronos2_lead
+    covariate: AR(1) plus the quarter-end spike, no lead
+    max_lag: 13
+    gate: 3.0
   seasonal_naive:
     baseline: seasonal_naive
 primary: mase
+metrics_note: "cover90 = share of actuals inside q05..q95, cover50 inside q25..q75, over all 13 steps of all 8 origins; cover90_after over steps 5..13 (after the planted lead of 4); cover90_after_gap = |cover90_after - 0.90|"
 checks:
 - claim: fc-chronos-lead-covariate
   rule: {type: beats, a: chronos2_lead, b: chronos2, metric: mase, direction: min}
@@ -47,5 +63,17 @@ checks:
   on_fail: refuted
 - claim: fc-lead-null-gated
   rule: {type: within, a: null_lead, b: chronos2, metric: mase, tol: 0.02}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-lead-calendar-gated
+  rule: {type: within, a: calendar_null_lead, b: chronos2, metric: mase, tol: 0.02}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-lead-bands
+  rule: {type: beats, a: chronos2_lead, b: chronos2_lead_median, metric: cover90_after_gap, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-chronos2-bands
+  rule: {type: threshold, arm: chronos2, metric: cover90, op: ">=", value: 0.85}
   on_pass: verified
   on_fail: refuted

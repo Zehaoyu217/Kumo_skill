@@ -1,4 +1,4 @@
-# printed by examples/regression.py when K0-09 ran it (run 20261129T194929Z-2452ff, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
+# printed by examples/regression.py when K0-09 ran it (run 20261130T004336Z-60e1bb, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
 data: severity seed 0, sha 24414f957295ba09; 3000 rows; device mps
 severity: median 657, mean 760, 99th pct 2,216 (skewed: model log_severity)
 
@@ -16,3 +16,6 @@ P(severity > 1,249): mean predicted 0.097, observed 0.101
   rows with predicted 30%-100%:  124, observed rate 0.621
 
 what this cannot tell you: no coefficients; the effect of one column is only visible through a sensitivity check (shock it, compare medians); the quantiles are checked here on one split.
+
+report: output/regression_report.html, monitoring baseline output/regression_report.profile.json
+  Out of fold (random folds, 2,000 rows), Kumo's MAE is 0.214 against 0.232 for gradient boosting, the best baseline on the same folds (difference -0.0183, 95% interval -0.0226 to -0.0137). The strongest driver is prior_claims.

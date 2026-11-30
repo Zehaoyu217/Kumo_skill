@@ -1,0 +1,814 @@
+<!doctype html>
+<!-- what: Kumo post-fit report: understand, refine and monitor one fitted model (filled by tools/report.py) | for: the expert who owns the model -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kumo Tabular classification of label</title>
+<style id="base">
+  :root {
+    --paper: #ffffff; --ink: #1c2430; --muted: #5b6471; --faint: #9aa1ab; --tint: #f3f4f6; --tint-2: #eaecef;
+    --rule: #e3e6ea; --navy: #1f3d63; --navy-2: #3f6189; --navy-tint: #e7edf5; --orange: #b85a1c; --orange-tint: #f7ebe2;
+    --ice: #b7bec8; --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --w: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body { margin: 0 auto; max-width: var(--w); padding: 40px 32px 80px; color: var(--ink); font: 15px/1.55 var(--sans);
+    font-variant-numeric: tabular-nums; }
+  body:not([data-tab="understand"]) [data-tab="understand"],
+  body:not([data-tab="refine"]) [data-tab="refine"],
+  body:not([data-tab="monitor"]) [data-tab="monitor"] { display: none; }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.005em; margin: 0; }
+  h2 { font-size: 23px; line-height: 1.25; }
+  h3 { font-size: 16.5px; margin: 26px 0 8px; }
+  p { margin: 0 0 10px; }
+  a { color: var(--navy); }
+  code, pre { font-family: var(--mono); font-size: 12.5px; }
+  pre { background: var(--tint); padding: 12px 14px; border-radius: 8px; overflow-x: auto; line-height: 1.45; }
+  .lede { color: var(--muted); max-width: 74ch; margin: 6px 0 18px; }
+  .note { color: var(--muted); font-size: 13px; max-width: 80ch; }
+  .note.err { color: var(--orange); }
+  .small { font-size: 12.5px; color: var(--muted); }
+  .num { text-align: right; }
+  .tone-good { color: var(--navy); }
+  .tone-bad { color: var(--orange); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--tint-2); font-size: 11.5px; margin: 0 4px 4px 0;
+    color: var(--muted); white-space: nowrap; }
+  .chip.navy { background: var(--navy-tint); color: var(--navy); }
+  .chip.orange { background: var(--orange-tint); color: var(--orange); }
+  table.t { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 6px 0 14px; }
+  table.t th { text-align: left; font-weight: 600; color: var(--muted); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 6px 10px 6px 0; vertical-align: bottom; }
+  table.t td { padding: 6px 10px 6px 0; vertical-align: top; }
+  table.t td.num, table.t th.num { text-align: right; }
+  table.t td.hot { background: var(--orange-tint); }
+  table.t td.cool { background: var(--navy-tint); }
+  .cardrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 10px; margin: 0 0 6px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px 36px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px 28px; align-items: start; }
+  .kv { display: grid; grid-template-columns: 200px 1fr; gap: 4px 16px; font-size: 13.5px; margin: 4px 0 14px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+  svg.chart text { font: 11px var(--sans); fill: var(--muted); }
+  svg.chart .ttl { font: 600 12.5px var(--sans); fill: var(--ink); }
+  svg.chart .axis { stroke: var(--faint); stroke-width: 1; fill: none; }
+  svg.chart .ref { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+  svg.chart .navy { stroke: var(--navy); fill: none; stroke-width: 1.9; }
+  svg.chart .grey { stroke: #7c8591; fill: none; stroke-width: 1.4; }
+  svg.chart .ice { stroke: var(--ice); fill: none; stroke-width: 0.8; opacity: 0.6; }
+  svg.chart .band { fill: var(--navy); opacity: 0.12; stroke: none; }
+  svg.chart .band2 { fill: var(--navy); opacity: 0.22; stroke: none; }
+  svg.chart .shade { fill: var(--tint-2); opacity: 0.8; stroke: none; }
+  svg.chart .dot { fill: var(--navy); stroke: none; }
+  svg.chart .dot-grey { fill: #8d96a2; stroke: none; }
+  svg.chart .dot-light { fill: var(--ice); stroke: none; }
+  svg.chart .dot-orange { fill: var(--orange); stroke: none; }
+  svg.chart .bar { fill: var(--navy); }
+  svg.chart .bar-grey { fill: var(--ice); }
+  svg.chart .bar-orange { fill: var(--orange); }
+  svg.chart .whisk { stroke: var(--ink); stroke-width: 1; opacity: 0.55; }
+  svg.chart .orange { stroke: var(--orange); fill: none; stroke-width: 1.9; }
+  .detail { display: grid; grid-template-rows: 0fr; opacity: 0; margin: 0; transition: grid-template-rows 340ms ease, opacity 240ms ease, margin 340ms ease; }
+  .detail > .inner { overflow: hidden; min-height: 0; }
+  .detail.open { grid-template-rows: 1fr; opacity: 1; margin: 10px 0 44px; }
+  .detail > .inner > .pad { padding: 22px 2px 6px; }
+  .more { background: none; border: 0; color: var(--navy); font: inherit; font-size: 13px; cursor: pointer; padding: 2px 0; }
+  details > summary { cursor: pointer; color: var(--navy); font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { .detail { transition: none; } }
+  @media (max-width: 720px) { body { padding: 24px 16px 60px; } .kv { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+<script id="lib">
+  const DP = {
+    read(id) { const el = document.getElementById(id); if (!el) return null; try { return JSON.parse(el.textContent); } catch (e) { return null; } },
+    h(tag, attrs = {}, ...kids) {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === 'text') el.textContent = v; else if (k === 'html') el.innerHTML = v; else if (k.startsWith('on')) el[k] = v; else el.setAttribute(k, v);
+      }
+      kids.flat().forEach(k => k != null && el.append(k.nodeType ? k : document.createTextNode(String(k))));
+      return el;
+    },
+    s(tag, attrs = {}, text) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) if (v != null) el.setAttribute(k, v);
+      if (text != null) el.textContent = text;
+      return el;
+    },
+    sig(x, d = 3) {
+      if (x == null || !isFinite(x)) return '–';
+      const a = Math.abs(x); if (a === 0) return '0';
+      if (a >= 1e5 || a < 1e-3) return Number(x).toExponential(d - 1);
+      return Number(Number(x).toPrecision(d)).toLocaleString('en-US', { maximumFractionDigits: 8 });
+    },
+    pct(x, d = 0) { return x == null || !isFinite(x) ? '–' : (100 * x).toFixed(d) + '%'; },
+    esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); },
+    table(cols, rows, opt = {}) {
+      const t = DP.h('table', { class: 't' }), hr = t.createTHead().insertRow(), tb = t.createTBody();
+      cols.forEach(c => hr.append(DP.h('th', { class: c.num ? 'num' : null, scope: 'col', text: c.label })));
+      rows.forEach(r => { const tr = tb.insertRow(); cols.forEach(c => {
+        const v = r[c.key], td = tr.insertCell(); if (c.num) td.className = 'num';
+        const out = c.fmt ? c.fmt(v, r) : (v == null ? '–' : v);
+        if (out && out.nodeType) td.append(out); else td.textContent = out;
+        if (c.cls) { const k = c.cls(v, r); if (k) td.classList.add(k); } }); });
+      return t;
+    },
+    chip(text, tone) { return DP.h('span', { class: 'chip' + (tone ? ' ' + tone : ''), text }); },
+    para(text, cls = 'note') { return DP.h('p', { class: cls, text }); },
+    head(box, title, lede) { box.append(DP.h('h2', { text: title })); if (lede) box.append(DP.h('p', { class: 'lede', text: lede })); },
+    ticks(a, b, n = 5) {
+      if (!(b > a)) return [a];
+      const raw = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+      const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p, out = [];
+      for (let v = Math.ceil(a / step - 1e-9) * step; v <= b + step * 1e-9; v += step) out.push(+v.toFixed(12));
+      return out;
+    },
+    ext(arrs, pad = 0.04, zero = false) {
+      let lo = Infinity, hi = -Infinity;
+      arrs.flat(2).forEach(v => { if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+      if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      if (!isFinite(lo)) return [0, 1];
+      if (lo === hi) { lo -= 0.5; hi += 0.5; }
+      const p = (hi - lo) * pad; return [lo - p, hi + p];
+    },
+    dateTicks(a, b) {
+      const out = [], span = b - a, d = new Date(a), y0 = d.getUTCFullYear();
+      if (span > 2.5 * 365 * 864e5) { const step = Math.max(1, Math.round(span / (365.25 * 864e5) / 6)); for (let y = y0; ; y += step) { const t = Date.UTC(y, 0, 1); if (t > b) break; if (t >= a) out.push(t); } }
+      else if (span > 100 * 864e5) { const months = span / (30.4 * 864e5), step = [1, 2, 3, 6, 12].find(s => months / s <= 7) || 12;
+        for (let k = 0; ; k++) { const t = Date.UTC(y0, d.getUTCMonth() + k, 1); if (t > b) break; if (t >= a && (new Date(t).getUTCMonth()) % step === 0) out.push(t); } }
+      return out.length >= 2 ? out : null;
+    },
+    dateFmt(ms, span) { const d = new Date(ms); const y = d.getUTCFullYear(), m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      return span > 3 * 365 * 864e5 ? String(y) : span > 120 * 864e5 ? `${y}-${m}` : `${y}-${m}-${String(d.getUTCDate()).padStart(2, '0')}`; },
+    // A numeric chart: layers of lines, areas, dots, bars and rules on linear axes with range-frame axis lines.
+    chart(spec) {
+      const W = spec.w || 720, H = spec.h || 280, m = Object.assign({ t: 18, r: 16, b: 32, l: 54 }, spec.m || {});
+      const svg = DP.s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': spec.label || spec.title || 'chart' });
+      const xv = [], yv = [];
+      spec.layers.forEach(L => {
+        if (L.x) xv.push(L.x); if (L.x0) xv.push(L.x0); if (L.x1) xv.push(L.x1); if (L.ys) yv.push(L.ys);
+        if (L.y) yv.push(L.y); if (L.lo) yv.push(L.lo); if (L.hi) yv.push(L.hi); if (L.y0) yv.push(L.y0); if (L.y1) yv.push(L.y1);
+        if (L.type === 'rule' && L.at != null) (L.axis === 'x' ? xv : yv).push([L.at]);
+      });
+      const [x0, x1] = spec.xd || DP.ext(xv, 0.02, spec.xzero), [y0, y1] = spec.yd || DP.ext(yv, 0.06, spec.yzero);
+      const sx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), sy = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+      const cid = 'c' + Math.random().toString(36).slice(2, 9), clip = DP.s('clipPath', { id: cid });
+      clip.append(DP.s('rect', { x: m.l - 4, y: m.t - 4, width: W - m.l - m.r + 8, height: H - m.t - m.b + 8 })); svg.append(clip);
+      const plot = DP.s('g', { 'clip-path': `url(#${cid})` }); svg.append(plot);
+      const P = (xs, ys) => xs.map((x, i) => (x == null || ys[i] == null || !isFinite(ys[i])) ? null : `${sx(x).toFixed(1)},${sy(ys[i]).toFixed(1)}`);
+      const path = pts => { let d = '', pen = false; pts.forEach(p => { if (p == null) { pen = false; return; } d += (pen ? 'L' : 'M') + p; pen = true; }); return d; };
+      for (const L of spec.layers) {
+        const c = L.cls, svg = plot;
+        if (L.type === 'shade') svg.append(DP.s('rect', { x: sx(L.from), y: m.t, width: Math.max(0, sx(L.to) - sx(L.from)), height: H - m.t - m.b, class: c || 'shade' }));
+        else if (L.type === 'area') { const top = P(L.x, L.hi).filter(Boolean), bot = P(L.x, L.lo).filter(Boolean).reverse(); if (top.length) svg.append(DP.s('path', { d: 'M' + top.join('L') + 'L' + bot.join('L') + 'Z', class: c || 'band' })); }
+        else if (L.type === 'line') svg.append(DP.s('path', { d: path(P(L.x, L.y)), class: c || 'navy', 'stroke-dasharray': L.dash ? '4 3' : null }));
+        else if (L.type === 'lines') L.ys.forEach(ys => svg.append(DP.s('path', { d: path(P(L.x, ys)), class: c || 'ice' })));
+        else if (L.type === 'dots') L.x.forEach((x, i) => { const y = L.y[i]; if (x == null || y == null) return; const e = DP.s('circle', { cx: sx(x), cy: sy(y), r: L.r || 3, class: (L.clsf ? L.clsf(i) : c) || 'dot' }); if (L.tip) e.append(DP.s('title', {}, L.tip(i))); svg.append(e); });
+        else if (L.type === 'vbars') L.x0.forEach((a, i) => { const b = L.x1[i], v = L.y[i]; svg.append(DP.s('rect', { x: sx(a) + 0.5, y: sy(Math.max(v, 0)), width: Math.max(0.5, sx(b) - sx(a) - 1), height: Math.abs(sy(v) - sy(0)), class: (L.clsf ? L.clsf(i) : c) || 'bar-grey' })); });
+        else if (L.type === 'whisk') L.x.forEach((x, i) => { if (L.lo[i] == null) return; svg.append(DP.s('line', { x1: sx(x), x2: sx(x), y1: sy(L.lo[i]), y2: sy(L.hi[i]), class: c || 'whisk' })); });
+        else if (L.type === 'rule') { if (L.axis === 'x') svg.append(DP.s('line', { x1: sx(L.at), x2: sx(L.at), y1: m.t, y2: H - m.b, class: c || 'ref' })); else svg.append(DP.s('line', { x1: m.l, x2: W - m.r, y1: sy(L.at), y2: sy(L.at), class: c || 'ref' })); if (L.label) svg.append(DP.s('text', { x: L.axis === 'x' ? sx(L.at) + 4 : W - m.r, y: L.axis === 'x' ? m.t + 10 : sy(L.at) - 4, 'text-anchor': L.axis === 'x' ? 'start' : 'end' }, L.label)); }
+        else if (L.type === 'diag') { const a = Math.max(x0, y0), b = Math.min(x1, y1); svg.append(DP.s('line', { x1: sx(a), y1: sy(a), x2: sx(b), y2: sy(b), class: 'ref' })); }
+        else if (L.type === 'rug') L.x.forEach(x => svg.append(DP.s('line', { x1: sx(x), x2: sx(x), y1: H - m.b, y2: H - m.b - 5, class: 'axis' })));
+        else if (L.type === 'text') svg.append(DP.s('text', { x: sx(L.x), y: sy(L.y), 'text-anchor': L.anchor || 'start', class: c || null }, L.text));
+      }
+      const xt = spec.xticks || (spec.dates && DP.dateTicks(x0, x1)) || DP.ticks(x0, x1, spec.nx || 6).filter(v => v >= x0 && v <= x1), yt = DP.ticks(y0, y1, spec.ny || 5).filter(v => v >= y0 && v <= y1);
+      const xf = spec.xfmt || (spec.dates ? (v => DP.dateFmt(v, x1 - x0)) : DP.sig), yf = spec.yfmt || DP.sig;
+      if (xt.length) svg.append(DP.s('line', { x1: sx(xt[0]), x2: sx(xt[xt.length - 1]), y1: H - m.b + 6, y2: H - m.b + 6, class: 'axis' }));
+      if (yt.length) svg.append(DP.s('line', { x1: m.l - 6, x2: m.l - 6, y1: sy(yt[0]), y2: sy(yt[yt.length - 1]), class: 'axis' }));
+      xt.forEach(v => svg.append(DP.s('text', { x: sx(v), y: H - m.b + 19, 'text-anchor': 'middle' }, xf(v))));
+      yt.forEach(v => svg.append(DP.s('text', { x: m.l - 10, y: sy(v) + 3.5, 'text-anchor': 'end' }, yf(v))));
+      if (spec.xl) svg.append(DP.s('text', { x: W - m.r, y: H - 2, 'text-anchor': 'end' }, spec.xl));
+      if (spec.yl) svg.append(DP.s('text', { x: m.l - 6, y: m.t - 6, 'text-anchor': 'start' }, spec.yl));
+      if (spec.title) svg.append(DP.s('text', { x: 0, y: 12, class: 'ttl' }, spec.title));
+      return svg;
+    },
+    // Horizontal bars or dots per labelled row (importance, model scores).
+    rows(spec) {
+      const n = spec.labels.length, rh = spec.rh || 26, W = spec.w || 720, m = Object.assign({ t: 22, r: 24, b: 30, l: spec.lw || 170 }, spec.m || {});
+      const H = m.t + m.b + n * rh, svg = DP.s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': spec.title || 'chart' });
+      const [x0, x1] = spec.xd || DP.ext([spec.v, spec.lo || [], spec.hi || [], spec.pts || [], (spec.rules || []).map(r => r.at), spec.extra || []], 0.04, spec.zero !== false);
+      const sx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), cy = i => m.t + i * rh + rh / 2;
+      spec.labels.forEach((lab, i) => svg.append(DP.s('text', { x: m.l - 12, y: cy(i) + 4, 'text-anchor': 'end', class: spec.bold && spec.bold(i) ? 'ttl' : null }, lab)));
+      if (x0 < 0 && x1 > 0) svg.append(DP.s('line', { x1: sx(0), x2: sx(0), y1: m.t - 4, y2: H - m.b + 2, class: 'axis' }));
+      (spec.rules || []).forEach(r => svg.append(DP.s('line', { x1: sx(r.at), x2: sx(r.at), y1: m.t - 4, y2: H - m.b + 2, class: 'ref' })));
+      spec.v.forEach((v, i) => {
+        if (v == null) return;
+        if (spec.bars) { const a = sx(Math.min(0, v)), b = sx(Math.max(0, v)); svg.append(DP.s('rect', { x: a, y: cy(i) - rh * 0.3, width: Math.max(1, b - a), height: rh * 0.6, class: spec.clsf ? spec.clsf(i) : 'bar' })); }
+        if (spec.lo && spec.lo[i] != null) svg.append(DP.s('line', { x1: sx(spec.lo[i]), x2: sx(spec.hi[i]), y1: cy(i), y2: cy(i), class: 'whisk' }));
+        (spec.pts ? spec.pts[i] || [] : []).forEach(p => p != null && svg.append(DP.s('circle', { cx: sx(p), cy: cy(i), r: 2.6, class: 'dot-light' })));
+        if (!spec.bars) { const e = DP.s('circle', { cx: sx(v), cy: cy(i), r: 4.6, class: spec.clsf ? spec.clsf(i) : 'dot' }); svg.append(e); }
+        if (spec.tag) svg.append(DP.s('text', { x: W - m.r + 20, y: cy(i) + 4, 'text-anchor': 'end' }, spec.tag(i)));
+      });
+      const xt = DP.ticks(x0, x1, 6).filter(v => v >= x0 && v <= x1);
+      if (xt.length) svg.append(DP.s('line', { x1: sx(xt[0]), x2: sx(xt[xt.length - 1]), y1: H - m.b + 8, y2: H - m.b + 8, class: 'axis' }));
+      xt.forEach(v => svg.append(DP.s('text', { x: sx(v), y: H - m.b + 21, 'text-anchor': 'middle' }, (spec.xfmt || DP.sig)(v))));
+      if (spec.xl) svg.append(DP.s('text', { x: W - m.r, y: 12, 'text-anchor': 'end' }, spec.xl));
+      return svg;
+    },
+    // One panel per section: opens when its card is chosen, renders its data once, one panel open per tab.
+    detail(el, data, gaps, render) {
+      if (!el) return; const key = el.id.replace(/^d-/, '');
+      const inner = el.querySelector('.pad'); let done = false;
+      document.addEventListener('dp:open', e => {
+        if (e.detail.tab !== el.dataset.tab) return;
+        const open = e.detail.id === key;
+        if (open && !done) {
+          done = true; const g = (gaps || []).find(x => x.section === key);
+          if (data == null) inner.append(DP.para('Not computed: ' + (g ? g.reason : 'no data for this section.')));
+          else try { render(inner, data); } catch (err) { inner.append(DP.para('This panel failed to draw: ' + err.message, 'note err')); console.error(err); }
+        }
+        el.classList.toggle('open', open); el.setAttribute('aria-hidden', String(!open));
+        if (open && e.detail.scroll) setTimeout(() => { const r = el.getBoundingClientRect(); if (r.top > innerHeight * 0.7) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 360);
+      });
+    },
+  };
+</script>
+</head>
+<body data-tab="understand">
+<header id="masthead">
+  <style>
+    #masthead { margin: 0 0 30px; }
+    #masthead .kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+    #masthead h1 { font-size: 34px; line-height: 1.15; }
+    #masthead .sub { color: var(--muted); margin: 8px 0 22px; font-size: 13.5px; }
+    #masthead nav { display: flex; gap: 6px; }
+    #masthead nav button { font: 500 14px var(--sans); color: var(--muted); background: none; border: 0; padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+    #masthead nav button:hover { background: var(--tint); }
+    #masthead nav button[aria-selected="true"] { background: var(--navy-tint); color: var(--navy); }
+  </style>
+  <p class="kicker">Kumo model report</p>
+  <h1>Kumo Tabular classification of label</h1>
+  <p class="sub">Kumo Tabular · classification · written 2026-11-30 00:42 UTC · budget quick</p>
+  <nav role="tablist" aria-label="Report sections">
+    <button role="tab" data-v="understand" aria-selected="true">Understand</button>
+    <button role="tab" data-v="refine" aria-selected="false">Refine</button>
+    <button role="tab" data-v="monitor" aria-selected="false">Monitor</button>
+  </nav>
+  <script>
+    (() => {
+      const nav = document.querySelector('#masthead nav');
+      const set = t => { document.body.dataset.tab = t; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === t)));
+        if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t); document.dispatchEvent(new CustomEvent('dp:tab', { detail: { tab: t } })); };
+      nav.addEventListener('click', e => { const b = e.target.closest('button'); if (b) set(b.dataset.v); });
+      const h = location.hash.slice(1); if (['understand', 'refine', 'monitor'].includes(h)) set(h);
+    })();
+  </script>
+</header>
+<script type="application/json" id="data-meta">
+  {"title":"Kumo Tabular classification of label","family":"tabular","task":"classification","model":"Kumo Tabular","budget":"quick","written":"2026-11-30T00:42:58+00:00","positive":"1"}
+</script>
+<script type="application/json" id="data-headline">
+  {"text":"Out of fold (time-ordered folds, 4,050 rows), Kumo's AUROC is 0.684 against 0.676 for logistic, the best baseline on the same folds (difference 0.00765, 95% interval -1.47e-04 to 0.0151). The strongest driver is severity_12m. 1 next step to act on (Refine).","kpis":[{"label":"AUROC","value":"0.684","note":"out of fold"},{"label":"logistic","value":"0.676","note":"same folds"},{"label":"context","value":"5,400","note":"rows × 8 features"}]}
+</script>
+<script type="application/json" id="data-cards">
+  {"understand":[{"id":"accuracy","title":"Accuracy","value":"AUROC 0.684","reading":"better than logistic by 0.00765 (1%); won 2 of 3 folds","tone":"plain"},{"id":"importance","title":"Drivers","value":"severity_12m","reading":"shuffling it costs 0.0389 auroc","tone":"plain"},{"id":"effects","title":"Effects","value":"severity_12m","reading":"swing 0.145; flat past the context edge","tone":"plain"},{"id":"calibration","title":"Calibration","value":"ECE 0.0173","reading":"mean P 0.111 vs rate 0.120","tone":"plain"},{"id":"segments","title":"Weak spots","value":"inc_12m = 1.00 to 17.0","reading":"log loss 1.87x overall (n 489)","tone":"bad"},{"id":"residuals","title":"Residuals","value":"by outcome","reading":"predicted probability per class","tone":"plain"},{"id":"shift","title":"Query vs context","value":"0%","reading":"of query rows outside the context","tone":"plain"},{"id":"query","title":"Query rows","value":"600 rows","reading":"test auroc 0.694","tone":"plain"}],"refine":[{"id":"processing","title":"What the model sees","value":"1 estimator","reading":"0 dropped, 0 count columns","tone":"plain"},{"id":"stability","title":"Seeds & ensemble","value":"1 seed","reading":"","tone":"plain"},{"id":"knobs","title":"Settings","value":"large · 1 est.","reading":"with the skill's evidence","tone":"plain"},{"id":"next","title":"Next steps","value":"3","reading":"Shuffling tenure, spend_change, inc_12m never hurt the score on any fo…","tone":"bad"}],"monitor":[{"id":"profile","title":"Baseline","value":"8 features","reading":"reference distributions, golden rows","tone":"plain"},{"id":"guards","title":"Guards","value":"2 of 2 passed","reading":"0 overridden","tone":"plain"},{"id":"identity","title":"Model & weights","value":"KumoTabular","reading":"v1.0.1 (tag)","tone":"plain"},{"id":"provenance","title":"Provenance","value":"0.3.0","reading":"versions, timings, how to rebuild","tone":"plain"}]}
+</script>
+<script type="application/json" id="data-gaps">
+  [
+    {"section":"curve","reason":"not run at this budget"}
+  ]
+</script>
+<script type="application/json" id="data-identity">
+  {"model":"KumoTabular","family":"tabular","task":"classification","settings":{"size":"large","num_estimators":1,"seed":0,"device":"mps"},"created":"2026-11-30T00:42:58+00:00","versions":{"python":"3.13.12","sdm":"0.3.0","torch":"2.15.0","numpy":"2.5.5","pandas":"3.1.1","sklearn":"1.9.1","statsmodels":"0.15.0","structured-data-models":"0.3.0"},"context_sha":"6c1a514972e86070","threads":5,"paper":"https://arxiv.org/abs/2611.23001","source":"https://github.com/NVIDIA/structured-data-models/tree/main/sdm/models/kumo/tabular","release_date":"2026-09-28","parameter_count":"27.46M-215.68M","code_license":"('Apache-2.0', 'https://github.com/NVIDIA/structured-data-models/blob/main/LICENSE')","weights_license":"('OpenMDW-1.1', 'https://huggingface.co/nvidia/Kumo-Tabular/blob/main/LICENSE')","metadata":{"Classification Output":"Class probabilities; ECOC for more than 10 classes","Regression Output":"999 quantiles named ``\"q001\"`` through ``\"q999\"``","Missing Values":"Handled natively","Pretraining Scope":"Up to 60,000 rows and 100 columns"},"parameters_loaded":213668250,"architecture":{"cell_channels":256,"num_embedding_layers":6,"num_embedding_heads":4,"num_inducing_points":256,"group_size":3,"num_frequencies":32,"num_readout_tokens":4,"icl_channels":1024,"num_icl_layers":24,"num_icl_heads":16,"num_icl_key_value_heads_for_query":2},"recipe":"Recipe(\n  features=Sequential(\n    StypeDispatch(\n      numerical=Sequential(\n        Cast(torch.float64),\n        DropConstantColumns(),\n        Standardize(eps=1e-06),\n        Clip(-100.0, 100.0),\n        Choice(\n          Identity(),\n          PowerTransform(),\n          Sequential(\n            RobustScale(quantile_range=(25.0, 75.0)),\n            Clip(-3.0, 3.0, method='saturate'),\n          ),\n          RankGaussian(max_knots=8192),\n          method='round_robin',\n        ),\n        ClipSigma(threshold=4.0, method='log'),\n        FlipSign(probability=0.5),\n      ),\n      categorical=Sequential(\n        AlignCategories(sort_by='value'),\n        AddCategoryCounts(min_cardinality=50),\n        ToNumerical(),\n        Cast(torch.float64),\n        DropConstantColumns(),\n        Standardize(eps=1e-06),\n        Clip(-100.0, 100.0),\n        Choice(\n          Identity(),\n          PowerTransform(),\n          Sequential(\n            RobustScale(quantile_range=(25.0, 75.0)),\n            Clip(-3.0, 3.0, method='saturate'),\n          ),\n          RankGaussian(max_knots=8192),\n          method='round_robin',\n        ),\n        ClipSigma(threshold=4.0, method='log'),\n      ),\n    ),\n    ShuffleColumns(method='latin'),\n    SelectColumns(max_columns=500),\n    Cast(torch.float32),\n  ),\n  target=Sequential(\n    StypeDispatch(\n      numerical=Sequential(\n        Standardize(),\n        FlipSign(probability=0.5),\n      ),\n      categorical=Sequential(\n        AlignCategories(sort_by='value'),\n        ShuffleCategories(method='shift'),\n      ),\n    ),\n  ),\n  output=TaskDispatch(\n    classification=Sequential(\n      AverageEstimators(),\n      Softmax(),\n    ),\n    regression=Sequential(\n      SortQuantiles(),\n      AverageEstimators(trim_fraction=0.2),\n    ),\n  ),\n)","weights":{"repo":"nvidia/Kumo-Tabular","revision":"v1.0.1","file":"large/classifier.pt","revision_kind":"tag or branch (can move)","resolved_commit":"3c3e10bbdb590ace29e7026847f92db3c603096d","sha256":"cc21484316949641cc3d65a7bb6c36cdea854cc569435755ff23b850018ec613","bytes":854850034},"context_rows":5400,"context_columns":8,"scope":{"text":"Up to 60,000 rows and 100 columns","rows":60000,"columns":100}}
+</script>
+<script type="application/json" id="data-accuracy">
+  {"how":"time-ordered: 3 folds, each trains on all earlier rows and tests the next block","primary":"auroc","higher_better":true,"n":4050,"folds":[{"fold":1,"train":1350,"test":1350,"seconds":0.27,"models":{"Kumo":{"log_loss":0.330413,"brier":0.0942501,"accuracy":0.888889,"auroc":0.656077,"base_rate":0.112593,"mean_p":0.0982189,"ece":0.0242286},"class shares":{"log_loss":0.354323,"brier":0.100346,"accuracy":0.887407,"auroc":0.5,"base_rate":0.112593,"mean_p":0.0918519,"ece":0.0334815},"logistic":{"log_loss":0.337714,"brier":0.09437,"accuracy":0.88963,"auroc":0.642688,"base_rate":0.112593,"mean_p":0.0934833,"ece":0.0325526},"gradient boosting":{"log_loss":0.373662,"brier":0.102397,"accuracy":0.886667,"auroc":0.58775,"base_rate":0.112593,"mean_p":0.0879048,"ece":0.0531944}}},{"fold":2,"train":2700,"test":1350,"seconds":0.56,"models":{"Kumo":{"log_loss":0.334595,"brier":0.0974079,"accuracy":0.882963,"auroc":0.692803,"base_rate":0.12,"mean_p":0.112227,"ece":0.0292162},"class shares":{"log_loss":0.368566,"brier":0.105916,"accuracy":0.88,"auroc":0.5,"base_rate":0.12,"mean_p":0.102222,"ece":0.0257778},"logistic":{"log_loss":0.340193,"brier":0.0989301,"accuracy":0.882222,"auroc":0.686245,"base_rate":0.12,"mean_p":0.110276,"ece":0.031616},"gradient boosting":{"log_loss":0.364829,"brier":0.104301,"accuracy":0.877037,"auroc":0.619536,"base_rate":0.12,"mean_p":0.112893,"ece":0.0405041}}},{"fold":3,"train":4050,"test":1350,"seconds":0.96,"models":{"Kumo":{"log_loss":0.344384,"brier":0.100661,"accuracy":0.877778,"auroc":0.691165,"base_rate":0.126667,"mean_p":0.121178,"ece":0.0190624},"class shares":{"log_loss":0.381696,"brier":0.110965,"accuracy":0.873333,"auroc":0.5,"base_rate":0.126667,"mean_p":0.108148,"ece":0.025037},"logistic":{"log_loss":0.344307,"brier":0.100596,"accuracy":0.877037,"auroc":0.698312,"base_rate":0.126667,"mean_p":0.119797,"ece":0.0258206},"gradient boosting":{"log_loss":0.36209,"brier":0.105609,"accuracy":0.871852,"auroc":0.660635,"base_rate":0.126667,"mean_p":0.123041,"ece":0.0214323}}}],"overall":{"Kumo":{"log_loss":0.336464,"brier":0.0974397,"accuracy":0.88321,"auroc":0.683865,"base_rate":0.119753,"mean_p":0.110541,"ece":0.0172711},"class shares":{"log_loss":0.368195,"brier":0.105742,"accuracy":0.880247,"auroc":0.514835,"base_rate":0.119753,"mean_p":0.100741,"ece":0.022963},"logistic":{"log_loss":0.340738,"brier":0.0979653,"accuracy":0.882963,"auroc":0.676218,"base_rate":0.119753,"mean_p":0.107852,"ece":0.02277},"gradient boosting":{"log_loss":0.36686,"brier":0.104102,"accuracy":0.878519,"auroc":0.621198,"base_rate":0.119753,"mean_p":0.107946,"ece":0.034184}},"paired":[{"baseline":"class shares","diff":0.16903,"lo":0.122304,"hi":0.209925,"wins":3,"folds":3,"relative":0.328318},{"baseline":"logistic","diff":0.00764708,"lo":-0.000146827,"hi":0.0150864,"wins":2,"folds":3,"relative":0.0113086},{"baseline":"gradient boosting","diff":0.0626668,"lo":0.0416562,"hi":0.0803269,"wins":3,"folds":3,"relative":0.100881}],"best_baseline":"logistic","unit":"time blocks"}
+</script>
+<script type="application/json" id="data-importance">
+  {"metric":"auroc","higher_better":true,"rows_per_fold":400,"folds":2,"features":[{"feature":"severity_12m","mean":0.0389078,"min":0.0357784,"max":0.0420373,"folds":2,"positive":2,"stype":"numerical"},{"feature":"months_since_incident","mean":0.0182456,"min":0.00680272,"max":0.0296884,"folds":2,"positive":2,"stype":"numerical"},{"feature":"inc_3m","mean":0.0148219,"min":0.00516557,"max":0.0244782,"folds":2,"positive":2,"stype":"numerical"},{"feature":"country","mean":-0.00100405,"min":-0.0138111,"max":0.011803,"folds":2,"positive":1,"stype":"categorical"},{"feature":"tenure","mean":-0.00464363,"min":-0.00738415,"max":-0.0019031,"folds":2,"positive":0,"stype":"numerical"},{"feature":"spend_change","mean":-0.00798093,"min":-0.00962427,"max":-0.00633758,"folds":2,"positive":0,"stype":"numerical"},{"feature":"inc_12m","mean":-0.0161942,"min":-0.023199,"max":-0.00918928,"folds":2,"positive":0,"stype":"numerical"},{"feature":"tier","mean":-0.0331035,"min":-0.0849872,"max":0.0187802,"folds":2,"positive":1,"stype":"categorical"}]}
+</script>
+<script type="application/json" id="data-effects">
+  {"rows":"30 query rows, the fitted model","target":"P(1)","features":[{"feature":"severity_12m","kind":"numeric","grid":[-36.0,-18.0,-5.4,0.0,1.0,2.0,3.0,7.0,36.0,41.4,54.0,72.0],"beyond":[true,true,true,false,false,false,false,false,false,true,true,true],"pd":[0.276026,0.273081,0.249947,0.143329,0.17121,0.181557,0.190243,0.228363,0.28873,0.290351,0.294737,0.294147],"lo":null,"hi":null,"ice":[[0.187097,0.184794,0.164958,0.0676416,0.111367,0.121352,0.131373,0.158131,0.179584,0.181044,0.185299,0.185927],[0.220033,0.215138,0.191216,0.0704794,0.135592,0.150177,0.164569,0.186587,0.209229,0.210942,0.215545,0.215781],[0.346445,0.340851,0.330687,0.278156,0.211423,0.204416,0.19833,0.243227,0.342328,0.343709,0.346132,0.3436],[0.209191,0.205137,0.18072,0.0697888,0.119832,0.135396,0.146194,0.174804,0.199756,0.201605,0.206711,0.206444],[0.212119,0.209855,0.187918,0.0684591,0.122366,0.13579,0.145539,0.175968,0.20035,0.201936,0.206681,0.206866],[0.208706,0.206743,0.184782,0.0681469,0.119048,0.132966,0.142101,0.176024,0.198228,0.19946,0.204227,0.204507],[0.247274,0.243669,0.215425,0.0914635,0.143085,0.166721,0.18233,0.238869,0.269717,0.269803,0.272968,0.273506],[0.259781,0.255756,0.232879,0.0942298,0.170059,0.193195,0.207694,0.245048,0.261423,0.26181,0.264826,0.265048],[0.224452,0.223341,0.193748,0.0680062,0.123298,0.141795,0.156496,0.216785,0.271821,0.272634,0.279854,0.279378],[0.358863,0.352857,0.335593,0.278725,0.312224,0.309154,0.295684,0.237778,0.334971,0.337555,0.340766,0.33853],[0.29958,0.302342,0.258815,0.069358,0.142331,0.172464,0.196853,0.381298,0.475072,0.476452,0.485251,0.481591],[0.209693,0.207468,0.18585,0.068542,0.124145,0.137763,0.150393,0.181703,0.210372,0.211206,0.215599,0.216638],[0.431017,0.428847,0.410617,0.31511,0.242283,0.245069,0.253101,0.334094,0.475661,0.477184,0.47832,0.474641],[0.216515,0.21205,0.187105,0.101449,0.147765,0.161747,0.176532,0.211184,0.226013,0.22693,0.23025,0.230481],[0.206852,0.201004,0.174122,0.0690398,0.116365,0.130817,0.140491,0.163643,0.191527,0.19353,0.198483,0.198485],[0.439421,0.4378,0.429745,0.350384,0.25539,0.251844,0.258193,0.332161,0.448755,0.450026,0.451987,0.448469],[0.216576,0.211387,0.182979,0.069403,0.119749,0.135241,0.145731,0.171518,0.201323,0.203489,0.208391,0.208082],[0.202137,0.199453,0.17573,0.0675746,0.119435,0.135543,0.146288,0.176532,0.199597,0.200503,0.205591,0.206407],[0.23195,0.230579,0.203993,0.0678893,0.130152,0.14981,0.166398,0.21362,0.246362,0.248902,0.254012,0.253877],[0.2336,0.230209,0.204854,0.073876,0.143819,0.160557,0.173575,0.211139,0.241236,0.242289,0.24762,0.248072],[0.207714,0.204475,0.180985,0.0684617,0.120043,0.131211,0.141962,0.173783,0.19932,0.200753,0.205575,0.206385],[0.219146,0.215141,0.189889,0.0685911,0.12717,0.142394,0.154298,0.183225,0.21364,0.214807,0.220837,0.22162],[0.27479,0.269143,0.247677,0.191626,0.147612,0.157836,0.16029,0.208877,0.281006,0.28269,0.285798,0.285707],[0.352722,0.352163,0.324489,0.220687,0.157546,0.167177,0.173324,0.306198,0.48998,0.493005,0.496087,0.493703],[0.251637,0.249207,0.218852,0.0963125,0.164805,0.179539,0.190831,0.248537,0.293611,0.29589,0.301531,0.301407],[0.24359,0.240303,0.210603,0.0680202,0.132061,0.153298,0.16971,0.22533,0.26411,0.266463,0.272663,0.272302],[0.50885,0.512102,0.493781,0.414032,0.360491,0.339128,0.33181,0.296469,0.58398,0.583597,0.584417,0.585347],[0.360669,0.358175,0.335947,0.239229,0.239105,0.24344,0.238234,0.219037,0.43519,0.438548,0.44356,0.442028],[0.215263,0.210723,0.185688,0.0687338,0.12162,0.136069,0.145778,0.172227,0.203148,0.205271,0.210463,0.210998],[0.485088,0.481711,0.478773,0.456452,0.456134,0.424785,0.423195,0.387098,0.314597,0.31849,0.322673,0.318581]],"swing":0.145401,"spread":0.0446355,"classes":null,"range":[0.0,36.0],"rug":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0,2.0,2.0,2.0,3.0,3.0,4.0,5.0,6.0,36.0],"direction":1.0,"beyond_change":[0.132697,0.00541675]},{"feature":"months_since_incident","kind":"numeric","grid":[-99.0,-49.5,-14.85,0.0,2.0,5.0,10.0,24.66,99.0,113.85,148.5,198.0],"beyond":[true,true,true,false,false,false,false,false,false,true,true,true],"pd":[0.250917,0.247624,0.216451,0.248231,0.212972,0.203258,0.166228,0.158918,0.130956,0.182917,0.205583,0.217449],"lo":null,"hi":null,"ice":[[0.173784,0.174115,0.145865,0.190178,0.163347,0.155789,0.125753,0.0994818,0.0676416,0.123598,0.130645,0.141955],[0.216543,0.215293,0.176745,0.249623,0.223441,0.216118,0.163148,0.102702,0.0704794,0.13223,0.152083,0.167362],[0.300746,0.302198,0.264258,0.324548,0.251906,0.182101,0.168433,0.207659,0.190991,0.214802,0.238296,0.250018],[0.199968,0.198623,0.163227,0.219853,0.196669,0.188667,0.147556,0.0976089,0.0697888,0.126026,0.146558,0.159673],[0.202738,0.201265,0.170301,0.206574,0.180355,0.168686,0.126521,0.0987568,0.0684591,0.132778,0.149655,0.164648],[0.200159,0.198107,0.169623,0.209212,0.183714,0.1667,0.129058,0.102822,0.0681469,0.134928,0.150813,0.16419],[0.219124,0.21588,0.181162,0.232611,0.200543,0.186974,0.132571,0.10193,0.0687239,0.140357,0.159715,0.175287],[0.23388,0.231958,0.195178,0.262948,0.229022,0.21963,0.161949,0.103546,0.0724428,0.148592,0.168352,0.180628],[0.232742,0.228526,0.192494,0.25758,0.219788,0.207524,0.16302,0.106583,0.0680062,0.147113,0.16812,0.180288],[0.368245,0.364105,0.338036,0.309534,0.263223,0.295725,0.280626,0.308039,0.296573,0.310197,0.331546,0.342564],[0.286183,0.284768,0.242461,0.311581,0.258191,0.213582,0.140056,0.118986,0.069358,0.182084,0.216889,0.224342],[0.199193,0.19898,0.167286,0.19635,0.165531,0.159731,0.112132,0.0992305,0.068542,0.12764,0.143698,0.158437],[0.333218,0.321409,0.294765,0.242283,0.19815,0.248709,0.234501,0.281826,0.276523,0.285464,0.318224,0.328231],[0.183194,0.18204,0.149227,0.208587,0.182803,0.173361,0.137905,0.0986224,0.0689121,0.119526,0.131983,0.146368],[0.189202,0.186874,0.152657,0.208131,0.179813,0.171837,0.137099,0.0972032,0.0690398,0.118762,0.134033,0.14944],[0.354346,0.337748,0.32016,0.251844,0.207718,0.277086,0.252911,0.305915,0.308445,0.317438,0.349244,0.359606],[0.194668,0.192514,0.156411,0.208184,0.18116,0.169963,0.133454,0.0964403,0.069403,0.1217,0.138114,0.154133],[0.189254,0.185797,0.161202,0.205641,0.176923,0.164303,0.130389,0.109229,0.0675746,0.131267,0.146491,0.159031],[0.218055,0.215565,0.184759,0.234679,0.19919,0.176582,0.134234,0.111571,0.0678893,0.14023,0.166124,0.178888],[0.225892,0.226249,0.186017,0.235172,0.205878,0.190462,0.13163,0.0971421,0.073876,0.131698,0.159886,0.174561],[0.184434,0.183977,0.151767,0.195335,0.16593,0.153527,0.117374,0.0971768,0.0684617,0.11655,0.131025,0.145398],[0.214221,0.21162,0.176809,0.229769,0.201064,0.19566,0.147119,0.100595,0.0685911,0.1338,0.155627,0.17056],[0.286472,0.280757,0.255958,0.268734,0.22064,0.178523,0.163323,0.20548,0.19236,0.220776,0.246952,0.26032],[0.306373,0.300602,0.267274,0.298043,0.239912,0.168185,0.150603,0.240666,0.186744,0.232594,0.278825,0.281918],[0.224298,0.21997,0.18838,0.241656,0.206983,0.183783,0.138182,0.117347,0.0684601,0.151353,0.171728,0.183197],[0.216832,0.216006,0.175474,0.224509,0.196,0.178358,0.124806,0.0990626,0.0680202,0.131924,0.155799,0.17102],[0.419257,0.41751,0.406575,0.339128,0.302318,0.360089,0.343434,0.392771,0.365105,0.394427,0.440132,0.437607],[0.346083,0.339437,0.310493,0.307605,0.273815,0.225149,0.204152,0.26645,0.273786,0.2999,0.33052,0.333653],[0.19687,0.195306,0.159593,0.211373,0.18462,0.171256,0.131111,0.0961523,0.0687338,0.116335,0.135228,0.150789],[0.411531,0.401532,0.389366,0.365679,0.330506,0.349684,0.323791,0.406539,0.387602,0.403418,0.421199,0.429354]],"swing":0.117275,"spread":0.0336725,"classes":null,"range":[0.0,99.0],"rug":[0.0,0.0,1.0,1.0,2.0,3.0,4.0,5.0,6.0,8.0,9.0,11.0,14.0,18.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0,99.0],"direction":-1.0,"beyond_change":[0.00268546,0.0864929]},{"feature":"inc_3m","kind":"numeric","grid":[0.0,1.0,2.0,3.0,4.0,5.0,7.0,8.0],"beyond":[false,false,false,false,false,false,false,false],"pd":[0.125686,0.207804,0.239611,0.250407,0.251569,0.2495,0.257583,0.259687],"lo":null,"hi":null,"ice":[[0.0676416,0.132318,0.152373,0.157389,0.1576,0.156204,0.159642,0.160564],[0.0704794,0.168395,0.184731,0.188467,0.18784,0.187039,0.189923,0.191235],[0.211423,0.272792,0.368723,0.383051,0.383007,0.380854,0.383054,0.38073],[0.0697888,0.162689,0.185349,0.187364,0.187116,0.186655,0.189612,0.190155],[0.0684591,0.168344,0.189677,0.194194,0.194451,0.193077,0.196204,0.197187],[0.0681469,0.167367,0.191031,0.195177,0.195496,0.193938,0.197017,0.197793],[0.0914635,0.203462,0.231971,0.238761,0.240141,0.237681,0.242573,0.243188],[0.0942298,0.224705,0.245684,0.253075,0.25383,0.251554,0.255592,0.257164],[0.0680062,0.178275,0.207676,0.212321,0.214151,0.213552,0.218069,0.219043],[0.271764,0.275921,0.269558,0.274901,0.276804,0.274886,0.286789,0.292873],[0.069358,0.236836,0.295016,0.301951,0.305703,0.306914,0.312403,0.312476],[0.068542,0.157906,0.181351,0.189169,0.189827,0.187859,0.19158,0.192565],[0.251409,0.242283,0.314428,0.353079,0.356588,0.350023,0.381289,0.388709],[0.101449,0.185261,0.201589,0.205982,0.207094,0.205337,0.208822,0.209514],[0.0690398,0.147245,0.168682,0.173884,0.173599,0.17278,0.176287,0.177872],[0.259351,0.251844,0.310885,0.368618,0.373562,0.366551,0.404275,0.412493],[0.069403,0.158485,0.18059,0.184508,0.18465,0.184229,0.187663,0.189214],[0.0675746,0.144826,0.162244,0.169759,0.170259,0.167553,0.170885,0.172164],[0.0678893,0.162996,0.193287,0.202423,0.203884,0.202505,0.20731,0.20918],[0.073876,0.188644,0.211082,0.214119,0.21424,0.213773,0.21649,0.217064],[0.0684617,0.147916,0.17027,0.177376,0.177277,0.175885,0.179916,0.181542],[0.0685911,0.164283,0.184413,0.191693,0.192144,0.189881,0.193928,0.195396],[0.16029,0.232085,0.275346,0.284919,0.286052,0.283364,0.287921,0.288195],[0.157546,0.290351,0.345449,0.35315,0.354368,0.352081,0.357816,0.357269],[0.0963125,0.203772,0.228449,0.236957,0.238429,0.23615,0.242197,0.24312],[0.0680202,0.170987,0.204789,0.212843,0.213872,0.21342,0.219181,0.221183],[0.340694,0.339128,0.381546,0.405279,0.40937,0.40462,0.435496,0.448603],[0.215016,0.332834,0.404283,0.423262,0.423789,0.421093,0.427149,0.426219],[0.0687338,0.15649,0.178771,0.183654,0.183824,0.183006,0.186546,0.187907],[0.347631,0.365679,0.369088,0.394874,0.39811,0.39252,0.421857,0.429979]],"swing":0.134,"spread":0.0179294,"classes":null,"range":[0.0,8.0],"rug":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0,1.0,8.0],"direction":1.0,"beyond_change":[0.0,0.0]},{"feature":"country","kind":"categorical","grid":["VN","MX","US","IN","DE","(missing)","(unseen)"],"beyond":[false,false,false,false,false,true,true],"pd":[0.124677,0.122621,0.128798,0.124601,0.123783,0.130991,0.130991],"lo":null,"hi":null,"ice":[[0.0682366,0.0676416,0.0683515,0.0677325,0.0678074,0.0724923,0.0724923],[0.0685459,0.06823,0.0704794,0.0689756,0.0688375,0.0761116,0.0761116],[0.18595,0.186181,0.211423,0.191078,0.188149,0.197791,0.197791],[0.0694425,0.0690418,0.0706575,0.0697888,0.0699977,0.0761419,0.0761419],[0.0693137,0.0683794,0.0692449,0.0684591,0.0684066,0.0748529,0.0748529],[0.0690163,0.0679178,0.0689543,0.0681469,0.0680201,0.0740928,0.0740928],[0.0910338,0.0912578,0.0944299,0.0911937,0.0914635,0.0977221,0.0977221],[0.0900475,0.0905817,0.0942298,0.0907715,0.0905763,0.095761,0.095761],[0.0680062,0.0671225,0.068784,0.0678493,0.068212,0.0761493,0.0761493],[0.272131,0.275921,0.286954,0.279863,0.274563,0.275823,0.275823],[0.069358,0.0683823,0.069525,0.0689029,0.0696062,0.0782186,0.0782186],[0.0692063,0.068542,0.070313,0.0688535,0.068147,0.0735679,0.0735679],[0.241817,0.236052,0.25205,0.240027,0.242283,0.258501,0.258501],[0.104306,0.0990262,0.104927,0.100067,0.101449,0.112688,0.112688],[0.0685749,0.0681837,0.0697335,0.0687668,0.0690398,0.0742689,0.0742689],[0.245479,0.238963,0.251844,0.245704,0.242462,0.255928,0.255928],[0.0691143,0.0687199,0.0702637,0.0692964,0.069403,0.0752611,0.0752611],[0.067648,0.0672212,0.0678799,0.0672192,0.0675746,0.0740059,0.0740059],[0.0682256,0.0678893,0.0686293,0.0678929,0.0686629,0.0795307,0.0795307],[0.0719738,0.0718629,0.0756132,0.073876,0.0713471,0.079322,0.079322],[0.0686181,0.0684617,0.0693519,0.0686379,0.0682456,0.0731262,0.0731262],[0.0683456,0.067643,0.0697832,0.0685911,0.0683612,0.0750287,0.0750287],[0.159487,0.156478,0.168145,0.16029,0.161174,0.167779,0.167779],[0.157546,0.150905,0.172306,0.15784,0.158791,0.165757,0.165757],[0.0971606,0.0927282,0.0961349,0.0938011,0.0963125,0.10397,0.10397],[0.0681493,0.0677896,0.0687489,0.0680202,0.0684181,0.0736323,0.0736323],[0.339128,0.345973,0.35415,0.347387,0.343017,0.357186,0.357186],[0.215016,0.217528,0.22413,0.221149,0.217787,0.222974,0.222974],[0.068914,0.0687338,0.0712228,0.0696494,0.0691018,0.0744688,0.0744688],[0.370526,0.335262,0.365679,0.348204,0.336275,0.337564,0.337564]],"swing":0.00617737,"spread":0.00375528,"classes":null,"counts":[1188,1125,1044,1044,999,0,0]}]}
+</script>
+<script type="application/json" id="data-calibration">
+  {"kind":"binary","positive":"1","bins":[{"p":0.0491406,"observed":0.0765432,"lo":0.0544453,"hi":0.106599,"n":405},{"p":0.0608087,"observed":0.0814815,"lo":0.0586053,"hi":0.112223,"n":405},{"p":0.0651661,"observed":0.0592593,"lo":0.0401418,"hi":0.0866594,"n":405},{"p":0.0682577,"observed":0.0691358,"lo":0.0482625,"hi":0.0981062,"n":405},{"p":0.071304,"observed":0.0419753,"lo":0.0263698,"hi":0.0661883,"n":405},{"p":0.0753623,"observed":0.0716049,"lo":0.0503153,"hi":0.100945,"n":405},{"p":0.0877237,"observed":0.0864198,"lo":0.0627931,"hi":0.117819,"n":405},{"p":0.12754,"observed":0.150617,"lo":0.119074,"hi":0.188726,"n":405},{"p":0.186294,"observed":0.224691,"lo":0.186737,"hi":0.267819,"n":405},{"p":0.313816,"observed":0.335802,"lo":0.29154,"hi":0.383151,"n":405}],"ece":0.0172711,"slope":1.02195,"intercept":0.13987,"base_rate":0.119753,"mean_p":0.110541,"n":4050,"hist":{"0":[236,2401,316,259,150,82,63,34,18,4,1,1,0,0,0,0,0,0,0,0],"1":[25,171,59,71,54,37,31,13,8,2,2,4,2,1,2,2,1,0,0,0]}}
+</script>
+<script type="application/json" id="data-segments">
+  {"metric":"log loss","overall":0.336464,"min_n":40,"segments":[{"feature":"inc_12m","level":"1.00 to 17.0","n":489,"error":0.627969,"ratio":1.86638,"rate":0.325153,"mean_p":0.273595},{"feature":"severity_12m","level":"2.00 to 36.0","n":659,"error":0.586398,"ratio":1.74283,"rate":0.285281,"mean_p":0.24223},{"feature":"months_since_incident","level":"-0.00100 to 6.00","n":846,"error":0.563833,"ratio":1.67576,"rate":0.267139,"mean_p":0.238451},{"feature":"spend_change","level":"-0.503 to -0.0481","n":810,"error":0.380034,"ratio":1.12949,"rate":0.149383,"mean_p":0.133932},{"feature":"tenure","level":"21.0 to 28.0","n":802,"error":0.370857,"ratio":1.10222,"rate":0.133416,"mean_p":0.120403},{"feature":"tier","level":"C","n":904,"error":0.359693,"ratio":1.06904,"rate":0.137168,"mean_p":0.118126},{"feature":"country","level":"US","n":785,"error":0.356801,"ratio":1.06044,"rate":0.133758,"mean_p":0.107977},{"feature":"country","level":"VN","n":891,"error":0.350433,"ratio":1.04152,"rate":0.133558,"mean_p":0.120153},{"feature":"spend_change","level":"0.0435 to 0.248","n":810,"error":0.344296,"ratio":1.02328,"rate":0.120988,"mean_p":0.111751},{"feature":"tenure","level":"18.0 to 21.0","n":680,"error":0.338491,"ratio":1.00602,"rate":0.114706,"mean_p":0.116137},{"feature":"country","level":"IN","n":781,"error":0.338065,"ratio":1.00476,"rate":0.116517,"mean_p":0.102212},{"feature":"inc_3m","level":"-0.00100 to 8.00","n":4050,"error":0.336464,"ratio":1.0,"rate":0.119753,"mean_p":0.110541},{"feature":"tier","level":"B","n":2066,"error":0.333515,"ratio":0.991236,"rate":0.121007,"mean_p":0.119325},{"feature":"spend_change","level":"-0.0147 to 0.0118","n":810,"error":0.331063,"ratio":0.983948,"rate":0.112346,"mean_p":0.0988437},{"feature":"country","level":"DE","n":748,"error":0.329701,"ratio":0.979899,"rate":0.112299,"mean_p":0.11782},{"feature":"tenure","level":"12.0 to 15.0","n":765,"error":0.328302,"ratio":0.975741,"rate":0.11634,"mean_p":0.106097},{"feature":"tenure","level":"5.00 to 12.0","n":919,"error":0.324789,"ratio":0.965301,"rate":0.116431,"mean_p":0.103124},{"feature":"tenure","level":"15.0 to 18.0","n":884,"error":0.322903,"ratio":0.959696,"rate":0.117647,"mean_p":0.108847},{"feature":"tier","level":"A","n":1080,"error":0.322662,"ratio":0.958979,"rate":0.102778,"mean_p":0.0873911},{"feature":"spend_change","level":"0.0118 to 0.0435","n":810,"error":0.317217,"ratio":0.942796,"rate":0.106173,"mean_p":0.101079},{"feature":"spend_change","level":"-0.0481 to -0.0147","n":810,"error":0.30971,"ratio":0.920485,"rate":0.109877,"mean_p":0.1071},{"feature":"country","level":"MX","n":845,"error":0.307349,"ratio":0.913467,"rate":0.101775,"mean_p":0.104044},{"feature":"inc_12m","level":"-0.00100 to 1.00","n":3561,"error":0.296434,"ratio":0.881028,"rate":0.0915473,"mean_p":0.0881508},{"feature":"severity_12m","level":"-0.00100 to 2.00","n":3391,"error":0.287892,"ratio":0.855641,"rate":0.0875848,"mean_p":0.0849492},{"feature":"months_since_incident","level":"6.00 to 99.0","n":3204,"error":0.276428,"ratio":0.821569,"rate":0.0808365,"mean_p":0.0767674}]}
+</script>
+<script type="application/json" id="data-residuals">
+  {"kind":"classification","points":{"p":[0.0491788,0.0757808,0.0734319,0.0499352,0.0533229,0.0670014,0.0507703,0.0543417,0.308911,0.183379,0.0646231,0.0542534,0.154643,0.0481589,0.147499,0.0773109,0.0464692,0.181119,0.0555992,0.04795,0.0620923,0.0538206,0.213136,0.372736,0.074164,0.0488532,0.143574,0.0726076,0.352427,0.129969,0.0721554,0.0685018,0.19742,0.24632,0.0650677,0.0495331,0.0748244,0.0566794,0.0467215,0.293145,0.047519,0.0485664,0.0753575,0.0549901,0.0500152,0.1168,0.0495689,0.0791883,0.0849482,0.0468981,0.26323,0.117136,0.0738084,0.0545136,0.0775075,0.0536089,0.0753837,0.0480562,0.0465606,0.403233,0.0485483,0.080244,0.120064,0.169241,0.0748248,0.0486264,0.0512125,0.0498303,0.0467476,0.0440642,0.101824,0.0688525,0.0775158,0.102847,0.0759587,0.0917889,0.0748805,0.072127,0.189488,0.0685357,0.0475926,0.0481378,0.172498,0.0671002,0.0499393,0.0817602,0.047448,0.055894,0.0570375,0.0781939,0.0730304,0.0551074,0.0879887,0.209418,0.0500022,0.054001,0.050291,0.0675451,0.251501,0.185106,0.0474588,0.0477487,0.0748505,0.0732093,0.0590467,0.176067,0.0740903,0.0743498,0.0773602,0.0474067,0.0732998,0.0740996,0.168976,0.049636,0.15492,0.210911,0.319238,0.0495228,0.084167,0.0456113,0.082273,0.0519079,0.100894,0.308263,0.0556182,0.175379,0.047696,0.047672,0.0938444,0.151088,0.0654271,0.0481456,0.0726518,0.0511414,0.0644645,0.071747,0.0697248,0.0791441,0.0791337,0.201028,0.0717507,0.0749905,0.130875,0.0534328,0.0551131,0.0483545,0.194672,0.0478374,0.129813,0.0494952,0.0476512,0.0702868,0.0452226,0.0928728,0.308761,0.21572,0.295836,0.134991,0.203116,0.0740177,0.0466761,0.0478109,0.121805,0.0730402,0.0660025,0.0464783,0.0874529,0.0684631,0.048713,0.0498316,0.0481881,0.0410392,0.0474574,0.100035,0.0763875,0.0696514,0.0693914,0.076668,0.377043,0.0757049,0.0793854,0.0830582,0.0744488,0.0724028,0.0514644,0.0534514,0.0468009,0.0476568,0.0550925,0.0875411,0.0526254,0.0490365,0.0769248,0.0780652,0.170433,0.0786523,0.201831,0.0783112,0.0750672,0.0721427,0.0699994,0.0543889,0.075388,0.0457363,0.067698,0.0685964,0.0685771,0.0844125,0.0490623,0.0466495,0.045153,0.0556713,0.0560248,0.0718235,0.0803738,0.0717605,0.0533833,0.146311,0.0744228,0.0669412,0.0694308,0.0703132,0.047651,0.0529849,0.0460762,0.0741671,0.0750906,0.0581355,0.048916,0.0704039,0.0477793,0.0516409,0.0512695,0.0746084,0.0567745,0.0471444,0.0689644,0.0585787,0.0458491,0.0462237,0.230559,0.0558064,0.0453344,0.06844,0.0697299,0.330186,0.11677,0.18387,0.112364,0.0510026,0.0503982,0.0701913,0.395478,0.148531,0.0523279,0.0799349,0.0724312,0.376577,0.0932467,0.203587,0.136627,0.0519776,0.188443,0.0725241,0.0695965,0.0639005,0.0714395,0.274103,0.0526505,0.190531,0.0522312,0.0535277,0.0740457,0.0529345,0.0525111,0.0902419,0.125006,0.109714,0.23512,0.121438,0.0485956,0.308329,0.0545049,0.0720443,0.121179,0.064535,0.304398,0.0853113,0.0651514,0.0480912,0.113048,0.0913127,0.0474297,0.0795355,0.241716,0.073322,0.0728812,0.0964952,0.0797481,0.103436,0.102234,0.0765645,0.0733956,0.157727,0.215608,0.0881319,0.0760366,0.0688599,0.0529221,0.102195,0.0464575,0.353191,0.0470908,0.13532,0.0675998,0.0672438,0.0501049,0.0811629,0.190228,0.0520161,0.0480924,0.0460866,0.0462265,0.0606579,0.0488664,0.13809,0.164479,0.048417,0.0711698,0.417219,0.161924,0.215003,0.0861193,0.0658117,0.1552,0.215844,0.0777259,0.0528891,0.0954269,0.0694925,0.0669673,0.174398,0.133818,0.0545074,0.0960331,0.0478455,0.228972,0.0660362,0.0754086,0.0743625,0.14037,0.0676152,0.179895,0.0768255,0.0746724,0.0550256,0.0735559,0.127536,0.0537198,0.17999,0.0742922,0.046413,0.21628,0.0485742,0.0911875,0.0691436,0.079797,0.340933,0.189572,0.0988401,0.0514821,0.0521643,0.0473912,0.130071,0.0480454,0.0480253,0.086323,0.074842,0.0430409,0.0672386,0.097738,0.0698857,0.0475675,0.169997,0.18099,0.134624,0.104955,0.0755118,0.0533022,0.0702863,0.0485432,0.205517,0.0772415,0.0749562,0.0481643,0.0529143,0.0522478,0.094296,0.0561979,0.0497298,0.0951143,0.0784,0.0512455,0.0477928,0.0782411,0.34851,0.0705718,0.238687,0.0613647,0.0746834,0.0736418,0.0664287,0.0974355,0.188585,0.0726507,0.072442,0.0491828,0.0680716,0.0491519,0.0694949,0.0584678,0.0770808,0.053604,0.0687689,0.0621314,0.357234,0.0723596,0.0696274,0.113346,0.0526053,0.0539799,0.0581148,0.0464941,0.0594387,0.178341,0.0780865,0.0699452,0.0551427,0.0730654,0.0550831,0.0471802,0.0723964,0.074468,0.0509166,0.0679221,0.11125,0.2442,0.0776097,0.0596343,0.0491347,0.0497297,0.120672,0.0579666,0.246895,0.0491556,0.0550514,0.0468323,0.070011,0.221063,0.05206,0.0917277,0.260188,0.0559968,0.136279,0.066362,0.052608,0.0494973,0.0828579,0.0667848,0.0579204,0.100796,0.117947,0.0527273,0.0474749,0.377702,0.17621,0.0522128,0.0463148,0.365792,0.0998681,0.0685867,0.0687529,0.0637816,0.0715385,0.138087,0.0586564,0.0474388,0.363872,0.227466,0.0519741,0.075517,0.235731,0.0734761,0.115696,0.0489939,0.178496,0.0502801,0.136371,0.0802324,0.0543883,0.076723,0.0747622,0.0445866,0.0758281,0.140309,0.103741,0.0651968,0.0624533,0.0656846,0.0627143,0.0725727,0.141419,0.0750892,0.222252,0.0737263,0.132364,0.0718004,0.164509,0.0646535,0.398902,0.0713249,0.0645193,0.108525,0.0659127,0.0758413,0.171527,0.148033,0.0657702,0.0629165,0.0719483,0.0614713,0.323601,0.0659374,0.0620224,0.062805,0.0704706,0.098812,0.0708576,0.0623274,0.610127,0.0614993,0.0631427,0.0620556,0.0670995,0.0692982,0.0717591,0.243827,0.0739914,0.12173,0.0649168,0.0657214,0.13506,0.0763477,0.0612767,0.216815,0.073584,0.30198,0.120817,0.0931214,0.0660551,0.17531,0.0752666,0.0643559,0.0714111,0.0795754,0.168381,0.0759561,0.0689045,0.167382,0.0642823,0.302469,0.120127,0.0644694,0.0639478,0.198003,0.0617647,0.147561,0.264749,0.0725852,0.196143,0.0698923,0.104979,0.0720262,0.342778,0.0663273,0.0631073,0.0721213,0.098911,0.123312,0.0676101,0.0631511,0.094503,0.0633163,0.178241,0.0723196,0.0655913,0.338829,0.179144,0.071233,0.342265,0.115654,0.0643641,0.0717739,0.0852825,0.0770782,0.217036,0.0637903,0.18988,0.286075,0.0727913,0.0823104,0.0617091,0.151341,0.235708,0.123095,0.204407,0.0690375,0.0729845,0.0713821,0.0624582,0.073751,0.0710888,0.0711233,0.135273,0.0631571,0.0620793,0.0626321,0.0621635,0.074982,0.0721368,0.0702582,0.0738159,0.0666097,0.0701336,0.0715609,0.0663979,0.0934823,0.0628224,0.0695516,0.0662419,0.344887,0.145044,0.061102,0.0780546,0.0621094,0.065985,0.0664132,0.0712502,0.0632213,0.177659,0.0788788,0.0703079,0.0662797,0.0653083,0.0626204,0.0632507,0.0682354,0.0689422,0.0622307,0.0933052,0.070606,0.0680679,0.0674139,0.0756274,0.0727364,0.0607039,0.0875568,0.0699834,0.0662191,0.0628084,0.0643217,0.0654332,0.0705736,0.072443,0.0680042,0.12693,0.0758664,0.0626969,0.0711787,0.0623609,0.0678909,0.0743019,0.0925716,0.0930668,0.0796815,0.142008,0.0769764,0.187805,0.0646962,0.0662479,0.276148,0.0718978,0.0638485,0.0615212,0.0782004,0.0695542,0.0638992,0.0623662,0.2743,0.0615456,0.757701,0.196717,0.0623262,0.0619795,0.219534,0.177635,0.0704319,0.171442,0.0715284,0.0652117,0.0700722,0.0659927,0.0687044,0.0900738,0.0651586,0.409104,0.0710085,0.072236,0.103507,0.0767322,0.151994,0.070245,0.0819903,0.145317,0.0724609,0.0775222,0.0643896,0.0710906,0.205071,0.345072,0.0652501,0.110495,0.100689,0.0652995,0.0622238,0.0730045,0.232505,0.076036,0.0997097,0.330768,0.0650693,0.063463,0.0706069,0.0655668,0.113449,0.0652701,0.0727601,0.0650035,0.0735647,0.0630271,0.111195,0.0653165,0.0672923,0.21224,0.149059,0.244477,0.0831042,0.0787829,0.0671907,0.33979,0.317009,0.154987,0.0710042,0.0745269,0.0774583,0.0659557,0.0638851,0.073047,0.0704267,0.239692,0.195258,0.134027,0.0629532,0.0636125,0.0627265,0.0689503,0.154347,0.219688,0.0723545,0.250065,0.0654715,0.257845,0.0626773,0.0614043,0.0700252,0.225178,0.0751999,0.115889,0.0961593,0.0665854,0.0606673,0.284516,0.23892,0.0735375,0.066851,0.07115,0.257578,0.295565,0.0700794,0.0633638,0.170384,0.19938,0.220681,0.075148,0.0643273,0.0656455,0.256728,0.0628161,0.124695,0.141829,0.0652595,0.225545,0.089567,0.0740645,0.0726702,0.32152,0.0665261,0.0627668,0.0710595,0.0909993,0.0700435,0.0628508,0.072143,0.406042,0.0733216,0.143043,0.0845636,0.065796,0.0723275,0.248295,0.0632231,0.127592,0.0653494,0.14714,0.0886236,0.070554,0.0629993,0.256619,0.0634861,0.0632705,0.248488,0.065964,0.0620734,0.123629,0.217256,0.0708059,0.0705325,0.144422,0.0726989,0.0729432,0.0716456,0.0632432,0.0688575,0.063383,0.0725699,0.0747477,0.178363,0.107408,0.109165,0.0716923,0.0959871,0.0809863,0.0830593,0.0694752,0.0730067,0.0627191,0.0764985,0.0660154,0.0713655,0.0718142,0.137686,0.148884,0.0724608,0.0640637,0.0663594,0.0694642,0.0673256,0.0761191,0.229948,0.0753752,0.0757597,0.0621924,0.0661859,0.0752775,0.0712922,0.0654201,0.0635518,0.0981512,0.0711771,0.0633614,0.0733366,0.070552,0.0626549,0.0768981,0.0935048,0.220909,0.184061,0.0856389,0.104606,0.0691701,0.0686876,0.0689048,0.103897,0.0639201,0.0664105,0.0723841,0.0741144,0.107766,0.122736,0.0743227,0.0632383,0.071655,0.0661008,0.0663849,0.0623305,0.167404,0.0705014,0.0747972,0.301068,0.196715,0.0661278,0.0736031,0.0653704,0.065031,0.179027,0.0658597,0.0625083,0.0705487,0.0749593,0.063709,0.0728198,0.0631341,0.064842,0.372359,0.359653,0.0659977,0.0943331,0.128237,0.0628504,0.0623669,0.0724132,0.323506,0.0654184,0.137991,0.221919,0.152314,0.0709291,0.161542,0.0653278,0.164448,0.197192,0.0670768,0.0660515,0.105091,0.0699256,0.307208,0.24525,0.0883116,0.0984547,0.226919,0.237928,0.0768603,0.0624943,0.0638991,0.0711716,0.0708447,0.0633943,0.0782203,0.0650415,0.151274,0.072697,0.0707065,0.258174,0.192165,0.198145,0.293018,0.0643718,0.188584,0.0648311,0.0730189,0.129227,0.100914,0.113424,0.0674326,0.199402,0.0950713,0.224786,0.0677785,0.0747953,0.141209,0.0645657,0.0702985,0.223897,0.257437,0.137022,0.0763432,0.12431,0.0794347,0.071173,0.0711807,0.179447,0.0620555,0.0639681,0.42041,0.198225,0.0687123,0.0874182,0.0712409,0.0623825,0.218003,0.0656024,0.168707,0.0727358,0.0797658,0.115142,0.0770612,0.0724847,0.203229,0.218062,0.30342,0.181722,0.0684077,0.142202,0.204886,0.0624145,0.130922,0.421976,0.210863,0.0655231,0.0740352,0.0856909,0.163263,0.068739,0.0578389,0.0653661,0.0885604,0.0647646,0.140037,0.0629268,0.0634144,0.339528,0.0697055,0.100301,0.141495,0.0627658,0.15122,0.0665855,0.0960173,0.0587019,0.108568,0.187943,0.0714909,0.0682063,0.0665932,0.0665135,0.0875897,0.355998,0.0760601,0.0664627,0.10149,0.070602,0.310624,0.216002,0.112998,0.0675848,0.0639529,0.0650548,0.0650149,0.066043,0.131422,0.0684787,0.0581081,0.0627372,0.222312,0.0722095,0.073574,0.0630498,0.19756,0.0678562,0.203527,0.069568,0.137946,0.067225,0.136111,0.0686281,0.0716282,0.0637081,0.067585,0.275075,0.0642865,0.0783352,0.0667467,0.16698,0.0674442,0.0709068,0.0682978,0.152255,0.0700134,0.0656419,0.200061,0.0584433,0.0596005,0.0799723,0.0666657,0.0638532,0.0741536,0.0892462,0.0678958,0.0688647,0.0659751,0.0694968,0.0786963,0.447559,0.130499,0.063827,0.0643102,0.0588804,0.0630803,0.0716947,0.367871,0.202932,0.0655725,0.185294,0.0638661,0.0795953,0.0671307,0.158093,0.0776572,0.0643173,0.0849086,0.069889,0.212982,0.0678097,0.0912674,0.0642518,0.065535,0.0618812,0.0702987,0.0652696,0.0664532,0.086342,0.072125,0.0934097,0.0630197,0.0638652,0.159662,0.172673,0.187694,0.0686366,0.0921134,0.151312,0.0735635,0.0634633,0.0690049,0.306669,0.0619215,0.312527,0.15547,0.0673343,0.0889368,0.0733901,0.0722535,0.0721278,0.185048,0.0791983,0.190603,0.0582638,0.0657463,0.0615922,0.0716479,0.067419,0.169006,0.0613673,0.0717271,0.175232,0.0708356,0.173911,0.0729658,0.093049,0.066224,0.0646923,0.266939,0.0634478,0.0621196,0.0661678,0.0661124,0.0718083,0.0627227,0.0643277,0.0922612,0.0939378,0.212423,0.105646,0.0738033,0.0902175,0.0863095,0.0712934,0.143642,0.329922,0.0750492,0.0720504,0.0718231,0.0673439,0.13796,0.0676265,0.136632,0.0581811,0.0628483,0.111204,0.135444,0.430107,0.0676194,0.371752,0.0708606,0.0647952,0.408156,0.228666,0.0887296,0.0723084,0.346161,0.0666418,0.191998,0.0663545,0.143905,0.192129,0.0655159,0.0843946,0.0718092,0.276903,0.0679396,0.0677234,0.0690385,0.18206,0.173297,0.0575459,0.270243,0.0714113,0.0834899,0.0686312,0.0685197,0.071,0.156081,0.0701828,0.322842,0.197039,0.0661593,0.1484,0.197519,0.0690773,0.0879649,0.162558,0.0645234,0.0946829,0.0761194,0.246461,0.194872,0.105122,0.140745,0.0662405,0.0678867,0.134526,0.0891813,0.104437,0.0699405,0.0685497,0.0680158,0.0826879,0.0655713,0.374213,0.0793881,0.256138,0.115529,0.0721089,0.0669507,0.0701932,0.0721039,0.324866,0.0655157,0.088722,0.068017,0.0687974,0.0596899,0.118333,0.066467,0.0581223,0.0686641,0.0719121,0.0692981,0.0673696,0.0694819,0.0738263,0.123207,0.0681857,0.122178,0.0674549,0.0695689,0.100599,0.377326,0.0630159,0.159142,0.0657446,0.0739303,0.0673659,0.0827314,0.0633948,0.0811036,0.312639,0.159157,0.26008,0.0687704,0.124068,0.0799703,0.068386,0.0675275,0.0587049,0.136389,0.0672133,0.0845464,0.0625708,0.0744263,0.307488,0.179897,0.0668142,0.0742388,0.0655595,0.0671718,0.0689285,0.330285,0.0647715,0.0682512,0.0617433,0.0665795,0.0684008,0.0594805,0.0685434,0.0733637,0.184156,0.172633,0.0779917,0.159374,0.0741864,0.0757959,0.0656821,0.0711679,0.0797487,0.279524,0.175699,0.206525,0.0644506,0.0662991,0.25218,0.066517,0.0797728,0.0623691,0.0696778,0.0744911,0.0655796,0.0642648,0.0833061,0.0660979,0.0616636,0.165413,0.0618098,0.062885,0.244674,0.0932535,0.22936,0.187288,0.0678083,0.0650775,0.20377,0.0715397,0.0945385,0.277288,0.0718982,0.217026,0.0634978,0.363421,0.0777703,0.159138,0.0652691,0.0678756,0.0673647,0.110263,0.0733722,0.0697569,0.202978,0.0752701,0.0974076,0.17792,0.0634942,0.0589163,0.0707425,0.069608,0.214737,0.0630769,0.33405,0.160585,0.071693,0.361791,0.284925,0.0660092,0.0808693,0.211652,0.0664943,0.0840735,0.0635739,0.0907483,0.0892005,0.0695452,0.149127,0.0822244,0.0667488,0.0767096,0.232033,0.0740831,0.0706979,0.16182,0.0644367,0.181163,0.285524,0.0687308,0.0845599,0.0664336,0.353445,0.105451,0.0828835,0.0650791,0.165452,0.153207,0.0674553,0.0687811,0.169726,0.0675156,0.227084,0.0682114,0.136769,0.123193,0.0621082,0.168336,0.168315,0.0641738,0.287208,0.0802651,0.300309,0.0711834,0.0972473,0.0950237,0.0698763,0.0939162,0.351435,0.135741,0.0705375,0.0662035,0.287987,0.142829,0.088127,0.0582033,0.180822,0.192134,0.0631772,0.0914777,0.787287,0.0753935,0.249717,0.0656501,0.0948843,0.138746,0.326355,0.209772,0.0683638,0.0894695,0.0573357,0.0883321,0.0585252,0.076358,0.257341,0.345578,0.251095,0.302601,0.0745965,0.591747,0.100931,0.0773978,0.159747,0.0801101,0.0787341,0.0964312,0.270132,0.334715,0.104976,0.0720449,0.0797356,0.0730737,0.243507,0.0697767,0.122608,0.0839225,0.0661243,0.0708371],"y":["1","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","1","0","0","0","0","0","0","1","0","0","0","0","1","0","0","0","0","1","1","0","0","1","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","1","1","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","0","0","0","0","0","0","0","1","0","1","0","0","0","0","1","1","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","1","0","0","0","0","0","1","1","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","1","0","1","0","0","0","0","0","0","0","1","1","0","1","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","1","1","1","0","0","0","0","0","0","0","1","0","0","1","0","0","0","1","0","1","1","0","0","1","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","1","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","1","0","0","1","0","0","0","1","0","1","0","0","0","0","1","0","0","0","0","0","0","0","0","1","0","1","1","0","0","1","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","1","0","0","0","1","0","0","0","0","1","0","0","1","0","0","1","0","0","0","0","0","0","0","0","0","0","1","1","0","1","0","1","0","0","0","0","0","0","1","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","1","0","1","0","0","0","0","0","0","0","0","0","0","0","1","1","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","1","1","0","0","0","1","0","1","0","0","1","0","0","0","0","0","0","0","0","0","1","1","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","1","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","1","0","0","0","1","0","0","0","0","0","0","0","0","1","0","0","0","0","0","1","0","0","0","0","0","0","0","1","0","0","0","0","1","0","0","0","0","0","1","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","1","1","0","0","0","0","0","1","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","1","0","1","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","1","1","0","0","0","0","0","1","0","0","0","0","0","1","0","0","0","1","1","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","1","0","1","0","0","0","0","0","1","1","0","0","0","0","0","0","0","1","0","0","1","0","1","1","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","1","0","1","0","0","0","0","1","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","1","0","0","0","0","0","0","0","1","0","0","1","0","0","0","0","0","0","0","1","0","1","0","0","0","0","0","1","0","0","0","1","0","0","1","0","0","0","0","0","0","0","0","0","0","1","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","0","0","0","0","0","0","1","0","0","0","0","0","0","1","0","0","1","0","0","1","0","0","0","0","0","1","0","0","0","1","0","1","0","0","0","0","1","0","1","0","0","0","1","0","0","0","0","0","0","0","0","0","0","0","0","0","0"]}}
+</script>
+<script type="application/json" id="data-shift">
+  {"n_query":600,"rows_any_outside":0.0,"adversarial_auc":0.880557,"context_duplicates":0.012037,"features":[{"feature":"tenure","stype":"numerical","missing_ctx":0.0,"missing_query":0.0,"outside":0.0,"beyond_clip":0.0,"max_z":2.16858,"ctx_range":[1.0,28.0],"query_range":[21.0,28.0],"constant_ctx":false,"varies_query":true,"auc":0.950036,"shift":0.900072},{"feature":"inc_3m","stype":"numerical","missing_ctx":0.0,"missing_query":0.0,"outside":0.0,"beyond_clip":0.03,"max_z":8.45547,"ctx_range":[0.0,8.0],"query_range":[0.0,4.0],"constant_ctx":false,"varies_query":true,"auc":0.514176,"shift":0.0283525},{"feature":"inc_12m","stype":"numerical","missing_ctx":0.0,"missing_query":0.0,"outside":0.0,"beyond_clip":0.0166667,"max_z":13.7919,"ctx_range":[0.0,17.0],"query_range":[0.0,15.0],"constant_ctx":false,"varies_query":true,"auc":0.528212,"shift":0.0564235},{"feature":"severity_12m","stype":"numerical","missing_ctx":0.0,"missing_query":0.0,"outside":0.0,"beyond_clip":0.0166667,"max_z":13.857,"ctx_range":[0.0,36.0],"query_range":[0.0,31.0],"constant_ctx":false,"varies_query":true,"auc":0.529417,"shift":0.0588349},{"feature":"months_since_incident","stype":"numerical","missing_ctx":0.0,"missing_query":0.0,"outside":0.0,"beyond_clip":0.0,"max_z":1.53021,"ctx_range":[0.0,99.0],"query_range":[0.0,99.0],"constant_ctx":false,"varies_query":true,"auc":0.438367,"shift":0.123266},{"feature":"spend_change","stype":"numerical","missing_ctx":0.0,"missing_query":0.0,"outside":0.0,"beyond_clip":0.00333333,"max_z":6.0732,"ctx_range":[-0.502123,0.247804],"query_range":[-0.341085,0.173689],"constant_ctx":false,"varies_query":true,"auc":0.50064,"shift":0.00127901},{"feature":"tier","stype":"categorical","missing_ctx":0.0,"missing_query":0.0,"unseen":0.0,"unseen_levels":[],"constant_ctx":false},{"feature":"country","stype":"categorical","missing_ctx":0.0,"missing_query":0.0,"unseen":0.0,"unseen_levels":[],"constant_ctx":false}]}
+</script>
+<script type="application/json" id="data-query">
+  {"n":600,"class_shares":{"0":0.991667,"1":0.00833333},"p_hist":[0,384,37,71,35,35,23,8,1,1,1,1,0,0,0,3,0,0,0,0],"test":{"log_loss":0.364948,"brier":0.107984,"accuracy":0.865,"auroc":0.694255,"base_rate":0.133333,"mean_p":0.128144,"ece":0.0411118},"test_n":600}
+</script>
+<script type="application/json" id="data-processing">
+  {"members":1,"final_columns":[["months_since_incident","inc_3m","inc_12m","tenure","spend_change","tier","severity_12m","country"]],"transform":["identity"],"signs":[{"tenure":1,"inc_3m":-1,"inc_12m":-1,"severity_12m":-1,"months_since_incident":-1,"spend_change":1}],"dropped":[],"count_columns":[],"categories":{"tier":{"levels":3,"first":["A","B","C"]},"country":{"levels":5,"first":["DE","IN","MX","US","VN"]}},"clip":{"tenure":{"mean":14.445,"sd":6.25063,"lo":-10.5575,"hi":39.4475},"inc_3m":{"mean":0.137593,"sd":0.456795,"lo":-1.68959,"hi":1.96477},"inc_12m":{"mean":0.466852,"sd":1.05375,"lo":-3.74814,"hi":4.68184},"severity_12m":{"mean":0.915741,"sd":2.17105,"lo":-7.76846,"hi":9.59994},"months_since_incident":{"mean":67.4143,"sd":44.0555,"lo":-108.808,"hi":243.636},"spend_change":{"mean":-0.00375364,"sd":0.0555452,"lo":-0.225934,"hi":0.218427}},"columns":[{"feature":"tenure","stype":"numerical","dtype":"float32","missing":0.0,"unique":28,"dropped":false,"count_column":false,"clip":{"mean":14.445,"sd":6.25063,"lo":-10.5575,"hi":39.4475},"extreme":0,"range":[1.0,28.0]},{"feature":"inc_3m","stype":"numerical","dtype":"float32","missing":0.0,"unique":8,"dropped":false,"count_column":false,"clip":{"mean":0.137593,"sd":0.456795,"lo":-1.68959,"hi":1.96477},"extreme":0,"range":[0.0,8.0],"few_values":true},{"feature":"inc_12m","stype":"numerical","dtype":"float32","missing":0.0,"unique":16,"dropped":false,"count_column":false,"clip":{"mean":0.466852,"sd":1.05375,"lo":-3.74814,"hi":4.68184},"extreme":0,"range":[0.0,17.0]},{"feature":"severity_12m","stype":"numerical","dtype":"float32","missing":0.0,"unique":26,"dropped":false,"count_column":false,"clip":{"mean":0.915741,"sd":2.17105,"lo":-7.76846,"hi":9.59994},"extreme":0,"range":[0.0,36.0]},{"feature":"months_since_incident","stype":"numerical","dtype":"float32","missing":0.0,"unique":28,"dropped":false,"count_column":false,"clip":{"mean":67.4143,"sd":44.0555,"lo":-108.808,"hi":243.636},"extreme":0,"range":[0.0,99.0]},{"feature":"spend_change","stype":"numerical","dtype":"float32","missing":0.0,"unique":5290,"dropped":false,"count_column":false,"clip":{"mean":-0.00375364,"sd":0.0555452,"lo":-0.225934,"hi":0.218427},"extreme":1,"range":[-0.502123,0.247804]},{"feature":"tier","stype":"categorical","dtype":"category","missing":0.0,"unique":3,"dropped":false,"count_column":false,"levels":3},{"feature":"country","stype":"categorical","dtype":"category","missing":0.0,"unique":5,"dropped":false,"count_column":false,"levels":5}],"n_rows":5400,"n_features":8,"select_cap":500,"processed_width":8}
+</script>
+<script type="application/json" id="data-stability">
+  {"rows":1350,"metric":"auroc","higher_better":true,"seeds":[{"seed":0,"score":0.656077}],"estimators":null,"refresh":null}
+</script>
+<script type="application/json" id="data-knobs">
+  {"family":"Kumo Tabular","rows":[{"setting":"Context rows","where":"the rows you pass as x_context, y_context","default":"all you have","evidence":"the largest effect: last 10, 25, 50 and all 84 quarters gave RMSE 0.0368, 0.0351, 0.0307 and 0.0281","claims":[{"id":"tab-context-more","status":"verified"}],"current":"5,400 rows","here":""},{"setting":"Pooling","where":"one context for every entity, entity as a categorical column","default":"pooled","evidence":"pooled 0.0281 against 0.0290 for one context per line","claims":[{"id":"tab-pooling","status":"verified"}],"current":"","here":""},{"setting":"Target","where":"the column you predict","default":"growth or ratio","evidence":"growth beat level on every seed","claims":[{"id":"tab-growth-not-level","status":"verified"}],"current":"label","here":""},{"setting":"Features","where":"your columns","default":"add the strong ones","evidence":"a near-oracle feature closed about 93 percent of the gap to the oracle","claims":[{"id":"tab-golden-feature","status":"refuted"}],"current":"8 columns","here":""},{"setting":"num_estimators","where":"fit, forward","default":"1 in tools/","evidence":"1, 2, 4, 8, 16 gave 0.0279, 0.0280, 0.0281, 0.0281, 0.0281 while time grew linearly","claims":[{"id":"tab-estimators","status":"mixed"},{"id":"cost-linear-estimators","status":"verified"}],"current":"1","here":"numeric transforms in use: identity"},{"setting":"size","where":"KumoTabular(size=)","default":"\"large\"","evidence":"picked with num_estimators on validation, it beat the default on test in 4 of 10 panels and lost in 4","claims":[{"id":"tune-validation-beats-default","status":"mixed"}],"current":"large","here":""},{"setting":"generator","where":"fit, forward","default":"always pass a seeded one","evidence":"fixes the class column order, which is not sorted","claims":[{"id":"api-class-order","status":"verified"},{"id":"api-seeded-order-unsorted","status":"verified"}],"current":"seed 0","here":""},{"setting":"Class balance","where":"the context rows","default":"natural","evidence":"duplicated positives cut AUROC from 0.763 to 0.661","claims":[{"id":"tab-duplicates-hurt","status":"verified"}],"current":"0 89%, 1 11%","here":""},{"setting":"device","where":"KumoTabular(device=)","default":"\"mps\" on Apple silicon","evidence":"same score as CPU, several times faster","claims":[{"id":"ops-mps","status":"verified"}],"current":"mps","here":""}]}
+</script>
+<script type="application/json" id="data-next">
+  [
+    {"level":"try","text":"Shuffling tenure, spend_change, inc_12m never hurt the score on any fold: try the model without them (one change at a time, on validation folds).","claim":null},
+    {"level":"act","text":"spend_change hold values more than 10 robust SDs from the median. With one estimator only the identity transform runs, so a few extreme values can dominate: clip or log them, or use num_estimators=4 (which adds the power, robust and rank transforms).","claim":null},
+    {"level":"check","text":"inc_3m has 10 or fewer distinct numbers and was read as numerical: if they are codes, declare them categorical (overrides={...: 'categorical'}).","claim":null}
+  ]
+</script>
+<script type="application/json" id="data-profile">
+  {"kind":"kumo-report-profile","version":1,"family":"tabular","task":"classification","target":"label","features":["tenure","inc_3m","inc_12m","severity_12m","months_since_incident","spend_change","tier","country"],"feature_ref":{"tenure":{"edges":[6.0,9.0,11.0,13.0,14.0,16.0,18.0,20.0,23.0],"ref":[0.0872222,0.101481,0.0924074,0.111111,0.055,0.111111,0.111111,0.10037,0.120185,0.11],"min":1.0,"max":28.0,"mean":14.445,"sd":6.25062,"n":5400,"kind":"numeric","constant":false,"missing":0.0},"inc_3m":{"edges":[0.0,1.0],"ref":[0.0,0.891111,0.108889],"min":0.0,"max":8.0,"mean":0.137593,"sd":0.456794,"n":5400,"kind":"numeric","constant":false,"missing":0.0},"inc_12m":{"edges":[0.0,1.0,2.0],"ref":[0.0,0.722963,0.171296,0.105741],"min":0.0,"max":17.0,"mean":0.466852,"sd":1.05375,"n":5400,"kind":"numeric","constant":false,"missing":0.0},"severity_12m":{"edges":[0.0,2.0,3.0],"ref":[0.0,0.781667,0.0709259,0.147407],"min":0.0,"max":36.0,"mean":0.915741,"sd":2.17105,"n":5400,"kind":"numeric","constant":false,"missing":0.0},"months_since_incident":{"edges":[2.0,6.0,14.0,99.0],"ref":[0.0794444,0.106481,0.10963,0.0451852,0.659259],"min":0.0,"max":99.0,"mean":67.4143,"sd":44.0555,"n":5400,"kind":"numeric","constant":false,"missing":0.0},"spend_change":{"edges":[-0.0732533,-0.0466259,-0.027622,-0.0136417,-0.000564635,0.00946538,0.0239458,0.0403232,0.0638281],"ref":[0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1],"min":-0.502123,"max":0.247804,"mean":-0.00375364,"sd":0.0555442,"n":5400,"kind":"numeric","constant":false,"missing":0.0},"tier":{"levels":{"B":0.508333,"A":0.266667,"C":0.225},"other":1.11022e-16,"seen":["A","B","C"],"n":5400,"singletons":0,"kind":"categorical","constant":false,"missing":0.0},"country":{"levels":{"VN":0.22,"MX":0.208333,"US":0.193333,"IN":0.193333,"DE":0.185},"other":0.0,"seen":["DE","IN","MX","US","VN"],"n":5400,"singletons":0,"kind":"categorical","constant":false,"missing":0.0}},"n_ref":5400,"labels":["0","1"],"positive":"1","created":"2026-11-30T00:43:04+00:00","model":{"model":"KumoTabular","settings":{"size":"large","num_estimators":1,"seed":0,"device":"mps"},"context_sha":"6c1a514972e86070","versions":{"python":"3.13.12","sdm":"0.3.0","torch":"2.15.0","numpy":"2.5.5","pandas":"3.1.1","sklearn":"1.9.1","statsmodels":"0.15.0","structured-data-models":"0.3.0"}},"weights":{"repo":"nvidia/Kumo-Tabular","revision":"v1.0.1","file":"large/classifier.pt","revision_kind":"tag or branch (can move)","resolved_commit":"3c3e10bbdb590ace29e7026847f92db3c603096d","sha256":"cc21484316949641cc3d65a7bb6c36cdea854cc569435755ff23b850018ec613","bytes":854850034},"primary":"auroc","higher_better":true,"importance":["severity_12m","months_since_incident","inc_3m","country","tenure","spend_change","inc_12m","tier"],"prediction_ref":{"edges":[0.0543399,0.0634599,0.0664881,0.0699421,0.0726979,0.0791038,0.10003,0.154933,0.223048],"ref":[0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1],"min":0.0407764,"max":0.842259,"mean":0.110541,"sd":0.0834961,"n":4050,"what":"P(1)"},"performance_ref":{"metric":"auroc","overall":0.683865,"folds":[0.656077,0.692803,0.691165],"sd":0.0207468,"cover80":null},"noise":{"seed_row_sd":{},"refresh_row_change":null,"score_sd":null},"golden":{"rows":[{"tenure":6.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0113421,"tier":"B","country":"MX"},{"tenure":9.0,"inc_3m":1.0,"inc_12m":1.0,"severity_12m":1.0,"months_since_incident":1.0,"spend_change":-0.055484,"tier":"A","country":"IN"},{"tenure":2.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0,"tier":"B","country":"DE"},{"tenure":3.0,"inc_3m":0.0,"inc_12m":1.0,"severity_12m":1.0,"months_since_incident":3.0,"spend_change":0.00872114,"tier":"A","country":"DE"},{"tenure":5.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0138182,"tier":"B","country":"VN"},{"tenure":11.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.00191194,"tier":"A","country":"US"},{"tenure":6.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0974774,"tier":"B","country":"VN"},{"tenure":13.0,"inc_3m":1.0,"inc_12m":1.0,"severity_12m":1.0,"months_since_incident":2.0,"spend_change":-0.118971,"tier":"C","country":"MX"},{"tenure":3.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0330785,"tier":"B","country":"MX"},{"tenure":9.0,"inc_3m":1.0,"inc_12m":1.0,"severity_12m":3.0,"months_since_incident":2.0,"spend_change":0.00179523,"tier":"C","country":"VN"},{"tenure":8.0,"inc_3m":0.0,"inc_12m":2.0,"severity_12m":2.0,"months_since_incident":4.0,"spend_change":-0.0648548,"tier":"B","country":"US"},{"tenure":5.0,"inc_3m":1.0,"inc_12m":1.0,"severity_12m":2.0,"months_since_incident":1.0,"spend_change":0.0299726,"tier":"B","country":"VN"},{"tenure":9.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0184178,"tier":"A","country":"VN"},{"tenure":14.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0324887,"tier":"B","country":"DE"},{"tenure":11.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0406332,"tier":"C","country":"US"},{"tenure":13.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0195911,"tier":"B","country":"DE"},{"tenure":12.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":12.0,"spend_change":-0.0449646,"tier":"B","country":"VN"},{"tenure":14.0,"inc_3m":0.0,"inc_12m":1.0,"severity_12m":1.0,"months_since_incident":8.0,"spend_change":0.00702031,"tier":"A","country":"US"},{"tenure":14.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0481176,"tier":"A","country":"US"},{"tenure":16.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0273044,"tier":"A","country":"IN"},{"tenure":18.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.00255233,"tier":"C","country":"MX"},{"tenure":15.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.00083641,"tier":"C","country":"DE"},{"tenure":15.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0241806,"tier":"B","country":"DE"},{"tenure":15.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.00195088,"tier":"C","country":"MX"},{"tenure":18.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.024547,"tier":"B","country":"MX"},{"tenure":12.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0204681,"tier":"A","country":"US"},{"tenure":22.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0182824,"tier":"B","country":"DE"},{"tenure":13.0,"inc_3m":0.0,"inc_12m":1.0,"severity_12m":1.0,"months_since_incident":6.0,"spend_change":-0.036012,"tier":"C","country":"VN"},{"tenure":20.0,"inc_3m":1.0,"inc_12m":1.0,"severity_12m":2.0,"months_since_incident":2.0,"spend_change":-0.144888,"tier":"A","country":"VN"},{"tenure":16.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0689378,"tier":"B","country":"IN"},{"tenure":17.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.00322526,"tier":"C","country":"VN"},{"tenure":13.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.00507002,"tier":"A","country":"IN"},{"tenure":17.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0843879,"tier":"B","country":"VN"},{"tenure":24.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":13.0,"spend_change":0.0781526,"tier":"C","country":"US"},{"tenure":14.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0833581,"tier":"B","country":"MX"},{"tenure":20.0,"inc_3m":0.0,"inc_12m":1.0,"severity_12m":1.0,"months_since_incident":3.0,"spend_change":-0.0428867,"tier":"A","country":"MX"},{"tenure":14.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0162428,"tier":"B","country":"US"},{"tenure":13.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0317714,"tier":"B","country":"VN"},{"tenure":19.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":13.0,"spend_change":0.00850635,"tier":"C","country":"US"},{"tenure":19.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0627057,"tier":"B","country":"VN"},{"tenure":22.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.000212726,"tier":"A","country":"MX"},{"tenure":15.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0211458,"tier":"A","country":"IN"},{"tenure":24.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.00946758,"tier":"C","country":"VN"},{"tenure":23.0,"inc_3m":1.0,"inc_12m":2.0,"severity_12m":6.0,"months_since_incident":1.0,"spend_change":-0.130032,"tier":"B","country":"DE"},{"tenure":27.0,"inc_3m":1.0,"inc_12m":3.0,"severity_12m":8.0,"months_since_incident":2.0,"spend_change":-0.00560847,"tier":"B","country":"DE"},{"tenure":18.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":0.0137703,"tier":"B","country":"VN"},{"tenure":21.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0213571,"tier":"B","country":"IN"},{"tenure":22.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":99.0,"spend_change":-0.0639706,"tier":"C","country":"US"},{"tenure":23.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":17.0,"spend_change":-0.061596,"tier":"C","country":"US"},{"tenure":18.0,"inc_3m":0.0,"inc_12m":0.0,"severity_12m":0.0,"months_since_incident":17.0,"spend_change":0.00208865,"tier":"C","country":"MX"}],"outputs":[[0.9334,0.0666003],[0.832123,0.167877],[0.933377,0.0666231],[0.860353,0.139647],[0.932975,0.0670254],[0.932816,0.0671841],[0.933845,0.0661545],[0.831357,0.168643],[0.933656,0.0663437],[0.778227,0.221773],[0.749001,0.250999],[0.769484,0.230516],[0.933752,0.0662484],[0.932808,0.0671922],[0.931571,0.0684292],[0.932957,0.0670434],[0.906424,0.0935761],[0.870853,0.129147],[0.931627,0.0683732],[0.933042,0.0669579],[0.933204,0.0667964],[0.932282,0.0677176],[0.932586,0.0674135],[0.933643,0.0663572],[0.93304,0.0669601],[0.932447,0.0675526],[0.931815,0.0681847],[0.858316,0.141684],[0.818776,0.181224],[0.932622,0.0673779],[0.932455,0.0675451],[0.933376,0.0666236],[0.932098,0.0679021],[0.907647,0.0923533],[0.933109,0.0668905],[0.852421,0.147579],[0.931916,0.0680843],[0.932359,0.0676412],[0.908543,0.0914571],[0.932431,0.0675694],[0.932335,0.0676646],[0.933522,0.0664777],[0.930975,0.0690253],[0.75986,0.24014],[0.738889,0.261111],[0.932375,0.0676248],[0.932414,0.0675855],[0.928381,0.0716192],[0.910094,0.0899058],[0.912215,0.0877846]]}}
+</script>
+<script type="application/json" id="data-guards">
+  [
+    {"guard":"seeded","ok":true,"message":"classification call without a seeded torch.Generator: class column order and probabilities change between runs","claim":"api-class-order","overridden":null,"reason":null},
+    {"guard":"feature_range","ok":true,"message":"query rows outside the context range: . The model's response fades beyond the context (66 percent of a true effect 2 SD past the maximum, 31 percent at 4 SD), so these predictions and effects are understated: add context rows that cover them, or treat them as out of scope","claim":"tab-range-cap","overridden":null,"reason":null}
+  ]
+</script>
+<script type="application/json" id="data-provenance">
+  {"versions":{"python":"3.13.12","sdm":"0.3.0","torch":"2.15.0","numpy":"2.5.5","pandas":"3.1.1","sklearn":"1.9.1","statsmodels":"0.15.0","structured-data-models":"0.3.0"},"settings":{"size":"large","num_estimators":1,"seed":0,"device":"mps"},"seconds_fit":{"fit":1.491,"predict":0.039},"created":"2026-11-30T00:42:58+00:00","context_sha":"6c1a514972e86070","call":{"module":"tabular","fn":"fit"},"report_seconds":{"identity":0.29,"accuracy":5.3,"effects":0.32,"calibration":0.0,"segments":0.01,"residuals":0.0,"shift":0.76,"query":0.17,"processing":0.0,"curve":0.0,"stability":0.0,"knobs":0.0,"next":0.0,"profile":0.04},"budget":"quick","extra":{},"total_seconds":6.9}
+</script>
+<section id="headline" data-tab="understand">
+  <style>
+    #headline { margin: 0 0 30px; }
+    #headline .say { font: 19px/1.5 var(--serif); max-width: 68ch; margin: 0 0 22px; }
+    #headline .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 28px; }
+    #headline .k .v { font: 600 30px/1.1 var(--serif); }
+    #headline .k .l { font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+    #headline .k .n { font-size: 12.5px; color: var(--faint); }
+  </style>
+  <p class="say"></p>
+  <div class="kpis"></div>
+  <script>
+    (() => {
+      const d = DP.read('data-headline'); if (!d) return;
+      document.querySelector('#headline .say').textContent = d.text;
+      const box = document.querySelector('#headline .kpis');
+      (d.kpis || []).forEach(k => box.append(DP.h('div', { class: 'k' }, DP.h('div', { class: 'v', text: k.value }), DP.h('div', { class: 'l', text: k.label }), DP.h('div', { class: 'n', text: k.note || '' }))));
+    })();
+  </script>
+</section>
+<section id="cards">
+  <style>
+    #cards button { text-align: left; font: inherit; color: inherit; border: 0; background: var(--tint); border-radius: 12px; padding: 12px 14px 13px; cursor: pointer;
+      transition: background 160ms ease, transform 160ms ease; min-height: 104px; }
+    #cards button:hover { background: var(--tint-2); transform: translateY(-1px); }
+    #cards button[aria-expanded="true"] { background: var(--navy-tint); }
+    #cards .t { font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+    #cards .v { font: 600 18px/1.25 var(--serif); margin: 7px 0 4px; overflow-wrap: anywhere; }
+    #cards button[data-tone="bad"] .v { color: var(--orange); }
+    #cards button[data-tone="good"] .v { color: var(--navy); }
+    #cards .r { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+  </style>
+  <div class="row cardrow" data-tab="understand"></div>
+  <div class="row cardrow" data-tab="refine"></div>
+  <div class="row cardrow" data-tab="monitor"></div>
+  <script>
+    (() => {
+      const all = DP.read('data-cards') || {};
+      document.querySelectorAll('#cards .row').forEach(row => {
+        const tab = row.dataset.tab, list = all[tab] || [];
+        list.forEach(c => row.append(DP.h('button', { 'data-id': c.id, 'data-tone': c.tone, 'aria-expanded': 'false', 'aria-controls': 'd-' + c.id,
+          onclick: () => document.dispatchEvent(new CustomEvent('dp:open', { detail: { tab, id: row.querySelector(`[data-id="${c.id}"]`).getAttribute('aria-expanded') === 'true' ? null : c.id, scroll: true } })) },
+          DP.h('div', { class: 't', text: c.title }), DP.h('div', { class: 'v', text: c.value }), DP.h('div', { class: 'r', text: c.reading || '' }))));
+        if (!list.length) row.append(DP.para('Nothing to show on this tab.'));
+      });
+      document.addEventListener('dp:open', e => document.querySelectorAll(`#cards .row[data-tab="${e.detail.tab}"] button`).forEach(b => b.setAttribute('aria-expanded', String(b.dataset.id === e.detail.id))));
+      requestAnimationFrame(() => ['understand', 'refine', 'monitor'].forEach(tab => { const f = (all[tab] || [])[0]; if (f) document.dispatchEvent(new CustomEvent('dp:open', { detail: { tab, id: f.id } })); }));
+    })();
+  </script>
+</section>
+<section id="d-accuracy" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-accuracy'), DP.read('data-gaps'), (box, d) => {
+      const met = d.primary, hb = d.higher_better, names = Object.keys(d.overall), lab = met === 'log_loss' ? 'log loss' : met.toUpperCase();
+      DP.head(box, 'Accuracy on held-out rows', `Every score comes from refits on ${d.how}: an in-context model is never scored on rows it was shown. The baselines were fitted on the same folds. ${hb ? 'Higher' : 'Lower'} is better.`);
+      box.append(DP.rows({ labels: names, v: names.map(n => d.overall[n][met]), pts: names.map(n => d.folds.map(f => (f.models[n] || {})[met])),
+        clsf: i => names[i] === 'Kumo' ? 'dot' : 'dot-grey', bold: i => names[i] === 'Kumo', xl: `${lab}: all held-out rows (large dot) and each fold (small dots)`, zero: false, lw: 180 }));
+      if (d.paired.length) {
+        box.append(DP.h('h3', { text: 'Kumo against each baseline' }));
+        box.append(DP.table([{ key: 'baseline', label: 'Baseline' }, { key: 'diff', label: `Kumo − baseline (${lab})`, num: true, fmt: v => DP.sig(v) },
+          { key: 'lo', label: '95% interval', num: true, fmt: (v, r) => v == null ? '–' : `${DP.sig(r.lo)} to ${DP.sig(r.hi)}` },
+          { key: 'wins', label: 'Folds Kumo won', num: true, fmt: (v, r) => `${v} of ${r.folds}` }],
+          d.paired, {}));
+        box.append(DP.para(`Interval: paired bootstrap over ${d.unit} of the held-out predictions (300 resamples).`));
+      }
+      const keys = met === 'mae' ? ['mae', 'rmse', 'r2', 'crps', 'cover80', 'width80', 'bias'] : ['auroc', 'log_loss', 'brier', 'accuracy', 'ece', 'mean_p'];
+      const lbl = { mae: 'MAE', rmse: 'RMSE', r2: 'R²', crps: 'CRPS', cover80: '80% band', width80: 'band width', bias: 'bias', auroc: 'AUROC', log_loss: 'log loss', brier: 'Brier', accuracy: 'accuracy', ece: 'ECE', mean_p: 'mean P' };
+      box.append(DP.h('h3', { text: 'All measures' }));
+      box.append(DP.table([{ key: 'name', label: 'Model' }, ...keys.map(k => ({ key: k, label: lbl[k], num: true, fmt: v => k === 'cover80' ? DP.pct(v) : DP.sig(v) }))],
+        names.map(n => Object.assign({ name: n }, d.overall[n]))));
+      box.append(DP.para('The training distribution baseline predicts the training targets\' quantiles for every row, so its band coverage and CRPS are comparable. Gradient boosting runs with early stopping on 15% of the training rows when a fold has 200 rows or more.'));
+    }))();
+  </script>
+</section>
+<section id="d-importance" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-importance'), DP.read('data-gaps'), (box, d) => {
+      const f = d.features, met = d.metric === 'log_loss' ? 'log loss' : d.metric.toUpperCase();
+      DP.head(box, 'What the model relies on', `How much worse the held-out ${met} gets when one column is shuffled (${d.rows_per_fold.toLocaleString()} rows in each of ${d.folds} folds). Bars are the mean, the line spans the folds; orange where shuffling helped.`);
+      box.append(DP.rows({ labels: f.map(r => r.feature), v: f.map(r => r.mean), lo: f.map(r => r.min), hi: f.map(r => r.max), bars: true,
+        clsf: i => f[i].mean < 0 ? 'bar-orange' : (f[i].min > 0 ? 'bar' : 'bar-grey'), xl: `rise in ${met}`, lw: 170 }));
+      const weak = f.filter(r => r.min <= 0 && r.max >= 0).map(r => r.feature);
+      if (weak.length) box.append(DP.para(`Grey bars cross zero on some fold: ${weak.join(', ')}. Their effect is not distinguishable from shuffling noise here.`));
+      box.append(DP.para('Shuffling breaks a column\'s link to the target and to the other columns, so two correlated columns can each look unimportant while together they matter.'));
+    }))();
+  </script>
+</section>
+<section id="d-effects" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-effects'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'How the prediction moves', `${d.target} as one feature sweeps its range, the others held at each row's values: the average (navy) and one line per row (grey), on ${d.rows}. Shaded: beyond the context's range, where the model squashes inputs.`);
+      const grid = DP.h('div', { class: 'grid3' }); box.append(grid);
+      d.features.forEach(e => {
+        const cell = DP.h('div'); grid.append(cell);
+        const dir = e.direction > 0 ? '↑' : e.direction < 0 ? '↓' : '';
+        cell.append(DP.h('div', { class: 'small' }, DP.h('strong', { text: e.feature + ' ', class: e.direction < 0 ? 'tone-bad' : 'tone-good' }), `${dir} swing ${DP.sig(e.swing)}` + (e.spread != null ? ` · row spread ${DP.sig(e.spread)}` : '')));
+        if (e.kind === 'numeric') {
+          const xs = e.grid, L = [{ type: 'shade', from: xs[0], to: e.range[0] }, { type: 'shade', from: e.range[1], to: xs[xs.length - 1] }];
+          if (e.lo) L.push({ type: 'area', x: xs, lo: e.lo, hi: e.hi, cls: 'band' });
+          L.push({ type: 'lines', x: xs, ys: e.ice }, { type: 'line', x: xs, y: e.pd }, { type: 'rug', x: e.rug });
+          cell.append(DP.chart({ w: 360, h: 220, m: { t: 12, l: 46, b: 30, r: 8 }, layers: L, nx: 4, ny: 4 }));
+          const bc = e.beyond_change; if (bc && e.swing) { const flat = Math.max(Math.abs(bc[0]), Math.abs(bc[1])) < 0.15 * e.swing;
+            cell.append(DP.para(flat ? 'Flat beyond the context range: the model does not extrapolate this feature.' : `Beyond the range the average still moves by ${DP.sig(bc[0])} (low side) and ${DP.sig(bc[1])} (high side).`, 'small')); }
+        } else {
+          const xs = e.grid.map((_, i) => i), L = [{ type: 'shade', from: xs.length - 2.5, to: xs.length - 0.5 }];
+          e.ice.forEach(row => L.push({ type: 'dots', x: xs, y: row, r: 1.6, cls: 'dot-light' }));
+          L.push({ type: 'dots', x: xs, y: e.pd, r: 4, cls: 'dot' });
+          cell.append(DP.chart({ w: 360, h: 220, m: { t: 12, l: 46, b: 44, r: 8 }, layers: L, xd: [-0.6, xs.length - 0.4], xticks: xs, xfmt: i => String(e.grid[i]).slice(0, 10), ny: 4 }));
+          const miss = e.pd[e.pd.length - 2], uns = e.pd[e.pd.length - 1];
+          cell.append(DP.para(Math.abs(miss - uns) < 1e-9 * Math.max(1, Math.abs(miss)) ? 'An unseen category scores exactly like a missing value.' : `Missing ${DP.sig(miss)}, unseen ${DP.sig(uns)}.`, 'small'));
+        }
+      });
+    }))();
+  </script>
+</section>
+<section id="d-calibration" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-calibration'), DP.read('data-gaps'), (box, d) => {
+      const g = DP.h('div', { class: 'grid2' });
+      if (d.kind === 'regression') {
+        DP.head(box, 'Are the bands honest?', `Share of ${d.n.toLocaleString()} held-out targets inside each central band, against the share the band promises; and where each target falls among its own 999 quantiles (flat bars mean calibrated).`);
+        box.append(g);
+        const c = d.curve;
+        g.append(DP.chart({ w: 380, h: 340, layers: [{ type: 'diag' }, { type: 'whisk', x: c.map(r => r.nominal), lo: c.map(r => r.lo), hi: c.map(r => r.hi) }, { type: 'dots', x: c.map(r => r.nominal), y: c.map(r => r.observed), r: 3.6, tip: i => `${DP.pct(c[i].nominal)} band: ${DP.pct(c[i].observed, 1)}` }],
+          xd: [0, 1], yd: [0, 1], xl: 'promised', yl: 'held', xfmt: v => DP.pct(v), yfmt: v => DP.pct(v) }));
+        const w = 1 / d.pit.length;
+        g.append(DP.chart({ w: 440, h: 340, layers: [{ type: 'vbars', x0: d.pit.map((_, i) => i * w), x1: d.pit.map((_, i) => (i + 1) * w), y: d.pit, cls: 'bar-grey' }, { type: 'rule', at: w, label: 'flat' }],
+          xd: [0, 1], yzero: true, xl: 'position among the quantiles (PIT)', yl: 'share of rows', yfmt: v => DP.pct(v) }));
+        box.append(DP.para(`PIT distance from flat (KS): ${DP.sig(d.ks)}. Below q05: ${DP.pct(d.tails.below_q050, 1)}, above q95: ${DP.pct(d.tails.above_q950, 1)} (5% each when calibrated).`));
+        box.append(DP.h('h3', { text: 'Coverage by band width' }));
+        const bw = d.by_width;
+        box.append(DP.chart({ w: 720, h: 200, layers: [{ type: 'rule', at: 0.8, label: '80%' }, { type: 'line', x: bw.map(r => r.width), y: bw.map(r => r.cover80), cls: 'grey' }, { type: 'dots', x: bw.map(r => r.width), y: bw.map(r => r.cover80) }],
+          yd: [Math.min(0.5, ...bw.map(r => r.cover80)) - 0.05, 1], xl: 'mean 80% band width (tenths of the rows by width)', yl: 'held', yfmt: v => DP.pct(v) }));
+      } else {
+        DP.head(box, d.kind === 'binary' ? `Do the probabilities of ${d.positive} mean what they say?` : 'Does confidence match accuracy?',
+          d.kind === 'binary' ? `Held-out rows in ten equal groups by predicted probability: the observed rate against the average prediction, with 95% intervals.` : 'Held-out rows in ten groups by top-class probability: accuracy against confidence.');
+        box.append(g);
+        const b = d.bins;
+        g.append(DP.chart({ w: 380, h: 340, layers: [{ type: 'diag' }, ...(b[0].lo != null ? [{ type: 'whisk', x: b.map(r => r.p), lo: b.map(r => r.lo), hi: b.map(r => r.hi) }] : []), { type: 'dots', x: b.map(r => r.p), y: b.map(r => r.observed), r: 3.6, tip: i => `${b[i].n} rows: predicted ${DP.sig(b[i].p)}, observed ${DP.sig(b[i].observed)}` }],
+          xd: [0, 1], yd: [0, 1], xl: 'predicted', yl: 'observed' }));
+        if (d.hist) { const labs = Object.keys(d.hist), w = 1 / 20, L = [];
+          labs.forEach((lab, j) => { const tot = d.hist[lab].reduce((a, b2) => a + b2, 0) || 1; L.push({ type: 'line', x: d.hist[lab].map((_, i) => (i + 0.5) * w), y: d.hist[lab].map(v => v / tot), cls: lab === d.positive ? 'navy' : 'grey' }); });
+          g.append(DP.chart({ w: 440, h: 340, layers: L, xd: [0, 1], yzero: true, xl: `P(${d.positive}) on held-out rows`, yl: 'share of each class', yfmt: v => DP.pct(v) }));
+          box.append(DP.para(`Navy: rows that were ${d.positive}; grey: the rest. ECE ${DP.sig(d.ece)}; calibration slope ${DP.sig(d.slope)} and intercept ${DP.sig(d.intercept)} (1 and 0 when calibrated); mean P ${DP.sig(d.mean_p)} against a rate of ${DP.sig(d.base_rate)}.`)); }
+        else box.append(DP.para(`ECE ${DP.sig(d.ece)}.`));
+      }
+    }))();
+  </script>
+</section>
+<section id="d-segments" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-segments'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Where the model is weak', `Held-out ${d.metric} by category level and by fifths of each numeric feature, as a ratio to the overall ${DP.sig(d.overall)}. Groups with fewer than ${d.min_n} rows are left out.`);
+      const reg = d.segments.length && d.segments[0].bias !== undefined;
+      const cols = [{ key: 'feature', label: 'Feature' }, { key: 'level', label: 'Level' }, { key: 'n', label: 'Rows', num: true },
+        { key: 'error', label: d.metric, num: true, fmt: v => DP.sig(v) }, { key: 'ratio', label: 'Ratio', num: true, fmt: v => DP.sig(v, 2) + '×', cls: v => v > 1.5 ? 'hot' : v < 0.75 ? 'cool' : null }];
+      if (reg) cols.push({ key: 'bias', label: 'Bias (y − median)', num: true, fmt: v => DP.sig(v), cls: (v, r) => Math.abs(v) > 0.5 * r.error ? (v > 0 ? 'cool' : 'hot') : null }, { key: 'cover80', label: '80% band', num: true, fmt: v => DP.pct(v) });
+      else if (d.segments.length && d.segments[0].rate != null) cols.push({ key: 'rate', label: 'Rate', num: true, fmt: v => DP.sig(v) }, { key: 'mean_p', label: 'Mean P', num: true, fmt: v => DP.sig(v) });
+      const wrap = DP.h('div'); box.append(wrap);
+      const show = k => { wrap.replaceChildren(DP.table(cols, d.segments.slice(0, k))); };
+      show(12);
+      if (d.segments.length > 12) { const b = DP.h('button', { class: 'more', text: `Show all ${d.segments.length} groups`, onclick: () => { show(d.segments.length); b.remove(); } }); box.append(b); }
+      if (reg) box.append(DP.para('Bias in navy: the model predicts too low there; orange: too high.'));
+    }))();
+  </script>
+</section>
+<section id="d-residuals" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-residuals'), DP.read('data-gaps'), (box, d) => {
+      if (d.kind === 'regression') {
+        DP.head(box, 'Observed against predicted', 'Held-out rows: each target against its predicted median, and the average residual in ten groups by prediction (navy above zero: predicted too low; orange: too high).');
+        const g = DP.h('div', { class: 'grid2' }); box.append(g);
+        const p = d.points;
+        g.append(DP.chart({ w: 380, h: 360, layers: [{ type: 'diag' }, { type: 'dots', x: p.pred, y: p.obs, r: 1.8, cls: 'dot-grey' }], xl: 'predicted median', yl: 'observed', xd: DP.ext([p.pred, p.obs]), yd: DP.ext([p.pred, p.obs]) }));
+        const b = d.bins, w = (b.length > 1 ? (b[b.length - 1].pred - b[0].pred) / b.length : 1) * 0.35;
+        g.append(DP.chart({ w: 440, h: 360, layers: [{ type: 'rule', at: 0 }, { type: 'vbars', x0: b.map(r => r.pred - w), x1: b.map(r => r.pred + w), y: b.map(r => r.bias), clsf: i => b[i].bias >= 0 ? 'bar' : 'bar-orange' }],
+          yzero: true, xl: 'predicted median (group mean)', yl: 'mean residual' }));
+      } else {
+        DP.head(box, 'Predicted probability by outcome', 'Held-out rows: the predicted probability for each outcome class.');
+        const labs = [...new Set(d.points.y)], L = [];
+        labs.forEach((lab, j) => { const xs = d.points.p.filter((_, i) => d.points.y[i] === lab); L.push({ type: 'dots', x: xs, y: xs.map((_, i) => j + ((i * 0.6180339887) % 1 - 0.5) * 0.5), r: 1.6, cls: j ? 'dot' : 'dot-grey' }); });
+        box.append(DP.chart({ w: 720, h: 80 + 60 * labs.length, layers: L, xd: [0, 1], yd: [-0.7, labs.length - 0.3], ny: labs.length, yfmt: v => labs[Math.round(v)] || '', xl: 'predicted probability' }));
+      }
+    }))();
+  </script>
+</section>
+<section id="d-shift" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-shift'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Query rows against the context', `Where the ${d.n_query.toLocaleString()} query rows sit relative to what the model was shown. Values beyond the context are squashed (standardised, then log-compressed past about 4 SD), unseen categories score like missing ones, and a column that was constant in the context is dropped, so predictions for these rows flatten at the edge.`);
+      box.append(DP.h('dl', { class: 'kv' }, DP.h('dt', { text: 'rows with any feature outside' }), DP.h('dd', { text: DP.pct(d.rows_any_outside, 1), class: d.rows_any_outside > 0.05 ? 'tone-bad' : null }),
+        DP.h('dt', { text: 'context vs query separability' }), DP.h('dd', { text: d.adversarial_auc == null ? '–' : `AUROC ${DP.sig(d.adversarial_auc)} (0.5: the query looks like the context)` }),
+        DP.h('dt', { text: 'duplicate context rows' }), DP.h('dd', { text: DP.pct(d.context_duplicates, 1) })));
+      box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'stype', label: 'Type' },
+        { key: 'outside', label: 'Outside context range', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.05 ? 'hot' : null },
+        { key: 'beyond_clip', label: 'Beyond 4 SD', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.01 ? 'hot' : null },
+        { key: 'max_z', label: 'Max |z|', num: true, fmt: v => DP.sig(v, 2) },
+        { key: 'unseen', label: 'Unseen categories', num: true, fmt: (v, r) => v == null ? '–' : DP.pct(v, 1) + (r.unseen_levels && r.unseen_levels.length ? ' (' + r.unseen_levels.slice(0, 3).join(', ') + ')' : ''), cls: v => v > 0.01 ? 'hot' : null },
+        { key: 'missing_query', label: 'Missing: context → query', num: true, fmt: (v, r) => `${DP.pct(r.missing_ctx, 1)} → ${DP.pct(v, 1)}` },
+        { key: 'constant_ctx', label: 'Note', fmt: (v, r) => v && r.varies_query ? 'constant in context: ignored' : (r.shift != null && r.shift > 0.3 ? 'distribution moved' : '') }], d.features));
+    }))();
+  </script>
+</section>
+<section id="d-query" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-query'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'The query rows', `${d.n.toLocaleString()} rows predicted by the fitted model.`);
+      if (d.median_hist) { const [cnt, edges] = d.median_hist;
+        box.append(DP.chart({ w: 720, h: 220, layers: [{ type: 'vbars', x0: edges.slice(0, -1), x1: edges.slice(1), y: cnt, cls: 'bar-grey' }, { type: 'rule', axis: 'x', at: d.target_range[0], label: 'context min' }, { type: 'rule', axis: 'x', at: d.target_range[1], label: 'context max' }], yzero: true, xl: 'predicted median', yl: 'rows' }));
+        box.append(DP.para(`Median 80% band width ${DP.sig(d.width80.median)} (90th percentile ${DP.sig(d.width80.p90)}). ${DP.pct(d.median_at_edge, 1)} of the medians sit at the edge of the context's target range, where a growth or ratio target may serve better.`)); }
+      if (d.class_shares) box.append(DP.table([{ key: 'k', label: 'Predicted class' }, { key: 'v', label: 'Share of rows', num: true, fmt: v => DP.pct(v, 1) }], Object.entries(d.class_shares).map(([k, v]) => ({ k, v }))));
+      if (d.test) { box.append(DP.h('h3', { text: `Scored against the ${d.test_n.toLocaleString()} known targets` }));
+        box.append(DP.table(Object.keys(d.test).map(k => ({ key: k, label: k.replace('_', ' '), num: true, fmt: v => k.startsWith('cover') || k === 'outside_target_range' ? DP.pct(v, 1) : DP.sig(v) })), [d.test]));
+        box.append(DP.para('Compare with the held-out scores under Accuracy: a test score far outside the fold range means the query rows differ from the context.')); }
+    }))();
+  </script>
+</section>
+<section id="d-backtest" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-backtest'), DP.read('data-gaps'), (box, d) => {
+      const names = Object.keys(d.summary), o = d.origins;
+      DP.head(box, 'Backtest from rolling origins', `The model refitted on the history before each of ${o.length} origins and forecast ${d.horizon} steps; MASE scales the error by the in-sample ${d.season > 1 ? 'seasonal (' + d.season + ')' : 'one-step'} naive error. Below 1 beats that naive forecast.` + (d.covariates ? ` Covariates used their ${d.covariates}.` : ''));
+      box.append(DP.rows({ labels: names, v: names.map(n => d.summary[n].mase), pts: names.map(n => d.summary[n].per_origin), clsf: i => names[i] === 'model' ? 'dot' : 'dot-grey', bold: i => names[i] === 'model', xl: 'MASE: mean (large) and each origin (small)', rules: [{ at: 1 }], lw: 170 }));
+      if (d.paired.length) box.append(DP.table([{ key: 'baseline', label: 'Against' }, { key: 'diff', label: 'MASE difference (model − baseline)', num: true, fmt: v => DP.sig(v) }, { key: 'se', label: 'SE', num: true, fmt: v => DP.sig(v) }, { key: 'wins', label: 'Origins won', num: true, fmt: (v, r) => `${v} of ${r.origins}` }], d.paired));
+      box.append(DP.h('h3', { text: 'Error by step ahead' }));
+      const steps = d.summary[names[0]].by_step.map((_, i) => i + 1), L = names.map(n => ({ type: 'line', x: steps, y: d.summary[n].by_step, cls: n === 'model' ? 'navy' : 'grey', dash: n !== 'model' }));
+      box.append(DP.chart({ w: 720, h: 220, layers: L, yzero: true, xl: 'step ahead', yl: 'scaled absolute error' }));
+      box.append(DP.para('Navy: the model; dashed grey: ' + names.filter(n => n !== 'model').join(', ') + '.'));
+      box.append(DP.h('h3', { text: 'Each origin' }));
+      const g = DP.h('div', { class: 'grid3' }); box.append(g);
+      o.forEach(r => { const xs = r.actual.map((_, i) => i + 1), L2 = [];
+        if (r.bands && r.bands['10']) L2.push({ type: 'area', x: xs, lo: r.bands['10'], hi: r.bands['90'] });
+        Object.entries(r.pred).forEach(([n, p]) => L2.push({ type: 'line', x: xs, y: p, cls: n === 'model' ? 'navy' : 'grey', dash: n !== 'model' }));
+        L2.push({ type: 'dots', x: xs, y: r.actual, r: 2.4, cls: 'dot-orange' });
+        g.append(DP.chart({ w: 340, h: 190, m: { t: 22, l: 44, b: 26, r: 8 }, layers: L2, title: `origin ${String(r.x).slice(0, 10)} · MASE ${DP.sig(r.mase.model)}`, nx: 4, ny: 4 })); });
+      box.append(DP.para('Orange dots: what happened; navy: the model (band: its 10–90% quantiles); dashed grey: the baselines.'));
+    }))();
+  </script>
+</section>
+<section id="d-forecast" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-forecast'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'The forecast', `${d.horizon} steps after the last observation, with the recent history.` + (d.bands['10'] ? ' Bands: 10–90% (light) and 25–75% (dark) quantiles.' : ' Kumo Forecast returns points only.'));
+      const tx = v => d.dates ? Date.parse(v) : v, xh = d.x_hist.map(tx), xf = d.x_future.map(tx), L = [];
+      if (d.bands['10']) L.push({ type: 'area', x: xf, lo: d.bands['10'], hi: d.bands['90'], cls: 'band' }, { type: 'area', x: xf, lo: d.bands['25'], hi: d.bands['75'], cls: 'band2' });
+      L.push({ type: 'line', x: xh, y: d.y_hist, cls: 'grey' }, { type: 'line', x: xf, y: d.bands['50'] || d.bands.point, cls: 'navy' }, { type: 'rule', axis: 'x', at: xh[xh.length - 1] });
+      box.append(DP.chart({ w: 1000, h: 330, layers: L, dates: d.dates, yl: 'y' }));
+      box.append(DP.para(`Season used for scaling and baselines: ${d.season}. Tool: ${d.tool}.`));
+    }))();
+  </script>
+</section>
+<section id="d-coverage" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-coverage'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Do the bands hold?', `Share of backtest actuals inside the 10–90% band, by step ahead (${d.n} points; 95% interval for all steps ${DP.pct(d.ci[0])} to ${DP.pct(d.ci[1])}).`);
+      const xs = d.by_step.map((_, i) => i + 1);
+      box.append(DP.chart({ w: 720, h: 240, layers: [{ type: 'rule', at: 0.8, label: 'promised 80%' }, { type: 'line', x: xs, y: d.by_step, cls: 'grey' }, { type: 'dots', x: xs, y: d.by_step, clsf: i => d.by_step[i] < 0.7 ? 'dot-orange' : 'dot' }], yd: [0, 1], xl: 'step ahead', yl: 'held', yfmt: v => DP.pct(v) }));
+      if (d.after_lag != null) box.append(DP.para(`With the leading covariate: ${DP.pct(d.known_steps)} held over the steps its observed values cover, ${DP.pct(d.after_lag)} after them, where its own forecast is used as if known.`));
+    }))();
+  </script>
+</section>
+<section id="d-processing" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-processing'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'What the model sees', `Read from the fitted recipe in the model's cache: what each column became before the network saw it. ${d.members} estimator${d.members === 1 ? '' : 's'}, ${d.n_rows.toLocaleString()} context rows.`);
+      if (d.transform.length) box.append(DP.h('p', {}, 'Numeric transform per estimator: ', ...d.transform.map((t, i) => DP.chip(`${i + 1}: ${t}`, i ? null : 'navy'))));
+      if (d.members === 1) box.append(DP.para('With one estimator only the identity transform runs: the power, robust and rank transforms that tame skewed columns and outliers come with num_estimators=2, 3 and 4.'));
+      if (d.signs.length) box.append(DP.h('p', {}, 'Sign flips (−1 means the column enters negated in that estimator; gradients on preprocessed inputs inherit the flip): ', ...d.signs.map((s, i) => DP.chip(`${i + 1}: ` + Object.entries(s).map(([k, v]) => `${k} ${v < 0 ? '−' : '+'}`).join(' ')))));
+      box.append(DP.table([{ key: 'feature', label: 'Column' }, { key: 'stype', label: 'Read as' }, { key: 'dtype', label: 'dtype' },
+        { key: 'missing', label: 'Missing', num: true, fmt: v => DP.pct(v, 1) }, { key: 'unique', label: 'Distinct', num: true, fmt: v => v.toLocaleString() },
+        { key: 'what', label: 'What the model does with it', fmt: (v, r) => r.dropped ? 'dropped: constant in the context' :
+          r.stype === 'categorical' ? `codes 0..${(r.levels || r.unique) - 1} in alphabetical order; missing and unseen both become −1` + (r.count_column ? '; plus a log-count column (50+ levels)' : '') :
+          r.clip ? `standardised (mean ${DP.sig(r.clip.mean)}, SD ${DP.sig(r.clip.sd)}); values past about ${DP.sig(r.clip.lo)} to ${DP.sig(r.clip.hi)} are log-compressed` : 'standardised' },
+        { key: 'flags', label: 'Check', fmt: (v, r) => [r.extreme ? `${r.extreme} extreme values` : '', r.few_values ? 'few values: a code?' : '', r.unique_per_row ? 'unique per row' : ''].filter(Boolean).join('; '),
+          cls: (v, r) => r.extreme || r.unique_per_row ? 'hot' : null }], d.columns));
+      box.append(DP.para(`Processed width ${d.processed_width} columns (the recipe keeps the first ${d.select_cap} after a per-estimator shuffle).`));
+      if (d.final_columns.length) box.append(DP.h('details', {}, DP.h('summary', { text: 'Column order per estimator (after the shuffle)' }), ...d.final_columns.map((cols, i) => DP.h('p', { class: 'small' }, `${i + 1}: `, cols.join(', ')))));
+      const rec = (DP.read('data-identity') || {}).recipe;
+      if (rec) box.append(DP.h('details', {}, DP.h('summary', { text: 'The recipe as sdm prints it' }), DP.h('pre', { text: rec })));
+      if (d.read_error) box.append(DP.para('Part of the recipe could not be read: ' + d.read_error, 'note err'));
+    }))();
+  </script>
+</section>
+<section id="d-fc_context" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-fc_context'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'What the model reads', d.note);
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+      add('history rows', d.rows.toLocaleString()); add('rows read', d.used.toLocaleString()); add('horizon', d.horizon); add('season', d.season);
+      add('covariates', d.covariates.length ? d.covariates.join(', ') : 'none'); add('missing values in y', d.missing);
+      if (d.retrieval != null) add('retrieval', d.retrieval ? 'on' : `off (needs ${d.retrieval_need} rows and alpha < 1)`);
+      if (d.lead) { const l = d.lead; box.append(DP.h('h3', { text: 'The leading covariate' }));
+        box.append(DP.table([{ key: 'lag', label: 'Lag', num: true }, { key: 'r', label: 'r (differenced)', num: true, fmt: v => DP.sig(v) }, { key: 'threshold', label: 'Gate', num: true, fmt: v => DP.sig(v) }, { key: 'use', label: 'Used', fmt: v => v ? 'yes' : 'no' }, { key: 'known_steps', label: 'Observed steps', num: true }], [l]));
+        if (l.use && (l.calendar_lag || l.boundary_lag)) box.append(DP.para(`The lag ${l.lag} ${l.calendar_lag ? 'is a calendar period' : ''}${l.calendar_lag && l.boundary_lag ? ' and ' : ''}${l.boundary_lag ? 'is the end of the search' : ''}: a shared calendar pattern passes this gate with no lead. Check it against y alone on the backtest.`, 'note err')); }
+    }))();
+  </script>
+</section>
+<section id="d-curve" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-curve'), DP.read('data-gaps'), (box, d) => {
+      const met = d.metric === 'log_loss' ? 'log loss' : d.metric.toUpperCase();
+      DP.head(box, 'Would more context rows help?', `Held-out ${met} with part of each fold's training rows (${d.how}) and with all of them; gradient boosting on the same rows in grey.`);
+      const s = d.summary, pts = d.points;
+      box.append(DP.chart({ w: 720, h: 260, layers: [{ type: 'dots', x: pts.map(p => p.rows), y: pts.map(p => p.Kumo), r: 2.4, cls: 'dot-light' },
+        { type: 'line', x: s.map(r => r.rows), y: s.map(r => r['gradient boosting']), cls: 'grey', dash: true }, { type: 'line', x: s.map(r => r.rows), y: s.map(r => r.Kumo) }, { type: 'dots', x: s.map(r => r.rows), y: s.map(r => r.Kumo), r: 3.6 }],
+        xl: 'context rows', yl: met }));
+      const g = d.gain_full; if (g.mean != null) box.append(DP.para(`All rows against ${DP.pct(g.from)}: ${DP.sig(g.mean)} better per fold (SE ${DP.sig(g.se)}, ${g.folds} folds). A gain under two SEs means the context size is not the limit.`));
+    }))();
+  </script>
+</section>
+<section id="d-stability" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-stability'), DP.read('data-gaps'), (box, d) => {
+      const met = d.metric === 'log_loss' ? 'log loss' : d.metric.toUpperCase();
+      DP.head(box, 'How much is noise?', `The first fold refitted with other seeds, on a 90% subsample of its rows, and with another estimator count; scored on the same ${d.rows.toLocaleString()} held-out rows. Use these as noise floors: a change smaller than them is not a finding.`);
+      const sd = d.seeds;
+      box.append(DP.rows({ labels: sd.map(s => 'seed ' + s.seed), v: sd.map(s => s.score), clsf: i => i ? 'dot-grey' : 'dot', xl: met, zero: false, lw: 120, rh: 24 }));
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+      if (d.score_sd != null) add(`SD of ${met} across seeds`, DP.sig(d.score_sd));
+      if (d.row_sd) add('per-row SD of the prediction', `mean ${DP.sig(d.row_sd.mean)}, 95th percentile ${DP.sig(d.row_sd.p95)}, max ${DP.sig(d.row_sd.max)}`);
+      if (d.refresh) add('refit on 90% of the rows', `${met} ${DP.sig(d.refresh.score)}; predictions moved by ${DP.sig(d.refresh.mean)} on average (95th percentile ${DP.sig(d.refresh.p95)})`);
+      if (d.estimators) add(`${d.estimators.alternative} estimators instead of ${d.estimators.current}`, `${met} ${DP.sig(d.estimators.score)}; predictions moved by ${DP.sig(d.estimators.row_change)}; ${d.estimators.seconds} s for fit and predict`);
+    }))();
+  </script>
+</section>
+<section id="d-knobs" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-knobs'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, `${d.family} settings`, 'Each setting with its value here, what this skill measured about it (reference/tune.md, with the claims behind it) and, where this report measured it, the effect on this model.');
+      if (!d.rows.length) { box.append(DP.para('The skill records no settings table for this model.')); return; }
+      const tone = s => s === 'verified' ? 'navy' : s === 'refuted' ? 'orange' : null;
+      box.append(DP.table([{ key: 'setting', label: 'Setting' }, { key: 'current', label: 'Here' }, { key: 'default', label: 'Default' },
+        { key: 'evidence', label: 'What the skill measured' }, { key: 'claims', label: 'Claims', fmt: v => { const s = DP.h('span'); (v || []).forEach(c => s.append(DP.chip(`${c.id} · ${c.status}`, tone(c.status)))); return s; } },
+        { key: 'here', label: 'Measured on this model' }], d.rows));
+    }))();
+  </script>
+</section>
+<section id="d-next" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <style>
+    #d-next ol { padding-left: 20px; max-width: 86ch; }
+    #d-next li { margin: 0 0 12px; }
+  </style>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-next'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Next steps', 'Rules applied to the numbers on this page; each names the number behind it. Change one thing at a time and judge it on held-out folds, against the noise floors under Seeds & ensemble.');
+      if (!d.length) { box.append(DP.para('Nothing flagged.')); return; }
+      const order = { act: 0, check: 1, try: 2, note: 3 }, ol = DP.h('ol');
+      d.slice().sort((a, b) => order[a.level] - order[b.level]).forEach(x => ol.append(DP.h('li', {}, DP.chip(x.level, x.level === 'act' ? 'orange' : x.level === 'try' ? 'navy' : null), x.text, x.claim ? DP.chip('claim ' + x.claim) : null)));
+      box.append(ol);
+    }))();
+  </script>
+</section>
+<section id="d-profile" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-profile'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'The monitoring baseline', 'Saved next to this page as <page>.profile.json. A later batch is checked against it with R.monitor(profile, rows, fit=fit), or from a shell with python report.py monitor PROFILE BATCH.csv --fit saved.fit.');
+      if (d.family === 'tabular') {
+        const rows = d.features.map(f => Object.assign({ feature: f }, d.feature_ref[f]));
+        box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'kind', label: 'Kind' },
+          { key: 'min', label: 'Reference', fmt: (v, r) => r.kind === 'numeric' ? `${DP.sig(r.min)} to ${DP.sig(r.max)} (mean ${DP.sig(r.mean)})` : Object.entries(r.levels || {}).slice(0, 4).map(([k, s]) => `${k} ${DP.pct(s)}`).join(', ') + (r.other ? `, other ${DP.pct(r.other)}` : '') },
+          { key: 'missing', label: 'Missing', num: true, fmt: v => DP.pct(v, 1) }, { key: 'constant', label: 'Note', fmt: v => v ? 'constant' : '' }], rows));
+        const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+        const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+        if (d.performance_ref) add('reference score', `${d.performance_ref.metric} ${DP.sig(d.performance_ref.overall)} out of fold (folds ${d.performance_ref.folds.map(v => DP.sig(v)).join(', ')})`);
+        if (d.prediction_ref) add('reference predictions', `${d.prediction_ref.what}: mean ${DP.sig(d.prediction_ref.mean)}, ${DP.sig(d.prediction_ref.min)} to ${DP.sig(d.prediction_ref.max)}` + (d.prediction_ref.width80 ? `; median 80% band width ${DP.sig(d.prediction_ref.width80)}` : ''));
+        if (d.golden) add('golden rows', `${d.golden.rows.length} rows with their exact outputs: replayed at every check, any change means the weights, code or device changed`);
+        if (d.noise && d.noise.seed_row_sd && d.noise.seed_row_sd.mean != null) add('noise floors', `seed: per-row SD ${DP.sig(d.noise.seed_row_sd.mean)}` + (d.noise.refresh_row_change ? `; refit on 90%: ${DP.sig(d.noise.refresh_row_change.mean)}` : ''));
+        add('drift test', 'PSI on reference deciles (categories: levels over 1%), alarm when it passes both 0.1 and the level a same-distribution batch of that size exceeds 1% of the time across all features; plus the shares outside the range, unseen levels, missing-rate changes and constant columns that now vary.');
+      } else {
+        const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+        const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+        add('forecast origin', d.origin); add('horizon', d.horizon); add('MASE scale', DP.sig(d.scale));
+        if (d.backtest_mase) add('backtest MASE per origin', d.backtest_mase.map(v => DP.sig(v)).join(', '));
+        add('check', 'R.monitor(profile, actuals): MASE of the saved forecast against the backtest range, coverage of its 80% band, and a tracking signal for bias.');
+      }
+      box.append(DP.h('pre', { text: d.family === 'tabular' ? 'import report as R\nd = R.monitor("report.profile.json", new_rows, fit=fit)   # truth read from new_rows[target] when present\nprint(d["status"], d["alerts"])\nR.write(fit, "report.html", batches={"2026-12": new_rows})   # this page with a Batches panel' : 'import report as R\nd = R.monitor("report.profile.json", actuals)   # the next horizon of observed values\nprint(d["status"], d["alerts"])' }));
+    }))();
+  </script>
+</section>
+<section id="d-drift" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-drift'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Batches checked against the baseline', `${d.length} batch${d.length === 1 ? '' : 'es'}. Features are listed by importance.`);
+      d.forEach(b => {
+        box.append(DP.h('h3', {}, `${b.label} · ${b.n.toLocaleString()} rows · `, DP.h('span', { class: b.status === 'alert' ? 'tone-bad' : 'tone-good', text: b.status })));
+        if (b.alerts && b.alerts.length) box.append(DP.h('ul', {}, ...b.alerts.map(a => DP.h('li', { text: a }))));
+        if (!b.features) { if (b.mase != null) box.append(DP.para(`MASE ${DP.sig(b.mase)}, 80% band held ${DP.pct(b.cover80)}, tracking signal ${DP.sig(b.tracking_signal, 2)}.`)); return; }
+        box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'psi', label: 'PSI', num: true, fmt: v => DP.sig(v, 2), cls: (v, r) => r.status === 'alert' && v != null && r.threshold != null && v > r.threshold ? 'hot' : null },
+          { key: 'threshold', label: 'Alarm above', num: true, fmt: v => DP.sig(Math.max(v || 0, 0.1), 2) }, { key: 'outside', label: 'Outside range', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.02 ? 'hot' : null },
+          { key: 'unseen', label: 'Unseen', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.01 ? 'hot' : null }, { key: 'missing', label: 'Missing (ref → now)', num: true, fmt: (v, r) => `${DP.pct(r.missing_ref, 1)} → ${DP.pct(v, 1)}`, cls: (v, r) => r.missing_changed ? 'hot' : null },
+          { key: 'flags', label: 'Flags', fmt: v => (v || []).join(', ') }], b.features));
+        const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+        const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+        if (b.prediction) add('predictions', `PSI ${DP.sig(b.prediction.psi, 2)} (alarm above ${DP.sig(Math.max(b.prediction.threshold, 0.1), 2)}); mean ${DP.sig(b.prediction.mean)} against ${DP.sig(b.prediction.ref_mean)}`);
+        if (b.width_ratio != null) add('band width', `${DP.sig(b.width_ratio, 3)}× the reference`);
+        if (b.golden_max_change != null) add('golden rows', b.golden_max_change > 1e-4 ? `changed by up to ${DP.sig(b.golden_max_change)}` : 'unchanged');
+        if (b.performance) { const p = b.performance; add('score', `${p.metric} ${DP.sig(p.value)} (95% interval ${DP.sig(p.lo)} to ${DP.sig(p.hi)}) on ${p.n.toLocaleString()} labelled rows; out of fold ${DP.sig(p.ref)}` + (p.worse ? ': worse' : '')); }
+      });
+    }))();
+  </script>
+</section>
+<section id="d-guards" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-guards'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Guards that ran on this fit', 'Each guard checks one known trap; an override needs a reason and is logged to the override file.');
+      if (!d.length) { box.append(DP.para('No guard applied to this call.')); return; }
+      box.append(DP.table([{ key: 'guard', label: 'Guard' }, { key: 'ok', label: 'Result', fmt: (v, r) => v ? 'passed' : r.overridden ? 'overridden' : 'failed', cls: (v, r) => v ? null : 'hot' },
+        { key: 'message', label: 'Message' }, { key: 'claim', label: 'Claim' }, { key: 'reason', label: 'Override reason' }], d));
+    }))();
+  </script>
+</section>
+<section id="d-identity" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-identity'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Model and weights', 'Read from the model class, its source and the local weights cache. Record these with every score: the same package version can load other weights if the revision is a tag.');
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => v != null && v !== '' && kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: typeof v === 'object' ? JSON.stringify(v) : String(v) }));
+      const w = d.weights || {};
+      add('model', d.model); add('task', d.task); add('settings', Object.entries(d.settings || {}).map(([k, v]) => `${k}=${v}`).join(', '));
+      add('parameters loaded', d.parameters_loaded != null ? d.parameters_loaded.toLocaleString() : null); add('parameter count (class)', d.parameter_count);
+      add('architecture', d.architecture ? Object.entries(d.architecture).map(([k, v]) => `${k}=${v}`).join(', ') : null);
+      add('weights repo', w.repo); add('requested revision', w.revision ? `${w.revision} (${w.revision_kind})` : null); add('resolved commit', w.resolved_commit);
+      add('file', w.file); add('file sha256', w.sha256); add('file size', w.bytes ? (w.bytes / 1e6).toFixed(1) + ' MB' : null);
+      add('pretraining scope', d.scope && d.scope.text); add('context', `${(d.context_rows || 0).toLocaleString()} rows × ${d.context_columns} columns`);
+      add('paper', d.paper); add('source', d.source); add('release date', d.release_date); add('code licence', d.code_license); add('weights licence', d.weights_license);
+      add('torch threads', d.threads); add('context fingerprint', d.context_sha);
+      if (d.metadata) box.append(DP.h('details', {}, DP.h('summary', { text: 'The model card metadata' }), DP.table([{ key: 'k', label: 'Field' }, { key: 'v', label: 'Value' }], Object.entries(d.metadata).map(([k, v]) => ({ k, v })))));
+    }))();
+  </script>
+</section>
+<section id="d-provenance" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-provenance'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Provenance', 'What produced this page and how to rebuild the fit.');
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => v != null && kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+      add('versions', Object.entries(d.versions || {}).map(([k, v]) => `${k} ${v}`).join(', '));
+      add('fitted', d.created); add('fit seconds', Object.entries(d.seconds_fit || {}).map(([k, v]) => `${k} ${v}`).join(', '));
+      add('report seconds', `${d.total_seconds} in all: ` + Object.entries(d.report_seconds || {}).filter(([, v]) => v >= 0.05).map(([k, v]) => `${k} ${v}`).join(', '));
+      add('budget', d.budget); add('context fingerprint', d.context_sha);
+      add('made by', d.call && d.call.module ? `${d.call.module}.${d.call.fn}(...)` : 'unknown');
+      box.append(DP.h('pre', { text: 'fit.save("model.fit")                       # data, settings and the call; no weights\nimport fitted; fit = fitted.load("model.fit")   # runs the call again: same rows, settings, seed\npython report.py write model.fit --out report.html' }));
+    }))();
+  </script>
+</section>
+<footer id="foot">
+  <style>
+    #foot { margin-top: 56px; color: var(--muted); font-size: 13px; }
+    #foot h3 { font-size: 14px; color: var(--ink); }
+    #foot ul { padding-left: 18px; }
+  </style>
+  <div class="gaps"></div>
+  <p>Every number here was computed by tools/report.py from the fitted model: refits on held-out folds of the context, sweeps and shuffles of held-out rows through the model, and the fitted recipe in its cache. Nothing on this page was typed by hand.</p>
+  <script>
+    (() => {
+      const g = DP.read('data-gaps') || [], box = document.querySelector('#foot .gaps'); if (!g.length) return;
+      box.append(DP.h('h3', { text: 'Not shown' }), DP.h('ul', {}, ...g.map(x => DP.h('li', { text: `${x.section}: ${x.reason}` }))));
+    })();
+  </script>
+</footer>
+</body>
+</html>

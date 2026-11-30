@@ -31,7 +31,6 @@
 
 - `sdm.models.TimesFM3` requires `accept_license=True` at construction. [claim: ops-timesfm-licence]
 
-## Upstream documentation, untested
 
 
 ## Upstream documentation, untested

@@ -274,7 +274,7 @@ class _Tab:
         rows = rows[self.feats].reset_index(drop=True)
         parts = []
         for i in range(0, len(rows), 4000):
-            out = f.predict(rows.iloc[i:i + 4000])
+            out = f.predict(rows.iloc[i:i + 4000], check=False)      # sweeps go past the context on purpose
             if self.task == "regression":
                 cols = sorted(out.columns, key=lambda c: int(str(c)[1:]))
                 parts.append(out[cols].to_numpy(float))
@@ -1280,8 +1280,9 @@ def _ref_categorical(s: pd.Series, top=30) -> dict:
     vc = lab.value_counts(normalize=True)
     keep = [k for k, v in vc.items() if v >= 0.01][:top]
     other = float(1 - vc[keep].sum()) if len(vc) else 0.0
+    counts = lab.value_counts()
     return {"levels": {k: float(vc[k]) for k in keep}, "other": other, "seen": sorted(vc.index.tolist())[:2000],
-            "n": int(len(lab))}
+            "n": int(len(lab)), "singletons": int((counts == 1).sum())}
 
 
 def _psi(ref, cur):
@@ -1289,12 +1290,38 @@ def _psi(ref, cur):
     return float(np.sum((cur - ref) * np.log(cur / ref)))
 
 
-def _psi_threshold(n_ref, n_cur, bins, n_tests, alpha=PSI_ALPHA):
+_PSI_NULL: dict = {}
+
+
+def _psi_threshold(ref, n_ref, n_cur, n_tests, alpha=PSI_ALPHA, sims=4000):
     """The PSI that a batch of n_cur rows from the reference distribution exceeds with probability
-    alpha / n_tests: PSI ~ (1/n_cur + 1/n_ref) * chi2(bins - 1) when nothing has changed."""
-    if n_cur <= 0 or bins < 2:
+    alpha / n_tests, simulated: the true shares are drawn around the reference (it was estimated from
+    n_ref rows), then a batch of n_cur rows from them. (The chi-squared approximation
+    (1/n_cur + 1/n_ref) * chi2(bins - 1) understates the tail for small batches.)"""
+    p = np.asarray(ref, float)
+    if n_cur <= 0 or len(p) < 2 or p.sum() <= 0:
         return None
-    return _chi2_ppf(1 - alpha / max(1, n_tests), bins - 1) * (1 / n_cur + 1 / max(1, n_ref))
+    p = p / p.sum()
+    key = (tuple(np.round(p, 6)), int(n_ref), int(n_cur), int(n_tests))
+    if key not in _PSI_NULL:
+        rng = np.random.default_rng(12345)
+        truth = rng.multinomial(max(1, int(n_ref)), p, size=sims) / max(1, int(n_ref))
+        cur = np.array([rng.multinomial(int(n_cur), t) for t in truth]) / n_cur
+        refv, curv = p + 1e-4, cur + 1e-4
+        null = np.sum((curv - refv) * np.log(curv / refv), axis=1)
+        _PSI_NULL[key] = float(np.quantile(null, 1 - alpha / max(1, n_tests)))
+    return _PSI_NULL[key]
+
+
+def _count_alarm(k, n, p0, n_tests, alpha=PSI_ALPHA, floor=0.01) -> bool:
+    """True when k of n rows is both above `floor` and too many for a null rate p0 (binomial tail)."""
+    if n <= 0 or k / n <= floor:
+        return False
+    try:
+        from scipy.stats import binom
+        return float(binom.sf(k - 1, n, min(max(p0, 1e-9), 1.0))) < alpha / max(1, n_tests)
+    except Exception:  # noqa: BLE001
+        return k / n > max(floor, 5 * p0)
 
 
 def _profile_tab(S, P) -> dict:
@@ -1368,16 +1395,20 @@ def monitor(profile, rows: pd.DataFrame, *, fit=None, preds=None, truth=None, la
             edges = np.array(ref["edges"])
             cur = np.bincount(np.searchsorted(edges, v, side="right"), minlength=len(edges) + 1) / max(1, len(v))
             rec["psi"] = _psi(ref["ref"], cur) if len(v) else None
-            rec["threshold"] = _psi_threshold(ref["n"], len(v), len(edges) + 1, n_tests)
+            rec["threshold"] = _psi_threshold(ref["ref"], ref["n"], len(v), n_tests)
             if ref["min"] is not None and len(v):
-                rec["outside"] = float(np.mean((v < ref["min"]) | (v > ref["max"])))
+                out_k = int(np.sum((v < ref["min"]) | (v > ref["max"])))
+                rec["outside"] = out_k / len(v)
+                rec["outside_alarm"] = _count_alarm(out_k, len(v), 2 / (ref["n"] + 1), n_tests)
                 rec["beyond_clip"] = float(np.mean(np.abs(v - ref["mean"]) > 4 * ref["sd"])) if ref["sd"] else 0.0
             rec["varies_now"] = bool(ref.get("constant") and len(np.unique(v)) > 1)
             rec["cur"] = cur.tolist()
         else:
             lab = x.map(_lab).dropna()
             seen = set(ref.get("seen", []))
-            rec["unseen"] = float((~lab.isin(seen)).mean()) if len(lab) else 0.0
+            uns_k = int((~lab.isin(seen)).sum())
+            rec["unseen"] = uns_k / len(lab) if len(lab) else 0.0
+            rec["unseen_alarm"] = _count_alarm(uns_k, len(lab), (ref.get("singletons", 0) + 1) / (ref["n"] + 1), n_tests)
             known = lab[lab.isin(seen)]
             levels = list(ref["levels"])
             cnt = known.value_counts()
@@ -1386,7 +1417,7 @@ def monitor(profile, rows: pd.DataFrame, *, fit=None, preds=None, truth=None, la
             if cur.sum() > 0:
                 cur = cur / cur.sum()
                 rec["psi"] = _psi(refv / refv.sum(), cur)
-                rec["threshold"] = _psi_threshold(ref["n"], len(known), len(refv), n_tests)
+                rec["threshold"] = _psi_threshold(refv, ref["n"], len(known), n_tests)
             rec["varies_now"] = bool(ref.get("constant") and known.nunique() > 1)
         k = int(round(rec["missing"] * n))
         lo, hi = _wilson(k, n)
@@ -1394,9 +1425,9 @@ def monitor(profile, rows: pd.DataFrame, *, fit=None, preds=None, truth=None, la
         flags = []
         if rec.get("psi") is not None and rec.get("threshold") is not None and rec["psi"] > rec["threshold"]:
             flags.append("drift" if rec["psi"] >= 0.1 else "small shift")
-        if (rec.get("outside") or 0) > 0.02:
+        if rec.get("outside_alarm"):
             flags.append("outside range")
-        if (rec.get("unseen") or 0) > 0.01:
+        if rec.get("unseen_alarm"):
             flags.append("unseen levels")
         if rec.get("varies_now"):
             flags.append("constant at fit, varies now")
@@ -1440,7 +1471,7 @@ def monitor(profile, rows: pd.DataFrame, *, fit=None, preds=None, truth=None, la
         ref = prof["prediction_ref"]
         edges = np.array(ref["edges"])
         cur = np.bincount(np.searchsorted(edges, pv, side="right"), minlength=len(edges) + 1) / max(1, len(pv))
-        out["prediction"] = {"psi": _psi(ref["ref"], cur), "threshold": _psi_threshold(ref["n"], len(pv), len(edges) + 1, 1),
+        out["prediction"] = {"psi": _psi(ref["ref"], cur), "threshold": _psi_threshold(ref["ref"], ref["n"], len(pv), 1),
                              "mean": float(np.mean(pv)), "ref_mean": ref["mean"], "cur": cur.tolist(), "ref": ref["ref"],
                              "edges": ref["edges"]}
         if out["prediction"]["psi"] > (out["prediction"]["threshold"] or 1e9) and out["prediction"]["psi"] >= 0.1:

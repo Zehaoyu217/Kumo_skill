@@ -1,0 +1,41 @@
+# The post-fit report and monitoring
+
+`tools/report.py` reads a fitted model and writes one offline HTML page with three tabs, Understand, Refine and Monitor, plus a monitoring baseline beside it (`<page>.profile.json`). Every wrapper call leaves its fitted model in `fitted.LAST`, so `write(None, ...)` reports on the last call. It rendered for regression, classification, Chronos-2, `chronos2_lead` and Kumo Forecast fits with no console errors. [claim: rep-renders]
+
+```python
+import tabular as T, report as RP
+fit = T.fit(ctx, feats, "y", task="regression", device="mps")   # or T.regress / T.classify / forecast.*
+RP.write(fit, "out/report.html", query=qry)          # truth read from qry["y"] when present
+RP.write(fit, "out/report.html", batches={"dec": new_rows})      # adds a Batches panel
+d = RP.monitor("out/report.profile.json", new_rows, fit=fit)     # status, alerts, per-feature checks
+fit.save("model.fit")                                 # data, settings and the rebuilding call, no weights
+```
+
+## What it computes
+
+- Scores come from refits on cross-validation folds of the context, with the training targets' distribution or the class shares, a ridge or logistic model and gradient boosting fitted on the same folds; the paired difference has a bootstrap interval. Its out-of-fold MAE was within 4 percent of the MAE on fresh rows on average (worst 15 percent, 5 folds). [claim: rep-oof-honest]
+- Never score an in-context model on its own context rows: that read 12 percent better than fresh rows here (0.81 to 1.01 times the fresh-row MAE), less optimistic than the 20 percent the claim expected, but optimistic. [claim: rep-insample-optimistic=refuted]
+- `fit()` then `predict()` returned the forward pass's output to within 7e-6, so the fitted model the report reads is the model the wrappers score with. [claim: api-fit-predict]
+
+## The tabs
+
+- Understand: accuracy against the baselines, drivers (rise in the score when a column is shuffled in held-out rows), effects (partial dependence and one line per row, including values past the context's range and unseen categories), interval coverage or calibration, weak segments, residuals, and the query rows against the context. [claim: rep-renders]
+- Refine: what the model sees (read from the fitted recipe in the cache: dropped constant columns, category codes, count columns, the transform and sign flips per estimator), the context-size curve, seed and estimator spread as noise floors, the settings with this skill's evidence, and next steps derived from the numbers on the page. [claim: rep-renders, tab-estimators-outliers]
+- Monitor: the baseline profile, batches checked against it, the guards that ran, the weights (repo, revision, resolved commit, file hash) and provenance. [claim: rep-renders]
+- For a forecast fit the Understand tab is a rolling-origin backtest against seasonal naive and ETS, the forecast with its history, and band coverage by step ahead. [claim: rep-renders, fc-chronos2-bands]
+
+## Monitoring a later batch
+
+- `monitor()` compares each feature with the reference by PSI on reference deciles (categories over 1 percent), with an alarm threshold simulated for the batch size, plus binomial tests for values outside the reference range and for unseen categories, a missing-rate test and a check for columns that were constant at fit. With `fit=` it also checks the predictions, the band width, replays 50 golden rows (any change means the weights, code or device changed) and, when labels come with the batch, scores it with a bootstrap interval against the out-of-fold score. [claim: mon-psi-null, mon-psi-detects]
+- On batches drawn from the reference distribution it alerted on 1.5 percent of 100-row batches (0 to 3.5 by seed) and on almost none of 500 or 2,000 rows; it flagged a 0.5 SD shift in one feature in every 500-row batch. [claim: mon-psi-null, mon-psi-detects]
+- The common rule PSI > 0.1 alerted on 88 percent of clean 100-row batches: a fixed PSI threshold is noise for small batches. [claim: mon-psi-naive-noisy]
+
+## Cost
+
+
+## Upstream documentation, untested
+
+Not verified here: stated by Nvidia, a paper or the brief, or measured without a clear verdict. Use only where it changes what you do. [claim: ops-macos-install]
+
+- `time="col"` makes the folds time-ordered (each trains on earlier rows) and `groups="col"` keeps a group out of both sides; use them for panels and repeated entities, or the scores are optimistic. [doc: tools/report.py, folds as in sklearn]
+- `budget="quick"` (3 folds, no curve or seeds), `"normal"` (5 folds, the curve and 2 extra seeds) or `"full"`; the Provenance panel lists the seconds of each section. A 600-row context with the large model took seconds on Apple MPS. [doc: tools/report.py, timings in its Provenance panel]

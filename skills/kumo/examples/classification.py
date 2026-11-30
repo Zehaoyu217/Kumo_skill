@@ -6,7 +6,9 @@ The steps follow reference/explore.md, section Classification:
      strictly after it. Context rows only where the label window has closed by the test anchor.
   3. Leak check: check_features() refuses a column from an undated table unless you give a reason;
      the planted current_risk_rating is computed from every month, future ones included.
-  4. Base rate first; keep the natural class balance (never duplicate positives).
+  4. Base rate first; keep the natural class balance (never duplicate positives). Check the query
+     against the context's range: tenure grows with time, so a third of the query vendors sit past the
+     longest tenure in the context; clip it there (the feature_range guard refuses the query otherwise).
   5. Baseline on the same rows: gradient boosting, plus a one-feature heuristic.
   6. Kumo Tabular, seeded, probabilities read by label.
   7. Report AUROC, PR-AUC and top-decile lift with the base rate; compare mean prediction and base rate.
@@ -84,6 +86,12 @@ print("leak check passed for", len(FEATS), "features")
 # 4. base rate
 y = qry.label.to_numpy()
 print(f"base rate: context {ctx.label.mean():.3f}, query {y.mean():.3f}")
+past = G.feature_range(ctx[FEATS], qry[FEATS], FEATS)              # past the context the response fades
+if not past["ok"]:
+    print("range check:", past["message"].split(". The")[0])
+    for c in [c for c in FEATS if pd.api.types.is_numeric_dtype(ctx[c])]:
+        qry[c] = qry[c].clip(ctx[c].min(), ctx[c].max())
+    print("  clipped to the context range before every model, baselines included: no context row lies past it")
 
 
 def scores(p):
@@ -123,3 +131,13 @@ for name, s in {"kumo": kumo, **base}.items():
 print(f"  mean predicted probability {p.mean():.3f} against a query base rate of {y.mean():.3f}")
 print("\nwhat this cannot tell you: no coefficients; the probabilities are uncalibrated scores until checked on "
       "held-out context rows; one anchor is one draw, repeat over anchors and seeds before deciding.")
+
+# 8. the post-fit report: out-of-fold scores against baselines, drivers, effects, what the model sees, a monitoring baseline
+import json                                                       # noqa: E402
+import report as RP                                               # noqa: E402
+page = RP.write(None, HERE / "output" / "classification_report.html", query=qry, positive="1",
+                time=ctx["anchor"].to_numpy(), budget="quick")         # folds in anchor order: no peeking ahead
+head = json.loads(page.read_text().split('id="data-headline">')[1].split("</script>")[0])
+print(f"\nreport: output/{page.name}, monitoring baseline output/{page.with_suffix('.profile.json').name}")
+print("  " + head["text"])
+

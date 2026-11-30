@@ -22,6 +22,7 @@ import kb  # noqa: E402
 
 OPS = {"ge": lambda a, b: a >= b, "le": lambda a, b: a <= b, "gt": lambda a, b: a > b,
        "lt": lambda a, b: a < b, "eq": lambda a, b: a == b}
+OPS.update({">=": OPS["ge"], "<=": OPS["le"], ">": OPS["gt"], "<": OPS["lt"], "==": OPS["eq"]})   # symbol spellings
 
 
 def current_records(spec, records):

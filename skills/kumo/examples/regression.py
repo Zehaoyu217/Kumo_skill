@@ -8,6 +8,7 @@ The steps follow reference/explore.md, section Regression:
   4. Kumo Tabular regression: 999 quantiles per row; the median is the point forecast.
   5. Check the bands: share of outcomes inside q050-q950 and q250-q750.
   6. Use the quantiles as a distribution: the probability of exceeding a threshold per row.
+  7. Write the post-fit report (tools/report.py) on the fit the wrapper left in fitted.LAST.
 
 Run:  python regression.py        (seconds on Apple MPS once the weights are cached; synthetic data, seed 0)
 """
@@ -87,3 +88,12 @@ for lo, hi in ((0, .1), (.1, .3), (.3, 1.01)):
         print(f"  rows with predicted {lo:.0%}-{min(hi, 1):.0%}: {sel.sum():4d}, observed rate {np.mean(y[sel] > threshold):.3f}")
 print("\nwhat this cannot tell you: no coefficients; the effect of one column is only visible through a "
       "sensitivity check (shock it, compare medians); the quantiles are checked here on one split.")
+
+# 7. the post-fit report: out-of-fold scores against baselines, drivers, effects, what the model sees, a monitoring baseline
+import json                                                       # noqa: E402
+import report as RP                                               # noqa: E402
+page = RP.write(None, HERE / "output" / "regression_report.html", query=qry, budget="quick")
+head = json.loads(page.read_text().split('id="data-headline">')[1].split("</script>")[0])
+print(f"\nreport: output/{page.name}, monitoring baseline output/{page.with_suffix('.profile.json').name}")
+print("  " + head["text"])
+

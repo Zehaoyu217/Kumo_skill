@@ -40,7 +40,8 @@ def _torch():
 
 
 def frame_sha(df: pd.DataFrame) -> str:
-    return hashlib.sha256(df.to_csv(index=False).encode()).hexdigest()[:16]
+    """The row fingerprint used by report() and the scenario guard (same as fitted.frame_sha)."""
+    return FT.frame_sha(df)
 
 
 def tables(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: str, overrides: dict | None = None,
@@ -107,9 +108,12 @@ def _fit_tensors(task, xc, yc, *, size, num_estimators, seed, device):
     return m, m._cache, time.perf_counter() - t0
 
 
-def _predict_cache(f: FT.Fit, xq, allow=None):
+def _predict_cache(f: FT.Fit, xq, allow=None, rows=None):
     if f.cache is None:
         raise RuntimeError("this Fit was released; call fit.refit(context) for a new one")
+    if rows is not None and f.context is not None:
+        f.guards.append(G.enforce(G.feature_range(f.context[f.features], rows, f.features), allow))
+        del f.guards[:-50]
     m = f.model
     m._cache = f.cache                                           # this Fit's context on the shared network
     t0 = time.perf_counter()
@@ -136,8 +140,10 @@ def fit(ctx: pd.DataFrame, feats: list[str], target: str, *, task: str, override
         if pd.api.types.is_numeric_dtype(data[target]):
             data[target] = data[target].astype("Int64")          # labels "0", "1", never "0.0", "1.0"
         over[target] = "categorical"
-    elif y_reference is not None:
-        G.enforce(G.level_target(data[target].to_numpy(float), y_reference), allow)
+    else:
+        G.enforce(G.seeded(seed, "regression"), allow)
+        if y_reference is not None:
+            G.enforce(G.level_target(data[target].to_numpy(float), y_reference), allow)
     enc = data
     if str(device).startswith("mps"):
         enc = data.astype({c: "float32" for c in data.select_dtypes("float64").columns})
@@ -155,7 +161,8 @@ def fit(ctx: pd.DataFrame, feats: list[str], target: str, *, task: str, override
                extra={"overrides": {k: str(v) for k, v in (overrides or {}).items()}})
     feat_st = {c: stypes[c] for c in feats}
     f._predict = lambda rows, **kw: _predict_cache(f, _encode(rows[list(feats)].reset_index(drop=True),
-                                                              feat_st, device), kw.get("allow", allow))
+                                                              feat_st, device), kw.get("allow", allow),
+                                                   rows=None if kw.get("check") is False else rows)
     f._refit = lambda rows, **kw: fit(rows, feats, target, task=task, overrides=overrides, size=size,
                                       num_estimators=kw.get("num_estimators", num_estimators),
                                       seed=kw.get("seed", seed), device=device, allow=allow)
@@ -180,7 +187,8 @@ def _tensor_fit(task, m, cache, secs, xc, yc, xq, out, settings, start, allow=No
     if st:
         device = settings["device"]
         f._predict = lambda rows, **kw: _predict_cache(f, _encode(rows[f.features].reset_index(drop=True),
-                                                                  st, device), kw.get("allow", allow))
+                                                                  st, device), kw.get("allow", allow),
+                                                       rows=None if kw.get("check") is False else rows)
         over = {c: str(s) for c, s in st.items()}                 # the same encoding when refit from frames
         kwargs = dict(task=task, overrides=over, size=settings["size"], num_estimators=settings["num_estimators"],
                       seed=settings["seed"], device=device, allow=allow)
@@ -195,9 +203,11 @@ def regress(xc, yc, xq, *, size="large", num_estimators=1, seed=0, y_reference=N
     """999 quantiles q001..q999. Pass y_reference (backtest targets or latest observed values)
     to run the level_target guard."""
     start = len(G.RECENT)
+    G.enforce(G.seeded(seed, "regression"), allow)
     if y_reference is not None:
         y_ctx = yc.to_arrow().to_pandas().iloc[:, 0].to_numpy() if hasattr(yc, "to_arrow") else yc
         G.enforce(G.level_target(y_ctx, y_reference), allow)
+    _range_tensors(xc, xq, allow)
     xc, yc, xq = _on(device, xc, yc, xq)
     m, cache, secs = _fit_tensors("regression", xc, yc, size=size, num_estimators=num_estimators, seed=seed,
                                   device=device)
@@ -207,13 +217,20 @@ def regress(xc, yc, xq, *, size="large", num_estimators=1, seed=0, y_reference=N
     return out
 
 
+def _range_tensors(xc, xq, allow):
+    if hasattr(xc, "to_arrow") and hasattr(xq, "to_arrow"):
+        a, b = FT.as_frame(xc), FT.as_frame(xq)
+        num = [c for c in _stypes_of(xc.schema) if str(_stypes_of(xc.schema)[c]).endswith("numerical")]
+        G.enforce(G.feature_range(a[num], b[num], num), allow)
+
+
 class Probabilities:
     """Class probabilities that can only be read by label."""
 
     def __init__(self, frame: pd.DataFrame, allow=None):
         whole = {c: str(c)[:-2] for c in frame.columns if re.fullmatch(r"-?\d+\.0", str(c))}
         self.frame, self._allow = frame.rename(columns=whole), allow       # "1.0" (a float target) reads as "1"
-        self.labels = [str(c) for c in frame.columns]
+        self.labels = [str(c) for c in self.frame.columns]
 
     def __getitem__(self, key):
         G.enforce(G.prob_by_label(key, self.frame.columns), self._allow)
@@ -227,6 +244,7 @@ class Probabilities:
 def classify(xc, yc, xq, *, size="large", num_estimators=1, seed=0, allow=None, device="cpu") -> Probabilities:
     start = len(G.RECENT)
     G.enforce(G.seeded(seed, "classification"), allow)
+    _range_tensors(xc, xq, allow)
     xc, yc, xq = _on(device, xc, yc, xq)
     m, cache, secs = _fit_tensors("classification", xc, yc, size=size, num_estimators=num_estimators,
                                   seed=seed, device=device)
@@ -248,6 +266,7 @@ def sign_check(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: s
     base = qry.copy()
     up = qry.copy()
     up[driver] = up[driver] + shock
+    G.enforce(G.feature_range(ctx[[driver]], up[[driver]], [driver]), kw.get("allow"))
     stacked = pd.concat([base, up], ignore_index=True)
     xc, yc, xq = tables(ctx, stacked, feats, target, overrides, device=kw.get("device", "cpu"))
     q = regress(xc, yc, xq, **kw)["q500"].to_numpy()
@@ -260,16 +279,25 @@ def sign_check(ctx: pd.DataFrame, qry: pd.DataFrame, feats: list[str], target: s
     ok = share >= min_share
     if ok:
         _SIGN_CHECKS.add(frame_sha(ctx[feats + [target]]))
+        _SIGN_CHECKS.add((frame_sha(ctx[feats + [target]]), driver))
     return {"ok": ok, "share": share, "mean_delta": float(delta.mean()), "driver": driver, "shock": shock}
 
 
 def scenario(ctx: pd.DataFrame, scenarios: dict[str, pd.DataFrame], feats, target, *, overrides=None,
-             allow=None, **kw) -> dict[str, pd.DataFrame]:
-    """Predict each scenario's query rows from one shared encoding. Requires a passing sign_check
-    on the same context first (scenario_sign guard)."""
-    G.enforce(G.scenario_sign(frame_sha(ctx[feats + [target]]), _SIGN_CHECKS), allow)
+             drivers=None, allow=None, **kw) -> dict[str, pd.DataFrame]:
+    """Predict each scenario's query rows from one shared encoding. Requires a passing sign_check on the
+    same context first (scenario_sign guard): for each driver named in drivers=[...], or for at least one
+    driver when drivers is None. Every scenario value must lie inside the context (feature_range guard):
+    beyond it the response is capped."""
+    sha = frame_sha(ctx[feats + [target]])
+    if drivers:
+        for d in drivers:
+            G.enforce(G.scenario_sign((sha, d), _SIGN_CHECKS), allow)
+    else:
+        G.enforce(G.scenario_sign(sha, _SIGN_CHECKS), allow)
     names = list(scenarios)
     stacked = pd.concat([scenarios[n] for n in names], ignore_index=True)
+    G.enforce(G.feature_range(ctx[feats], stacked[feats], feats, max_share=0.0), allow)
     xc, yc, xq = tables(ctx, stacked, feats, target, overrides, device=kw.get("device", "cpu"))
     q = regress(xc, yc, xq, **kw)
     out, i = {}, 0

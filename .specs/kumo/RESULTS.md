@@ -10,12 +10,13 @@ Packages: structured-data-models 0.3.0, kumo-relational-client 1.0.2, kumo-relat
 
 ## Claims
 
-Status counts: mixed 3, refuted 7, untested 10, verified 48.
+Status counts: mixed 4, refuted 11, untested 10, verified 58.
 
 | Claim | Status | Level | Evidence | Scope or reason |
 | --- | --- | --- | --- | --- |
 | `api-cache` | verified | run-rw | K0-01 pass |  |
 | `api-class-order` | verified | run-rw | K0-04 pass |  |
+| `api-fit-predict` | verified | run | K0-10 pass |  |
 | `api-one-frame` | refuted | judgment | K1-17 fail |  |
 | `api-pql-grammar` | verified | run | K0-02 pass, K2-01 untested | K2-01 untested (needs nim) |
 | `api-pql-health-first` | verified | run | K0-02 pass |  |
@@ -30,16 +31,24 @@ Status counts: mixed 3, refuted 7, untested 10, verified 48.
 | `fc-chronos-beats-ets` | verified | run | K1-21 pass |  |
 | `fc-chronos-beats-kumo` | verified | run | K1-21 pass |  |
 | `fc-chronos-beats-naive` | verified | run | K1-21 pass |  |
-| `fc-chronos-lead-covariate` | verified | run | K1-22 pass |  |
+| `fc-chronos-lead-covariate` | verified | run | K1-22 pass, K1-29 pass |  |
+| `fc-chronos2-bands` | verified | run | K1-22 pass |  |
 | `fc-cross-channel` | verified | src | K1-13 pass |  |
 | `fc-darr` | mixed | doc | K1-13 mixed | K1-13: mixed |
-| `fc-lead-null-gated` | verified | run | K1-22 pass |  |
-| `fc-lead-xcorr` | verified | run | K1-22 pass |  |
+| `fc-lead-bands` | verified | run | K1-22 pass, K1-29 pass |  |
+| `fc-lead-calendar-gated` | refuted | run | K1-22 fail |  |
+| `fc-lead-null-gated` | verified | run | K1-22 pass, K1-29 pass |  |
+| `fc-lead-validated` | verified | run | K1-29 pass |  |
+| `fc-lead-xcorr` | verified | run | K1-22 pass, K1-29 pass |  |
 | `fc-mps` | verified | run | K0-08 pass, K0-08 pass |  |
+| `fc-nan-zero` | refuted | run | K1-25 fail |  |
 | `guards-tested` | verified | run | K0-07 pass |  |
 | `leak-static-table` | verified | run (GBM) | K1-11 pass, K1-11 pass, K2-08 untested | K2-08 untested (needs nim) |
 | `lim-pred-size` | verified | src | K0-05 pass |  |
 | `lim-tabular-small-params` | verified | run | K0-05 pass |  |
+| `mon-psi-detects` | verified | run | K1-26 pass |  |
+| `mon-psi-naive-noisy` | verified | run | K1-26 pass |  |
+| `mon-psi-null` | verified | run | K1-26 pass |  |
 | `ops-airgap` | verified | judgment | K1-18 pass |  |
 | `ops-macos-install` | verified | run | K0-01 pass, K1-00 pass |  |
 | `ops-mps` | verified | run | K0-06 pass |  |
@@ -59,6 +68,9 @@ Status counts: mixed 3, refuted 7, untested 10, verified 48.
 | `rel-mps-fallback` | verified | run | K1-15 pass, K1-15 pass |  |
 | `rel-sampler-asof` | verified | doc | K1-15 pass |  |
 | `rel-sampler-cpu` | verified | run | K1-15 pass |  |
+| `rep-insample-optimistic` | refuted | run | K1-27 fail |  |
+| `rep-oof-honest` | verified | run | K1-27 pass |  |
+| `rep-renders` | verified | run | K0-10 pass |  |
 | `route-chronos-future` | verified | run-rw (shape only) | K1-14 pass |  |
 | `route-forecast-512` | verified | run-rw | K0-01 pass |  |
 | `route-forecast-nofuture` | verified | run-rw | K0-01 pass, K1-14 pass |  |
@@ -68,6 +80,7 @@ Status counts: mixed 3, refuted 7, untested 10, verified 48.
 | `tab-context-more` | verified | run | K1-09 pass |  |
 | `tab-duplicates-hurt` | verified | run | K1-12 pass |  |
 | `tab-estimators` | mixed | doc | K1-07 mixed | K1-07: mixed |
+| `tab-estimators-outliers` | verified | run | K1-28 pass |  |
 | `tab-golden-feature` | refuted | paper | K1-05 pass |  |
 | `tab-growth-not-level` | verified | judgment | K1-02 pass |  |
 | `tab-kink-ridge-ties` | refuted | run | K1-19 fail |  |
@@ -75,6 +88,8 @@ Status counts: mixed 3, refuted 7, untested 10, verified 48.
 | `tab-panel-vs-linear` | verified | judgment | K1-01 pass, K1-19 pass |  |
 | `tab-pooling` | verified | judgment | K1-03 pass |  |
 | `tab-quantile-coverage` | verified | judgment | K1-06 pass, K1-06 pass |  |
+| `tab-range-cap` | mixed | judgment | K1-23 fail, K1-23 pass | K1-23: fail; K1-23: pass |
+| `tab-seed-moves-rows` | refuted | run | K1-24 fail |  |
 | `tab-sensitivity-sign` | verified | judgment | K1-04 pass |  |
 | `tab-size` | untested | judgment | K1-08 untested | K1-08: inconclusive: a better in 9/10 cells but /mean/ 0.000558 <= 2 se 0.000756; needs more cells |
 | `tab-undersample-shift` | verified | judgment | K1-12 pass |  |
@@ -144,9 +159,9 @@ Pass `full`, 1 cell(s), spec `b6e3da894f2f`. Mean over cells (sd):
 
 ### K0-07: Do the guard unit tests pass (each guard fires on its planted trap; overrides are logged)?
 
-Pass `full`, 1 cell(s), spec `a7112968b6fc`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `d2ef06d358a9`. Mean over cells (sd):
 
-- `unittest`: all_passed 1; tests_ok 37
+- `unittest`: all_passed 1; tests_ok 39
 
 ### K0-08: Does TableTensor.from_pandas fail on Apple MPS for float64 categorical values, and does a float32 cast fix it?
 
@@ -157,9 +172,16 @@ Pass `full`, 1 cell(s), spec `bb8dc2870fe4`. Mean over cells (sd):
 
 ### K0-09: Does every script in skills/kumo/examples run to the end on this machine, and what does it print?
 
-Pass `full`, 1 cell(s), spec `2dff1895177f`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `fdbd24303fa6`. Mean over cells (sd):
 
 - `examples`: all_ok 1; scripts_run 5
+
+### K0-10: Does fit() + predict() equal one forward pass, and does report.write render a complete, error-free page for every model family?
+
+Pass `full`, 1 cell(s), spec `a82dfdd5c4fa`. Mean over cells (sd):
+
+- `parity`: diff_regression 6.676e-06; diff_classification 5.364e-07; diff_chronos2 0; max_diff 6.676e-06
+- `renders`: all_ok 1; tour_skipped 0
 
 ### K1-00: Is the install sound? Nvidia quickstart numbers
 
@@ -334,15 +356,72 @@ Pass `full`, 10 cell(s), spec `14c40483c531`. Mean over cells (sd):
 - `seasonal_naive`: mase 1.168 (0.2477); seconds 0 (0)
 - `ets`: mase 0.9511 (0.1862); seconds 0.6747 (0.1133)
 
-### K1-22: One long weekly series with a past covariate and no future path for it: does Chronos-2 with the covariate shifted by the lead found on the history (tools/forecast.py: chronos2_lead) beat Chronos-2 alone on MASE over the K1-13 rolling origins, and does the same tool leave an unrelated covariate out?
+### K1-22: One long weekly series with a past covariate and no future path for it: does Chronos-2 with the covariate shifted by the lead found on the history (tools/forecast.py: chronos2_lead) beat Chronos-2 alone on MASE over the K1-13 rolling origins, does the same tool leave out an unrelated covariate and one that only shares the series' calendar, and do its bands hold their coverage after the lead?
 
-Pass `full`, 10 cell(s), spec `f1b4be82212c`. Mean over cells (sd):
+Pass `full`, 10 cell(s), spec `1cee22c3b444`. Mean over cells (sd):
 
-- `chronos2`: mase 0.8017 (0.163); seconds 0.1757 (0.01186)
-- `chronos2_lead`: seconds 0.434 (0.01061); mase 0.684 (0.1371); used_share 1 (0); lead_found 1 (0)
-- `chronos2_oracle`: mase 0.5329 (0.08158); seconds 0.2541 (0.00752)
-- `null_lead`: seconds 0.1819 (0.02381); mase 0.8034 (0.1642); used_share 0.0875 (0.2767); lead_found 0 (0)
+- `chronos2`: seconds 0.1103 (0.05929); mase 0.8017 (0.163); cover90 0.8635 (0.07135); cover90_after 0.8444 (0.0812); cover90_after_gap 0.07333 (0.06362); cover50 0.425 (0.07623)
+- `chronos2_lead`: seconds 1.192 (0.009942); mase 0.6833 (0.138); cover90 0.8269 (0.066); cover90_after 0.8 (0.09912); cover90_after_gap 0.1144 (0.0799); cover50 0.4212 (0.07034); used_share 1 (0); lead_found 1 (0)
+- `chronos2_lead_median`: seconds 0.2131 (0.006773); mase 0.684 (0.1371); cover90 0.6683 (0.06268); cover90_after 0.5833 (0.08857); cover90_after_gap 0.3167 (0.08857); cover50 0.3106 (0.05911); used_share 1 (0); lead_found 1 (0)
+- `chronos2_oracle`: seconds 0.1084 (0.003026); mase 0.5329 (0.08158); cover90 0.799 (0.05077); cover90_after 0.7625 (0.05725); cover90_after_gap 0.1375 (0.05725); cover50 0.3827 (0.04771)
+- `null_lead`: seconds 0.1032 (0.004917); mase 0.8106 (0.1712); cover90 0.8558 (0.07838); cover90_after 0.8333 (0.0919); cover90_after_gap 0.08444 (0.07389); cover50 0.426 (0.07531); used_share 0.1 (0.3162); lead_found 0 (0)
+- `calendar_null_lead`: seconds 0.1165 (0.002915); mase 0.8404 (0.1912); cover90 0.8337 (0.06693); cover90_after 0.8125 (0.07386); cover90_after_gap 0.09972 (0.05397); cover50 0.4202 (0.08235); used_share 1 (0); lead_found 0 (0)
 - `seasonal_naive`: mase 1.168 (0.2477)
+
+### K1-23: Does Kumo Tabular's response to a linear driver hold beyond the context's range, and does the feature_range guard fire there?
+
+Pass `full`, 10 cell(s), spec `6a809154e15d`. Mean over cells (sd):
+
+- `inside`: ratio_inside 1.007 (0.008649); inside_err 0.009214 (0.006502); seconds 0.1705 (0.02099)
+- `beyond`: ratio_beyond_1 0.9652 (0.06953); ratio_beyond_2 0.6627 (0.08374); ratio_beyond_4 0.3139 (0.04926); guard_fires 1 (0); seconds 0.168 (0.001054)
+
+### K1-24: Without a fixed seed, how far do single-row Kumo Tabular regression predictions move between runs?
+
+Pass `full`, 10 cell(s), spec `6ceb2eb5f1de`. Mean over cells (sd):
+
+- `seeds`: seconds 0.685 (0.005121); row_max_over_rmse 0.09303 (0.03754); row_mean_over_rmse 0.01699 (0.003513); row_max 0.04707 (0.01826); rmse_seed0 0.5103 (0.01915); score_sd 0.0008361 (0.0004976)
+
+### K1-25: What does one missing value in the history do to Kumo Forecast's forecast, against Chronos-2?
+
+Pass `full`, 10 cell(s), spec `2a01b90cda1e`. Mean over cells (sd):
+
+- `kumo_nan`: seconds 0.4013 (0.0228); shift_rel 0.05615 (0.008556); shift_abs 6.615 (1.019); guard_fires 1 (0)
+- `chronos_nan`: seconds 0.0437 (0.001059); shift_rel 0.002438 (0.001483); shift_abs 0.2874 (0.1752)
+
+### K1-26: How often does report.monitor alert on batches drawn from the reference distribution, and does it catch a planted shift?
+
+Pass `full`, 10 cell(s), spec `52365ea13bff`. Mean over cells (sd):
+
+- `clean`: false_alarm_100 0.015 (0.01027); false_alarm_500 0.0005 (0.001581); false_alarm_2000 0 (0); seconds 0.5539 (0.0102); false_alarm_max 0.015 (0.01027)
+- `shifted`: detect_mean_shift 1 (0); detect_cat_shift 0.717 (0.1464); seconds 0.154 (0.002539)
+- `naive_psi`: false_alarm_100 0.876 (0.03213); seconds 0.1289 (0.003107)
+
+### K1-27: Is the report's out-of-fold error an honest estimate of the error on fresh rows, and how optimistic is scoring the context rows?
+
+Pass `full`, 10 cell(s), spec `9950f2e1b6c5`. Mean over cells (sd):
+
+- `report`: seconds 3.995 (0.2454); oof_mae 0.2551 (0.01117); test_mae 0.2527 (0.006057); oof_gap 0.04347 (0.04389); oof_cover80 0.8015 (0.009637); test_cover80 0.8011 (0.02754); gbm_oof_mae 0.3568 (0.02361); ridge_oof_mae 0.8037 (0.02259)
+- `insample`: seconds 0.0968 (0.001033); insample_mae 0.2229 (0.01111); insample_over_test 0.8833 (0.06084)
+
+### K1-28: With a few extreme values in one driver, does Kumo Tabular with 4 estimators beat 1 estimator?
+
+Pass `full`, 10 cell(s), spec `f012640ac078`. Mean over cells (sd):
+
+- `est1`: seconds 0.1316 (0.00135); rmse 2.077 (0.0605)
+- `est4`: seconds 0.4897 (0.01977); rmse 0.7218 (0.02104)
+- `clean1`: seconds 0.1319 (0.0009944); rmse 0.5092 (0.01456)
+
+### K1-29: The shipped chronos2_lead (lead() gate, then validation on the last 3 origins of the history, then y mixed over 10 quantile paths of the covariate) on fresh seeds: does it still use a leading covariate, leave out an unrelated one and one that only shares the calendar, and hold its bands better than the plug-in path?
+
+Pass `full`, 10 cell(s), spec `fadcedcff000`. Mean over cells (sd):
+
+- `chronos2`: seconds 0.1032 (0.02946); mase 0.692 (0.06612); cover90 0.8933 (0.03406); cover90_after 0.8708 (0.04988); cover90_after_gap 0.04028 (0.04039); cover50 0.5087 (0.0487)
+- `chronos2_lead`: seconds 1.743 (0.3881); mase 0.6304 (0.07295); cover90 0.8654 (0.04395); cover90_after 0.8417 (0.04685); cover90_after_gap 0.06222 (0.04091); cover50 0.4788 (0.06871); used_share 0.6875 (0.3548); lead_found 0.5 (0.527); lag_found 1 (0)
+- `chronos2_lead_median`: seconds 1.057 (0.04272); mase 0.6306 (0.07403); cover90 0.774 (0.06982); cover90_after 0.7153 (0.09334); cover90_after_gap 0.1881 (0.08563); cover50 0.4019 (0.08042); used_share 0.6875 (0.3548); lead_found 0.5 (0.527); lag_found 1 (0)
+- `null_lead`: seconds 0.099 (0.002749); mase 0.692 (0.06612); cover90 0.8933 (0.03406); cover90_after 0.8708 (0.04988); cover90_after_gap 0.04028 (0.04039); cover50 0.5087 (0.0487); used_share 0 (0); lead_found 0 (0); lag_found 0.1 (0.3162)
+- `calendar_null_lead`: seconds 0.7072 (0.006033); mase 0.7052 (0.07834); cover90 0.8894 (0.03339); cover90_after 0.8681 (0.05248); cover90_after_gap 0.04528 (0.04013); cover50 0.4981 (0.04814); used_share 0.2875 (0.2704); lead_found 0 (0); lag_found 0 (0)
+- `seasonal_naive`: mase 0.9783 (0.1411)
+- `chronos2_lead_novalidate`: seconds 1.205 (0.008934); mase 0.6126 (0.06412); cover90 0.8442 (0.03732); cover90_after 0.8208 (0.04831); cover90_after_gap 0.07972 (0.04729); cover50 0.4596 (0.06212); used_share 1 (0); lead_found 1 (0); lag_found 1 (0)
 
 ## Not run: missing capability
 
@@ -377,4 +456,4 @@ Findings and protocol notes (evidence per checklist item in `kb/results/blind.js
 - V: used about 30,000 context rows, above the 10,000 the skill's K1-15 note calls the pretraining scope, with no error
 - V: REPORT.md is missing from workspace/vendors: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
 
-The skill now is `96d2634f60b395ed`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.
+The skill now is `6b0ae95363d1585b`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.

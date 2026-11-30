@@ -4,6 +4,7 @@
 
 - `sdm.models.KumoForecast(cross_channel=True)` then `model(x_context=[R, D], y_context=[R, Y], x_query=torch.empty(H, 0), alpha=, k=)`; `out.numerical` has shape `(H, Y)`. [claim: route-forecast-point]
 - It refuses fewer than 512 history rows with a `ValueError`. [claim: route-forecast-512]
+- A missing history value becomes 0 in raw units: one missing value 3 weeks before the origin moved its 13-week forecast by 4 to 7 percent of the series level (more than 5 percent on 7 of 10 seeds), against 0.2 percent for Chronos-2. Fill gaps first; `kumo_forecast` refuses missing values in the last 512 rows. [claim: fc-nan-zero=refuted, guards-tested]
 - Run it on CPU: on MPS its forward raises `TypeError` even with float32 inputs, because `sdm.nn.revin` casts to float64; `tools/forecast.py: kumo_forecast()` refuses `device="mps"` with that reason. [claim: fc-mps]
 - Columns in `x_query` are dropped with a warning: a future covariate path changes nothing. [claim: route-forecast-nofuture]
 - It returns one point per step and target; there are no quantiles to report as an interval. [claim: route-forecast-point]
@@ -22,6 +23,9 @@ point = F.kumo_forecast(y_hist, horizon=13, x_hist=backlog_hist, alpha=1.0)   # 
 - Without covariates call `tools/forecast.py: chronos2(y_hist, horizon=H, device="mps")`; `F.median(bands)` is the column ending in `q50`. [claim: fc-chronos-beats-kumo, fc-mps]
 - A past covariate with no future path still helps when it leads the series: `tools/forecast.py: chronos2_lead(y_hist, x_hist, horizon=H)` finds the lag L (1 to H) with the largest correlation of the differenced series on the history, shifts the covariate by L, and passes its observed values for steps 1 to L and a Chronos-2 forecast of it for the rest. On the K1-13 series (backlog leads y by 4 weeks) it found the 4-week lag at every origin of every seed and cut the mean MASE from 0.80 to 0.68, better on 9 of 10 seeds; the true future backlog would give 0.53. [claim: fc-chronos-lead-covariate, fc-lead-xcorr]
 - Its gate (|r| above 3 / sqrt(n)) left an unrelated covariate out on 9 of 10 seeds; on the tenth it let it in at 7 of 8 origins and cost 0.017 MASE, so the mean stayed within 0.002 of Chronos-2 alone. Report the `lag`, `r` and `use` it returns. [claim: fc-lead-null-gated]
+- The gate does not stop a covariate that only shares the series' calendar: an AR(1) with the same quarter-end spike passed at every origin, at lag 13, and cost 0.039 MASE, and removing the calendar profile before correlating did not keep it out. [claim: fc-lead-calendar-gated=refuted]
+- So `chronos2_lead` also scores the covariate on the last 3 origins of the history and uses it only when it beats y alone there (`validate=3`). On fresh seeds the calendar-only covariate was then used at 29 percent of origins and kept MASE within 0.013 of Chronos-2 alone, while the true lead was used at 69 percent and cut MASE from 0.69 to 0.63 (0.61 without the check). [claim: fc-lead-validated, fc-chronos-lead-covariate]
+- Bands: Chronos-2 alone held 86 percent of the actuals in its 90% band over these origins (74 to 96 by seed). Plugging the covariate's median forecast in as known left 58 percent inside the 90% band after the lead; mixing y forecasts over 10 quantile paths of the covariate (`paths="mixture"`, the default) held 80 percent, and 84 against 72 on fresh seeds. Check coverage by step on your own backtest before quoting a band; `tools/report.py` draws it. [claim: fc-chronos2-bands, fc-lead-bands]
 
 - It runs on MPS: `tools/forecast.py: chronos2(..., device="mps")` moves its inputs to the device, and the output matched CPU within 1e-4. [claim: fc-mps]
 - `sdm.models.Chronos2()` then `model(x_context=[R, D], y_context=[R, 1], x_query=[H, D])`: the future covariates are the same columns as `x_context`. Output `(H, 21)`, columns `0__q01, 0__q05, ..., 0__q99`. [claim: route-chronos-future]
@@ -33,13 +37,12 @@ bands, info = F.chronos2_lead(y_hist, backlog_hist, horizon=13, device="mps")  #
 point = F.median(bands)
 ```
 
-## Upstream documentation, untested
 
 
 ## Upstream documentation, untested
 
 Not verified here: stated by Nvidia, a paper or the brief, or measured without a clear verdict. Use only where it changes what you do. [claim: ops-macos-install]
 
-- Kumo Forecast's native horizon is 72 steps and missing values are zero-filled (read from source in the exploration chat). [doc: brief, source read]
+- Kumo Forecast's native horizon is 72 steps (longer horizons are autoregressive), its direct forecast reads only the last 512 history rows, and missing values are zero-filled in raw units (read from source: forecast/model.py, forecast/recipe.py). [doc: brief, source read]
 - Retrieval (`alpha < 1`) is active only when history is at least 512 plus the larger of 72 and the horizon; below that it is silently off. [doc: brief, source read]
 - No independent evaluation of Kumo Forecast against Chronos or TimesFM was found. [doc: brief, literature search]

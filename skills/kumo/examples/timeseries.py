@@ -113,3 +113,15 @@ q_lo, q_hi = [c for c in runs["base"].columns if c.endswith("q05")][0], [c for c
 print(f"base path, week 13: median {med['base'][-1]:.1f}, 90% band {runs['base'][q_lo].iloc[-1]:.1f} to {runs['base'][q_hi].iloc[-1]:.1f}")
 print("\nwhat this cannot tell you: Kumo Forecast returns points only (no interval) and ignores a future path; "
       "Chronos-2's quantiles were not calibrated here; four origins are a small sample.")
+
+# 7. the post-fit report on Chronos-2 with backlog at its lead over the whole history: a rolling-origin backtest
+#    against seasonal naive and ETS, band coverage by step, the lead found and its validation
+F.chronos2_lead(y, x, H, device=DEVICE)
+
+import json                                                       # noqa: E402
+import report as RP                                               # noqa: E402
+page = RP.write(None, HERE / "output" / "timeseries_report.html", budget="quick")
+head = json.loads(page.read_text().split('id="data-headline">')[1].split("</script>")[0])
+print(f"\nreport: output/{page.name}, monitoring baseline output/{page.with_suffix('.profile.json').name}")
+print("  " + head["text"])
+

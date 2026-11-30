@@ -1,0 +1,793 @@
+<!doctype html>
+<!-- what: Kumo post-fit report: understand, refine and monitor one fitted model (filled by tools/report.py) | for: the expert who owns the model -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronos-2 forecast of y</title>
+<style id="base">
+  :root {
+    --paper: #ffffff; --ink: #1c2430; --muted: #5b6471; --faint: #9aa1ab; --tint: #f3f4f6; --tint-2: #eaecef;
+    --rule: #e3e6ea; --navy: #1f3d63; --navy-2: #3f6189; --navy-tint: #e7edf5; --orange: #b85a1c; --orange-tint: #f7ebe2;
+    --ice: #b7bec8; --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --w: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body { margin: 0 auto; max-width: var(--w); padding: 40px 32px 80px; color: var(--ink); font: 15px/1.55 var(--sans);
+    font-variant-numeric: tabular-nums; }
+  body:not([data-tab="understand"]) [data-tab="understand"],
+  body:not([data-tab="refine"]) [data-tab="refine"],
+  body:not([data-tab="monitor"]) [data-tab="monitor"] { display: none; }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.005em; margin: 0; }
+  h2 { font-size: 23px; line-height: 1.25; }
+  h3 { font-size: 16.5px; margin: 26px 0 8px; }
+  p { margin: 0 0 10px; }
+  a { color: var(--navy); }
+  code, pre { font-family: var(--mono); font-size: 12.5px; }
+  pre { background: var(--tint); padding: 12px 14px; border-radius: 8px; overflow-x: auto; line-height: 1.45; }
+  .lede { color: var(--muted); max-width: 74ch; margin: 6px 0 18px; }
+  .note { color: var(--muted); font-size: 13px; max-width: 80ch; }
+  .note.err { color: var(--orange); }
+  .small { font-size: 12.5px; color: var(--muted); }
+  .num { text-align: right; }
+  .tone-good { color: var(--navy); }
+  .tone-bad { color: var(--orange); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--tint-2); font-size: 11.5px; margin: 0 4px 4px 0;
+    color: var(--muted); white-space: nowrap; }
+  .chip.navy { background: var(--navy-tint); color: var(--navy); }
+  .chip.orange { background: var(--orange-tint); color: var(--orange); }
+  table.t { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 6px 0 14px; }
+  table.t th { text-align: left; font-weight: 600; color: var(--muted); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 6px 10px 6px 0; vertical-align: bottom; }
+  table.t td { padding: 6px 10px 6px 0; vertical-align: top; }
+  table.t td.num, table.t th.num { text-align: right; }
+  table.t td.hot { background: var(--orange-tint); }
+  table.t td.cool { background: var(--navy-tint); }
+  .cardrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 10px; margin: 0 0 6px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px 36px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px 28px; align-items: start; }
+  .kv { display: grid; grid-template-columns: 200px 1fr; gap: 4px 16px; font-size: 13.5px; margin: 4px 0 14px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+  svg.chart text { font: 11px var(--sans); fill: var(--muted); }
+  svg.chart .ttl { font: 600 12.5px var(--sans); fill: var(--ink); }
+  svg.chart .axis { stroke: var(--faint); stroke-width: 1; fill: none; }
+  svg.chart .ref { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+  svg.chart .navy { stroke: var(--navy); fill: none; stroke-width: 1.9; }
+  svg.chart .grey { stroke: #7c8591; fill: none; stroke-width: 1.4; }
+  svg.chart .ice { stroke: var(--ice); fill: none; stroke-width: 0.8; opacity: 0.6; }
+  svg.chart .band { fill: var(--navy); opacity: 0.12; stroke: none; }
+  svg.chart .band2 { fill: var(--navy); opacity: 0.22; stroke: none; }
+  svg.chart .shade { fill: var(--tint-2); opacity: 0.8; stroke: none; }
+  svg.chart .dot { fill: var(--navy); stroke: none; }
+  svg.chart .dot-grey { fill: #8d96a2; stroke: none; }
+  svg.chart .dot-light { fill: var(--ice); stroke: none; }
+  svg.chart .dot-orange { fill: var(--orange); stroke: none; }
+  svg.chart .bar { fill: var(--navy); }
+  svg.chart .bar-grey { fill: var(--ice); }
+  svg.chart .bar-orange { fill: var(--orange); }
+  svg.chart .whisk { stroke: var(--ink); stroke-width: 1; opacity: 0.55; }
+  svg.chart .orange { stroke: var(--orange); fill: none; stroke-width: 1.9; }
+  .detail { display: grid; grid-template-rows: 0fr; opacity: 0; margin: 0; transition: grid-template-rows 340ms ease, opacity 240ms ease, margin 340ms ease; }
+  .detail > .inner { overflow: hidden; min-height: 0; }
+  .detail.open { grid-template-rows: 1fr; opacity: 1; margin: 10px 0 44px; }
+  .detail > .inner > .pad { padding: 22px 2px 6px; }
+  .more { background: none; border: 0; color: var(--navy); font: inherit; font-size: 13px; cursor: pointer; padding: 2px 0; }
+  details > summary { cursor: pointer; color: var(--navy); font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { .detail { transition: none; } }
+  @media (max-width: 720px) { body { padding: 24px 16px 60px; } .kv { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+<script id="lib">
+  const DP = {
+    read(id) { const el = document.getElementById(id); if (!el) return null; try { return JSON.parse(el.textContent); } catch (e) { return null; } },
+    h(tag, attrs = {}, ...kids) {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === 'text') el.textContent = v; else if (k === 'html') el.innerHTML = v; else if (k.startsWith('on')) el[k] = v; else el.setAttribute(k, v);
+      }
+      kids.flat().forEach(k => k != null && el.append(k.nodeType ? k : document.createTextNode(String(k))));
+      return el;
+    },
+    s(tag, attrs = {}, text) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) if (v != null) el.setAttribute(k, v);
+      if (text != null) el.textContent = text;
+      return el;
+    },
+    sig(x, d = 3) {
+      if (x == null || !isFinite(x)) return '–';
+      const a = Math.abs(x); if (a === 0) return '0';
+      if (a >= 1e5 || a < 1e-3) return Number(x).toExponential(d - 1);
+      return Number(Number(x).toPrecision(d)).toLocaleString('en-US', { maximumFractionDigits: 8 });
+    },
+    pct(x, d = 0) { return x == null || !isFinite(x) ? '–' : (100 * x).toFixed(d) + '%'; },
+    esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); },
+    table(cols, rows, opt = {}) {
+      const t = DP.h('table', { class: 't' }), hr = t.createTHead().insertRow(), tb = t.createTBody();
+      cols.forEach(c => hr.append(DP.h('th', { class: c.num ? 'num' : null, scope: 'col', text: c.label })));
+      rows.forEach(r => { const tr = tb.insertRow(); cols.forEach(c => {
+        const v = r[c.key], td = tr.insertCell(); if (c.num) td.className = 'num';
+        const out = c.fmt ? c.fmt(v, r) : (v == null ? '–' : v);
+        if (out && out.nodeType) td.append(out); else td.textContent = out;
+        if (c.cls) { const k = c.cls(v, r); if (k) td.classList.add(k); } }); });
+      return t;
+    },
+    chip(text, tone) { return DP.h('span', { class: 'chip' + (tone ? ' ' + tone : ''), text }); },
+    para(text, cls = 'note') { return DP.h('p', { class: cls, text }); },
+    head(box, title, lede) { box.append(DP.h('h2', { text: title })); if (lede) box.append(DP.h('p', { class: 'lede', text: lede })); },
+    ticks(a, b, n = 5) {
+      if (!(b > a)) return [a];
+      const raw = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+      const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p, out = [];
+      for (let v = Math.ceil(a / step - 1e-9) * step; v <= b + step * 1e-9; v += step) out.push(+v.toFixed(12));
+      return out;
+    },
+    ext(arrs, pad = 0.04, zero = false) {
+      let lo = Infinity, hi = -Infinity;
+      arrs.flat(2).forEach(v => { if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+      if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      if (!isFinite(lo)) return [0, 1];
+      if (lo === hi) { lo -= 0.5; hi += 0.5; }
+      const p = (hi - lo) * pad; return [lo - p, hi + p];
+    },
+    dateTicks(a, b) {
+      const out = [], span = b - a, d = new Date(a), y0 = d.getUTCFullYear();
+      if (span > 2.5 * 365 * 864e5) { const step = Math.max(1, Math.round(span / (365.25 * 864e5) / 6)); for (let y = y0; ; y += step) { const t = Date.UTC(y, 0, 1); if (t > b) break; if (t >= a) out.push(t); } }
+      else if (span > 100 * 864e5) { const months = span / (30.4 * 864e5), step = [1, 2, 3, 6, 12].find(s => months / s <= 7) || 12;
+        for (let k = 0; ; k++) { const t = Date.UTC(y0, d.getUTCMonth() + k, 1); if (t > b) break; if (t >= a && (new Date(t).getUTCMonth()) % step === 0) out.push(t); } }
+      return out.length >= 2 ? out : null;
+    },
+    dateFmt(ms, span) { const d = new Date(ms); const y = d.getUTCFullYear(), m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      return span > 3 * 365 * 864e5 ? String(y) : span > 120 * 864e5 ? `${y}-${m}` : `${y}-${m}-${String(d.getUTCDate()).padStart(2, '0')}`; },
+    // A numeric chart: layers of lines, areas, dots, bars and rules on linear axes with range-frame axis lines.
+    chart(spec) {
+      const W = spec.w || 720, H = spec.h || 280, m = Object.assign({ t: 18, r: 16, b: 32, l: 54 }, spec.m || {});
+      const svg = DP.s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': spec.label || spec.title || 'chart' });
+      const xv = [], yv = [];
+      spec.layers.forEach(L => {
+        if (L.x) xv.push(L.x); if (L.x0) xv.push(L.x0); if (L.x1) xv.push(L.x1); if (L.ys) yv.push(L.ys);
+        if (L.y) yv.push(L.y); if (L.lo) yv.push(L.lo); if (L.hi) yv.push(L.hi); if (L.y0) yv.push(L.y0); if (L.y1) yv.push(L.y1);
+        if (L.type === 'rule' && L.at != null) (L.axis === 'x' ? xv : yv).push([L.at]);
+      });
+      const [x0, x1] = spec.xd || DP.ext(xv, 0.02, spec.xzero), [y0, y1] = spec.yd || DP.ext(yv, 0.06, spec.yzero);
+      const sx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), sy = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+      const cid = 'c' + Math.random().toString(36).slice(2, 9), clip = DP.s('clipPath', { id: cid });
+      clip.append(DP.s('rect', { x: m.l - 4, y: m.t - 4, width: W - m.l - m.r + 8, height: H - m.t - m.b + 8 })); svg.append(clip);
+      const plot = DP.s('g', { 'clip-path': `url(#${cid})` }); svg.append(plot);
+      const P = (xs, ys) => xs.map((x, i) => (x == null || ys[i] == null || !isFinite(ys[i])) ? null : `${sx(x).toFixed(1)},${sy(ys[i]).toFixed(1)}`);
+      const path = pts => { let d = '', pen = false; pts.forEach(p => { if (p == null) { pen = false; return; } d += (pen ? 'L' : 'M') + p; pen = true; }); return d; };
+      for (const L of spec.layers) {
+        const c = L.cls, svg = plot;
+        if (L.type === 'shade') svg.append(DP.s('rect', { x: sx(L.from), y: m.t, width: Math.max(0, sx(L.to) - sx(L.from)), height: H - m.t - m.b, class: c || 'shade' }));
+        else if (L.type === 'area') { const top = P(L.x, L.hi).filter(Boolean), bot = P(L.x, L.lo).filter(Boolean).reverse(); if (top.length) svg.append(DP.s('path', { d: 'M' + top.join('L') + 'L' + bot.join('L') + 'Z', class: c || 'band' })); }
+        else if (L.type === 'line') svg.append(DP.s('path', { d: path(P(L.x, L.y)), class: c || 'navy', 'stroke-dasharray': L.dash ? '4 3' : null }));
+        else if (L.type === 'lines') L.ys.forEach(ys => svg.append(DP.s('path', { d: path(P(L.x, ys)), class: c || 'ice' })));
+        else if (L.type === 'dots') L.x.forEach((x, i) => { const y = L.y[i]; if (x == null || y == null) return; const e = DP.s('circle', { cx: sx(x), cy: sy(y), r: L.r || 3, class: (L.clsf ? L.clsf(i) : c) || 'dot' }); if (L.tip) e.append(DP.s('title', {}, L.tip(i))); svg.append(e); });
+        else if (L.type === 'vbars') L.x0.forEach((a, i) => { const b = L.x1[i], v = L.y[i]; svg.append(DP.s('rect', { x: sx(a) + 0.5, y: sy(Math.max(v, 0)), width: Math.max(0.5, sx(b) - sx(a) - 1), height: Math.abs(sy(v) - sy(0)), class: (L.clsf ? L.clsf(i) : c) || 'bar-grey' })); });
+        else if (L.type === 'whisk') L.x.forEach((x, i) => { if (L.lo[i] == null) return; svg.append(DP.s('line', { x1: sx(x), x2: sx(x), y1: sy(L.lo[i]), y2: sy(L.hi[i]), class: c || 'whisk' })); });
+        else if (L.type === 'rule') { if (L.axis === 'x') svg.append(DP.s('line', { x1: sx(L.at), x2: sx(L.at), y1: m.t, y2: H - m.b, class: c || 'ref' })); else svg.append(DP.s('line', { x1: m.l, x2: W - m.r, y1: sy(L.at), y2: sy(L.at), class: c || 'ref' })); if (L.label) svg.append(DP.s('text', { x: L.axis === 'x' ? sx(L.at) + 4 : W - m.r, y: L.axis === 'x' ? m.t + 10 : sy(L.at) - 4, 'text-anchor': L.axis === 'x' ? 'start' : 'end' }, L.label)); }
+        else if (L.type === 'diag') { const a = Math.max(x0, y0), b = Math.min(x1, y1); svg.append(DP.s('line', { x1: sx(a), y1: sy(a), x2: sx(b), y2: sy(b), class: 'ref' })); }
+        else if (L.type === 'rug') L.x.forEach(x => svg.append(DP.s('line', { x1: sx(x), x2: sx(x), y1: H - m.b, y2: H - m.b - 5, class: 'axis' })));
+        else if (L.type === 'text') svg.append(DP.s('text', { x: sx(L.x), y: sy(L.y), 'text-anchor': L.anchor || 'start', class: c || null }, L.text));
+      }
+      const xt = spec.xticks || (spec.dates && DP.dateTicks(x0, x1)) || DP.ticks(x0, x1, spec.nx || 6).filter(v => v >= x0 && v <= x1), yt = DP.ticks(y0, y1, spec.ny || 5).filter(v => v >= y0 && v <= y1);
+      const xf = spec.xfmt || (spec.dates ? (v => DP.dateFmt(v, x1 - x0)) : DP.sig), yf = spec.yfmt || DP.sig;
+      if (xt.length) svg.append(DP.s('line', { x1: sx(xt[0]), x2: sx(xt[xt.length - 1]), y1: H - m.b + 6, y2: H - m.b + 6, class: 'axis' }));
+      if (yt.length) svg.append(DP.s('line', { x1: m.l - 6, x2: m.l - 6, y1: sy(yt[0]), y2: sy(yt[yt.length - 1]), class: 'axis' }));
+      xt.forEach(v => svg.append(DP.s('text', { x: sx(v), y: H - m.b + 19, 'text-anchor': 'middle' }, xf(v))));
+      yt.forEach(v => svg.append(DP.s('text', { x: m.l - 10, y: sy(v) + 3.5, 'text-anchor': 'end' }, yf(v))));
+      if (spec.xl) svg.append(DP.s('text', { x: W - m.r, y: H - 2, 'text-anchor': 'end' }, spec.xl));
+      if (spec.yl) svg.append(DP.s('text', { x: m.l - 6, y: m.t - 6, 'text-anchor': 'start' }, spec.yl));
+      if (spec.title) svg.append(DP.s('text', { x: 0, y: 12, class: 'ttl' }, spec.title));
+      return svg;
+    },
+    // Horizontal bars or dots per labelled row (importance, model scores).
+    rows(spec) {
+      const n = spec.labels.length, rh = spec.rh || 26, W = spec.w || 720, m = Object.assign({ t: 22, r: 24, b: 30, l: spec.lw || 170 }, spec.m || {});
+      const H = m.t + m.b + n * rh, svg = DP.s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': spec.title || 'chart' });
+      const [x0, x1] = spec.xd || DP.ext([spec.v, spec.lo || [], spec.hi || [], spec.pts || [], (spec.rules || []).map(r => r.at), spec.extra || []], 0.04, spec.zero !== false);
+      const sx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), cy = i => m.t + i * rh + rh / 2;
+      spec.labels.forEach((lab, i) => svg.append(DP.s('text', { x: m.l - 12, y: cy(i) + 4, 'text-anchor': 'end', class: spec.bold && spec.bold(i) ? 'ttl' : null }, lab)));
+      if (x0 < 0 && x1 > 0) svg.append(DP.s('line', { x1: sx(0), x2: sx(0), y1: m.t - 4, y2: H - m.b + 2, class: 'axis' }));
+      (spec.rules || []).forEach(r => svg.append(DP.s('line', { x1: sx(r.at), x2: sx(r.at), y1: m.t - 4, y2: H - m.b + 2, class: 'ref' })));
+      spec.v.forEach((v, i) => {
+        if (v == null) return;
+        if (spec.bars) { const a = sx(Math.min(0, v)), b = sx(Math.max(0, v)); svg.append(DP.s('rect', { x: a, y: cy(i) - rh * 0.3, width: Math.max(1, b - a), height: rh * 0.6, class: spec.clsf ? spec.clsf(i) : 'bar' })); }
+        if (spec.lo && spec.lo[i] != null) svg.append(DP.s('line', { x1: sx(spec.lo[i]), x2: sx(spec.hi[i]), y1: cy(i), y2: cy(i), class: 'whisk' }));
+        (spec.pts ? spec.pts[i] || [] : []).forEach(p => p != null && svg.append(DP.s('circle', { cx: sx(p), cy: cy(i), r: 2.6, class: 'dot-light' })));
+        if (!spec.bars) { const e = DP.s('circle', { cx: sx(v), cy: cy(i), r: 4.6, class: spec.clsf ? spec.clsf(i) : 'dot' }); svg.append(e); }
+        if (spec.tag) svg.append(DP.s('text', { x: W - m.r + 20, y: cy(i) + 4, 'text-anchor': 'end' }, spec.tag(i)));
+      });
+      const xt = DP.ticks(x0, x1, 6).filter(v => v >= x0 && v <= x1);
+      if (xt.length) svg.append(DP.s('line', { x1: sx(xt[0]), x2: sx(xt[xt.length - 1]), y1: H - m.b + 8, y2: H - m.b + 8, class: 'axis' }));
+      xt.forEach(v => svg.append(DP.s('text', { x: sx(v), y: H - m.b + 21, 'text-anchor': 'middle' }, (spec.xfmt || DP.sig)(v))));
+      if (spec.xl) svg.append(DP.s('text', { x: W - m.r, y: 12, 'text-anchor': 'end' }, spec.xl));
+      return svg;
+    },
+    // One panel per section: opens when its card is chosen, renders its data once, one panel open per tab.
+    detail(el, data, gaps, render) {
+      if (!el) return; const key = el.id.replace(/^d-/, '');
+      const inner = el.querySelector('.pad'); let done = false;
+      document.addEventListener('dp:open', e => {
+        if (e.detail.tab !== el.dataset.tab) return;
+        const open = e.detail.id === key;
+        if (open && !done) {
+          done = true; const g = (gaps || []).find(x => x.section === key);
+          if (data == null) inner.append(DP.para('Not computed: ' + (g ? g.reason : 'no data for this section.')));
+          else try { render(inner, data); } catch (err) { inner.append(DP.para('This panel failed to draw: ' + err.message, 'note err')); console.error(err); }
+        }
+        el.classList.toggle('open', open); el.setAttribute('aria-hidden', String(!open));
+        if (open && e.detail.scroll) setTimeout(() => { const r = el.getBoundingClientRect(); if (r.top > innerHeight * 0.7) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 360);
+      });
+    },
+  };
+</script>
+</head>
+<body data-tab="understand">
+<header id="masthead">
+  <style>
+    #masthead { margin: 0 0 30px; }
+    #masthead .kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+    #masthead h1 { font-size: 34px; line-height: 1.15; }
+    #masthead .sub { color: var(--muted); margin: 8px 0 22px; font-size: 13.5px; }
+    #masthead nav { display: flex; gap: 6px; }
+    #masthead nav button { font: 500 14px var(--sans); color: var(--muted); background: none; border: 0; padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+    #masthead nav button:hover { background: var(--tint); }
+    #masthead nav button[aria-selected="true"] { background: var(--navy-tint); color: var(--navy); }
+  </style>
+  <p class="kicker">Kumo model report</p>
+  <h1>Chronos-2 forecast of y</h1>
+  <p class="sub">Chronos-2 · forecast · written 2026-11-30 00:43 UTC · budget quick</p>
+  <nav role="tablist" aria-label="Report sections">
+    <button role="tab" data-v="understand" aria-selected="true">Understand</button>
+    <button role="tab" data-v="refine" aria-selected="false">Refine</button>
+    <button role="tab" data-v="monitor" aria-selected="false">Monitor</button>
+  </nav>
+  <script>
+    (() => {
+      const nav = document.querySelector('#masthead nav');
+      const set = t => { document.body.dataset.tab = t; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === t)));
+        if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t); document.dispatchEvent(new CustomEvent('dp:tab', { detail: { tab: t } })); };
+      nav.addEventListener('click', e => { const b = e.target.closest('button'); if (b) set(b.dataset.v); });
+      const h = location.hash.slice(1); if (['understand', 'refine', 'monitor'].includes(h)) set(h);
+    })();
+  </script>
+</header>
+<script type="application/json" id="data-meta">
+  {"title":"Chronos-2 forecast of y","family":"forecast","task":"forecast","model":"Chronos-2","budget":"quick","written":"2026-11-30T00:43:30+00:00"}
+</script>
+<script type="application/json" id="data-headline">
+  {"text":"Over 3 rolling origins of 13 steps, the model's MASE is 0.559 against 0.595 for Chronos-2, y alone, 0.626 for ETS, 1.15 for seasonal naive. Its 80% bands held 67% of the backtest actuals. 1 next step to act on (Refine).","kpis":[{"label":"MASE","value":"0.559","note":"3 origins"},{"label":"Chronos-2, y alone","value":"0.595","note":"same origins"},{"label":"ETS","value":"0.626","note":"same origins"},{"label":"seasonal naive","value":"1.15","note":"same origins"},{"label":"80% band","value":"67%","note":"backtest coverage"}]}
+</script>
+<script type="application/json" id="data-cards">
+  {"understand":[{"id":"backtest","title":"Backtest","value":"MASE 0.559","reading":"Chronos-2, y alone 0.595","tone":"good"},{"id":"forecast","title":"Forecast","value":"13 steps","reading":"with history","tone":"plain"},{"id":"coverage","title":"Bands","value":"67% in 80%","reading":"39 backtest points","tone":"bad"}],"refine":[{"id":"fc_context","title":"What the model reads","value":"700 rows","reading":"Chronos-2 reads the last 700 of 700 rows (context length 8,192).…","tone":"plain"},{"id":"knobs","title":"Settings","value":"Chronos-2","reading":"with the skill's evidence","tone":"plain"},{"id":"next","title":"Next steps","value":"1","reading":"The 80% band held 67% of backtest actuals (95% interval 51% to 79%): t…","tone":"bad"}],"monitor":[{"id":"profile","title":"Baseline","value":"forecast saved","reading":"backtest band, coverage","tone":"plain"},{"id":"guards","title":"Guards","value":"none ran","reading":"no guard applies to this call","tone":"plain"},{"id":"identity","title":"Model & weights","value":"Chronos2","reading":"29ec3766d36d6f73f0696f85560a422f50e8498c","tone":"plain"},{"id":"provenance","title":"Provenance","value":"0.3.0","reading":"versions, timings, how to rebuild","tone":"plain"}]}
+</script>
+<script type="application/json" id="data-gaps">
+  [
+
+  ]
+</script>
+<script type="application/json" id="data-identity">
+  {"model":"Chronos2","family":"forecast","task":"forecast","settings":{"device":"mps"},"created":"2026-11-30T00:43:30+00:00","versions":{"python":"3.13.12","sdm":"0.3.0","torch":"2.15.0","numpy":"2.5.5","pandas":"3.1.1","sklearn":"1.9.1","statsmodels":"0.15.0","structured-data-models":"0.3.0"},"context_sha":"713507948cf16fec","threads":5,"paper":"https://arxiv.org/abs/2510.15821","source":"https://github.com/amazon-science/chronos-forecasting","release_date":"2025-10-17","parameter_count":"119.48M","code_license":"('Apache-2.0', 'https://github.com/amazon-science/chronos-forecasting/blob/main/LICENSE')","weights_license":"('Apache-2.0', 'https://huggingface.co/amazon/chronos-2')","metadata":{"Output":"21 quantiles per target and time step named ``\"{target}__q01\"``, ``\"{target}__q05\"`` through ``\"{target}__q95\"``, ``\"{target}__q99\"``","Missing Values":"Handled natively","Pretraining Scope":"Up to 8,192 rows and 32 columns"},"parameters_loaded":119476928,"recipe":"Recipe(\n  features=Sequential(\n    Standardize(),\n    Asinh(),\n  ),\n  target=Sequential(\n    Standardize(),\n    Asinh(),\n  ),\n  output=AverageEstimators(),\n)","weights":{"repo":"amazon/chronos-2","revision":"29ec3766d36d6f73f0696f85560a422f50e8498c","file":"model.safetensors","revision_kind":"commit","resolved_commit":"29ec3766d36d6f73f0696f85560a422f50e8498c","sha256":"ddcda3c7508bf2528087723e98a20707cc04b7f370ae275a9fd88078ddba4f42","bytes":477930472},"context_rows":700,"context_columns":1,"scope":{"text":"Up to 8,192 rows and 32 columns","rows":8192,"columns":null}}
+</script>
+<script type="application/json" id="data-knobs">
+  {"family":"Chronos-2","rows":[]}
+</script>
+<script type="application/json" id="data-next">
+  [
+    {"level":"act","text":"The 80% band held 67% of backtest actuals (95% interval 51% to 79%): too narrow. Widen it from the backtest errors (conformal) before quoting it.","claim":null}
+  ]
+</script>
+<script type="application/json" id="data-profile">
+  {"kind":"kumo-report-profile","version":1,"family":"forecast","task":"forecast","created":"2026-11-30T00:43:31+00:00","model":{"model":"Chronos2","settings":{"device":"mps"},"tool":"chronos2_lead"},"origin":"699","horizon":13,"scale":4.16978,"season":52,"forecast":{"1":[123.111,129.147,123.882,122.151,120.616,118.382,113.647,111.904,111.111,109.397,107.464,106.154,106.292],"5":[124.74,130.823,125.326,123.484,122.074,119.742,115.117,113.37,112.578,110.889,109.05,107.754,108.08],"10":[125.477,131.752,126.081,124.148,122.861,120.453,115.979,114.308,113.495,111.807,110.021,108.734,108.953],"15":[125.917,132.264,126.593,124.559,123.366,120.949,116.588,114.955,114.149,112.438,110.759,109.479,109.578],"20":[126.25,132.664,126.968,124.897,123.759,121.336,117.088,115.494,114.687,112.963,111.329,110.092,110.08],"25":[126.525,132.988,127.248,125.16,124.091,121.677,117.523,115.963,115.148,113.437,111.824,110.604,110.516],"30":[126.756,133.263,127.447,125.376,124.399,121.98,117.921,116.393,115.575,113.858,112.277,111.073,110.911],"35":[126.926,133.557,127.619,125.575,124.674,122.261,118.288,116.796,115.967,114.254,112.695,111.507,111.276],"40":[127.052,133.768,127.815,125.754,124.937,122.54,118.653,117.188,116.354,114.641,113.078,111.899,111.639],"45":[127.261,133.933,128.024,125.934,125.192,122.821,119.001,117.559,116.727,115.01,113.467,112.278,111.976],"50":[127.413,134.147,128.169,126.102,125.448,123.083,119.339,117.922,117.088,115.383,113.855,112.661,112.316],"55":[127.567,134.35,128.296,126.305,125.706,123.36,119.681,118.291,117.464,115.755,114.256,113.043,112.649],"60":[127.742,134.535,128.453,126.495,125.966,123.651,120.052,118.673,117.851,116.137,114.63,113.412,113.0],"65":[127.952,134.744,128.644,126.702,126.247,123.941,120.436,119.066,118.259,116.534,115.045,113.806,113.359],"70":[128.211,135.004,128.88,126.919,126.537,124.255,120.831,119.459,118.668,116.96,115.476,114.221,113.74],"75":[128.471,135.327,129.184,127.184,126.85,124.616,121.303,119.911,119.144,117.407,115.951,114.661,114.137],"80":[128.792,135.693,129.477,127.47,127.216,124.996,121.776,120.387,119.639,117.911,116.475,115.155,114.572],"85":[129.172,136.097,129.762,127.777,127.644,125.463,122.365,120.977,120.219,118.477,117.069,115.74,115.092],"90":[129.644,136.594,130.107,128.18,128.194,126.053,123.093,121.713,120.93,119.222,117.792,116.456,115.702],"95":[130.311,137.492,130.752,128.909,129.042,126.904,124.115,122.81,121.973,120.278,118.822,117.446,116.643],"99":[131.533,139.138,132.026,130.212,130.822,128.587,125.929,124.761,123.819,121.992,120.59,119.33,118.461]},"backtest_mase":[0.644585,0.417602,0.615178],"coverage_ref":{"80":0.666667,"90":0.846154,"50":0.410256}}
+</script>
+<script type="application/json" id="data-guards">
+  [
+
+  ]
+</script>
+<script type="application/json" id="data-provenance">
+  {"versions":{"python":"3.13.12","sdm":"0.3.0","torch":"2.15.0","numpy":"2.5.5","pandas":"3.1.1","sklearn":"1.9.1","statsmodels":"0.15.0","structured-data-models":"0.3.0"},"settings":{"device":"mps"},"seconds_fit":{"fit_predict":0.013},"created":"2026-11-30T00:43:30+00:00","context_sha":"713507948cf16fec","call":{"module":"forecast","fn":"chronos2_lead"},"report_seconds":{"identity":0.17,"forecast_all":1.19,"knobs":0.0,"next":0.0,"profile":0.0},"budget":"quick","extra":{"horizon":13,"context_length":8192,"tool":"chronos2_lead","lead":{"lag":4,"r":0.395802,"threshold":0.113796,"use":true,"season":52,"calendar_lag":false,"boundary_lag":false,"validation":{"origins":3,"mase_with":0.560484,"mase_alone":0.595135},"known_steps":4,"paths":"mixture"},"max_lag":13,"gate":3.0},"total_seconds":1.4}
+</script>
+<script type="application/json" id="data-forecast">
+  {"x_hist":[544,545,546,547,548,549,550,551,552,553,554,555,556,557,558,559,560,561,562,563,564,565,566,567,568,569,570,571,572,573,574,575,576,577,578,579,580,581,582,583,584,585,586,587,588,589,590,591,592,593,594,595,596,597,598,599,600,601,602,603,604,605,606,607,608,609,610,611,612,613,614,615,616,617,618,619,620,621,622,623,624,625,626,627,628,629,630,631,632,633,634,635,636,637,638,639,640,641,642,643,644,645,646,647,648,649,650,651,652,653,654,655,656,657,658,659,660,661,662,663,664,665,666,667,668,669,670,671,672,673,674,675,676,677,678,679,680,681,682,683,684,685,686,687,688,689,690,691,692,693,694,695,696,697,698,699],"y_hist":[121.808,125.266,118.546,119.934,123.291,120.389,114.04,116.004,111.881,112.772,109.3,108.499,109.003,106.219,112.14,106.4,103.749,103.377,104.334,103.45,106.217,107.237,107.148,109.723,116.619,117.44,117.814,129.359,126.503,124.475,125.978,130.091,127.741,129.303,125.651,123.051,127.418,125.752,123.607,122.699,125.435,124.213,120.912,121.693,123.703,124.068,123.061,124.521,124.046,119.964,121.149,123.597,118.29,125.1,119.446,119.841,116.258,114.037,107.822,105.547,105.577,103.481,100.274,100.259,106.53,104.001,110.791,104.72,106.0,106.666,103.776,106.883,106.987,110.22,111.141,113.958,115.21,112.782,114.629,123.423,119.617,123.66,121.028,126.188,127.145,123.352,122.44,124.478,118.369,121.753,121.541,118.394,124.887,122.582,119.997,126.292,123.678,126.583,129.805,131.019,131.533,130.056,129.264,125.414,125.206,130.621,120.036,116.434,118.216,118.099,118.725,112.734,112.662,109.531,114.625,109.287,111.013,112.351,116.82,108.155,106.625,108.193,109.988,115.59,114.935,114.739,120.271,119.408,121.145,123.989,122.95,130.783,125.834,123.369,125.867,124.714,126.445,126.954,125.176,126.823,129.108,124.413,122.17,123.979,134.0,124.161,126.489,127.605,130.879,130.767,129.555,126.18,127.935,126.659,125.558,130.126],"x_future":[700,701,702,703,704,705,706,707,708,709,710,711,712],"bands":{"1":[123.111,129.147,123.882,122.151,120.616,118.382,113.647,111.904,111.111,109.397,107.464,106.154,106.292],"5":[124.74,130.823,125.326,123.484,122.074,119.742,115.117,113.37,112.578,110.889,109.05,107.754,108.08],"10":[125.477,131.752,126.081,124.148,122.861,120.453,115.979,114.308,113.495,111.807,110.021,108.734,108.953],"15":[125.917,132.264,126.593,124.559,123.366,120.949,116.588,114.955,114.149,112.438,110.759,109.479,109.578],"20":[126.25,132.664,126.968,124.897,123.759,121.336,117.088,115.494,114.687,112.963,111.329,110.092,110.08],"25":[126.525,132.988,127.248,125.16,124.091,121.677,117.523,115.963,115.148,113.437,111.824,110.604,110.516],"30":[126.756,133.263,127.447,125.376,124.399,121.98,117.921,116.393,115.575,113.858,112.277,111.073,110.911],"35":[126.926,133.557,127.619,125.575,124.674,122.261,118.288,116.796,115.967,114.254,112.695,111.507,111.276],"40":[127.052,133.768,127.815,125.754,124.937,122.54,118.653,117.188,116.354,114.641,113.078,111.899,111.639],"45":[127.261,133.933,128.024,125.934,125.192,122.821,119.001,117.559,116.727,115.01,113.467,112.278,111.976],"50":[127.413,134.147,128.169,126.102,125.448,123.083,119.339,117.922,117.088,115.383,113.855,112.661,112.316],"55":[127.567,134.35,128.296,126.305,125.706,123.36,119.681,118.291,117.464,115.755,114.256,113.043,112.649],"60":[127.742,134.535,128.453,126.495,125.966,123.651,120.052,118.673,117.851,116.137,114.63,113.412,113.0],"65":[127.952,134.744,128.644,126.702,126.247,123.941,120.436,119.066,118.259,116.534,115.045,113.806,113.359],"70":[128.211,135.004,128.88,126.919,126.537,124.255,120.831,119.459,118.668,116.96,115.476,114.221,113.74],"75":[128.471,135.327,129.184,127.184,126.85,124.616,121.303,119.911,119.144,117.407,115.951,114.661,114.137],"80":[128.792,135.693,129.477,127.47,127.216,124.996,121.776,120.387,119.639,117.911,116.475,115.155,114.572],"85":[129.172,136.097,129.762,127.777,127.644,125.463,122.365,120.977,120.219,118.477,117.069,115.74,115.092],"90":[129.644,136.594,130.107,128.18,128.194,126.053,123.093,121.713,120.93,119.222,117.792,116.456,115.702],"95":[130.311,137.492,130.752,128.909,129.042,126.904,124.115,122.81,121.973,120.278,118.822,117.446,116.643],"99":[131.533,139.138,132.026,130.212,130.822,128.587,125.929,124.761,123.819,121.992,120.59,119.33,118.461]},"dates":false,"horizon":13,"season":52,"tool":"chronos2_lead"}
+</script>
+<script type="application/json" id="data-backtest">
+  {"origins":[{"origin":661,"x":661,"actual":[112.351,116.82,108.155,106.625,108.193,109.988,115.59,114.935,114.739,120.271,119.408,121.145,123.989],"error":null,"pred":{"model":[109.548,114.958,107.216,108.147,108.75,109.398,110.622,112.091,113.092,114.488,116.341,117.67,119.439],"seasonal naive":[104.001,110.791,104.72,106.0,106.666,103.776,106.883,106.987,110.22,111.141,113.958,115.21,112.782],"ETS":[109.497,115.375,108.627,109.868,109.987,111.423,112.597,115.026,115.668,117.503,119.227,120.858,122.428],"Chronos-2, y alone":[108.468,114.699,107.839,108.714,109.338,110.303,111.409,113.3,114.454,115.866,117.112,118.79,119.92]},"bands":{"1":[105.172,109.97,102.489,103.352,103.441,103.513,104.284,105.292,106.647,107.781,109.699,111.035,112.255],"5":[106.561,111.625,103.94,104.844,104.899,105.179,105.982,107.157,108.434,109.597,111.512,112.805,114.227],"10":[107.325,112.439,104.723,105.658,105.747,106.085,106.935,108.238,109.442,110.634,112.514,113.805,115.322],"15":[107.781,112.945,105.223,106.159,106.31,106.737,107.608,108.97,110.124,111.348,113.21,114.509,116.103],"20":[108.126,113.328,105.605,106.537,106.774,107.236,108.154,109.547,110.663,111.925,113.785,115.096,116.736],"25":[108.415,113.651,105.933,106.859,107.167,107.686,108.637,110.047,111.137,112.434,114.283,115.607,117.287],"30":[108.666,113.936,106.226,107.145,107.521,108.064,109.063,110.498,111.562,112.879,114.727,116.065,117.761],"35":[108.9,114.204,106.491,107.407,107.842,108.418,109.482,110.923,111.973,113.309,115.154,116.489,118.204],"40":[109.123,114.459,106.741,107.661,108.153,108.754,109.871,111.322,112.363,113.718,115.565,116.895,118.629],"45":[109.337,114.711,106.985,107.909,108.453,109.079,110.257,111.708,112.724,114.111,115.957,117.292,119.037],"50":[109.548,114.958,107.216,108.147,108.75,109.398,110.622,112.091,113.092,114.488,116.341,117.67,119.439],"55":[109.754,115.203,107.446,108.387,109.048,109.718,110.988,112.478,113.448,114.878,116.729,118.065,119.824],"60":[109.96,115.458,107.669,108.632,109.345,110.047,111.365,112.895,113.832,115.289,117.144,118.463,120.241],"65":[110.176,115.72,107.896,108.887,109.668,110.38,111.768,113.318,114.229,115.718,117.578,118.898,120.672],"70":[110.404,115.998,108.138,109.157,110.0,110.738,112.199,113.769,114.642,116.158,118.04,119.347,121.138],"75":[110.65,116.297,108.399,109.443,110.359,111.125,112.669,114.267,115.095,116.659,118.555,119.84,121.649],"80":[110.934,116.638,108.7,109.758,110.759,111.558,113.181,114.806,115.606,117.201,119.139,120.389,122.236],"85":[111.267,117.041,109.056,110.129,111.234,112.048,113.787,115.439,116.217,117.845,119.809,121.038,122.907],"90":[111.694,117.566,109.542,110.597,111.821,112.672,114.541,116.218,116.963,118.653,120.641,121.898,123.806],"95":[112.383,118.436,110.33,111.356,112.674,113.547,115.603,117.3,118.058,119.777,121.808,123.034,124.98],"99":[113.452,119.938,111.532,112.447,114.244,115.186,117.511,119.357,119.999,121.706,123.591,124.822,127.044]},"mase":{"model":0.644585,"seasonal naive":1.47285,"ETS":0.373479,"Chronos-2, y alone":0.54198}},{"origin":674,"x":674,"actual":[122.95,130.783,125.834,123.369,125.867,124.714,126.445,126.954,125.176,126.823,129.108,124.413,122.17],"error":null,"pred":{"model":[123.301,129.159,126.659,126.645,127.564,128.197,127.404,127.376,126.904,126.855,126.406,126.054,126.07],"seasonal naive":[114.629,123.423,119.617,123.66,121.028,126.188,127.145,123.352,122.44,124.478,118.369,121.753,121.541],"ETS":[124.315,132.437,128.114,129.329,129.982,130.842,130.179,130.192,129.658,128.716,128.592,127.644,128.371],"Chronos-2, y alone":[123.681,130.587,126.977,127.998,128.765,129.327,128.712,128.652,128.593,128.059,128.004,127.583,127.275]},"bands":{"1":[119.72,124.939,122.548,122.728,122.892,123.047,121.095,121.033,120.854,120.301,120.14,119.167,119.279],"5":[120.906,126.394,123.816,123.964,124.248,124.503,122.785,122.734,122.463,122.036,121.711,120.942,121.085],"10":[121.549,127.077,124.54,124.636,125.011,125.272,123.738,123.682,123.383,122.977,122.67,121.998,122.101],"15":[121.938,127.508,124.999,125.063,125.488,125.835,124.42,124.348,123.995,123.683,123.32,122.724,122.857],"20":[122.229,127.831,125.348,125.399,125.895,126.246,124.956,124.901,124.527,124.243,123.866,123.328,123.451],"25":[122.47,128.093,125.611,125.654,126.214,126.627,125.438,125.361,124.961,124.716,124.334,123.846,123.948],"30":[122.658,128.382,125.836,125.89,126.518,126.962,125.869,125.81,125.392,125.187,124.79,124.342,124.423],"35":[122.841,128.588,126.059,126.089,126.791,127.302,126.262,126.223,125.778,125.618,125.206,124.799,124.857],"40":[123.007,128.745,126.282,126.273,127.053,127.595,126.667,126.616,126.166,126.025,125.607,125.198,125.266],"45":[123.153,128.964,126.471,126.448,127.31,127.898,127.019,127.012,126.542,126.466,126.026,125.654,125.678],"50":[123.301,129.159,126.659,126.645,127.564,128.197,127.404,127.376,126.904,126.855,126.406,126.054,126.07],"55":[123.462,129.323,126.845,126.825,127.828,128.501,127.743,127.757,127.276,127.267,126.821,126.516,126.476],"60":[123.628,129.5,127.022,127.008,128.08,128.831,128.15,128.134,127.653,127.676,127.199,126.922,126.879],"65":[123.802,129.703,127.224,127.206,128.368,129.155,128.532,128.561,128.063,128.125,127.64,127.394,127.307],"70":[123.998,129.954,127.468,127.421,128.651,129.487,128.95,128.955,128.465,128.584,128.09,127.898,127.762],"75":[124.22,130.295,127.742,127.647,128.966,129.902,129.437,129.456,128.94,129.107,128.568,128.41,128.252],"80":[124.472,130.59,128.03,127.893,129.335,130.311,129.872,129.938,129.445,129.679,129.106,129.005,128.815],"85":[124.784,130.919,128.317,128.183,129.76,130.83,130.483,130.542,130.051,130.314,129.741,129.68,129.408],"90":[125.195,131.357,128.667,128.574,130.274,131.462,131.253,131.271,130.808,131.192,130.5,130.591,130.234],"95":[125.854,132.081,129.306,129.249,131.069,132.43,132.291,132.341,131.851,132.337,131.599,131.714,131.254],"99":[126.894,133.365,130.439,130.378,132.582,134.339,134.089,134.231,133.734,134.442,133.504,133.695,133.291]},"mase":{"model":0.417602,"seasonal naive":0.957428,"ETS":0.826233,"Chronos-2, y alone":0.594033}},{"origin":687,"x":687,"actual":[123.979,134.0,124.161,126.489,127.605,130.879,130.767,129.555,126.18,127.935,126.659,125.558,130.126],"error":null,"pred":{"model":[124.138,129.449,125.717,123.559,124.577,124.869,125.065,125.756,126.171,127.468,127.035,125.897,125.725],"seasonal naive":[118.394,124.887,122.582,119.997,126.292,123.678,126.583,129.805,131.019,131.533,130.056,129.264,125.414],"ETS":[122.758,129.185,124.094,122.414,123.493,124.123,125.335,125.463,126.5,127.284,126.177,125.921,125.791],"Chronos-2, y alone":[122.769,129.237,124.079,123.408,123.791,124.68,125.29,125.627,126.701,126.825,126.645,126.057,125.648]},"bands":{"1":[120.729,125.577,122.016,119.958,119.986,119.627,119.547,120.125,120.813,121.577,121.631,120.314,119.982],"5":[121.835,126.834,123.124,121.165,121.31,121.06,121.001,121.606,122.225,123.066,123.014,121.816,121.591],"10":[122.41,127.478,123.785,121.816,122.011,121.84,121.783,122.466,123.032,123.92,123.867,122.652,122.427],"15":[122.772,127.885,124.183,122.171,122.469,122.388,122.35,123.066,123.577,124.584,124.434,123.267,123.03],"20":[123.048,128.188,124.485,122.43,122.839,122.831,122.834,123.565,124.044,125.104,124.909,123.73,123.523],"25":[123.28,128.446,124.739,122.65,123.181,123.207,123.246,123.977,124.432,125.542,125.309,124.122,123.939],"30":[123.492,128.698,124.972,122.847,123.469,123.574,123.65,124.371,124.811,125.965,125.683,124.519,124.329],"35":[123.651,128.91,125.189,123.036,123.758,123.889,123.999,124.74,125.157,126.36,126.023,124.89,124.706],"40":[123.797,129.074,125.371,123.226,124.031,124.231,124.38,125.079,125.502,126.73,126.377,125.214,125.036],"45":[123.969,129.253,125.541,123.388,124.297,124.532,124.698,125.431,125.841,127.115,126.716,125.583,125.385],"50":[124.138,129.449,125.717,123.559,124.577,124.869,125.065,125.756,126.171,127.468,127.035,125.897,125.725],"55":[124.282,129.612,125.9,123.742,124.846,125.156,125.386,126.109,126.509,127.864,127.402,126.266,126.062],"60":[124.432,129.778,126.092,123.927,125.132,125.51,125.747,126.438,126.845,128.244,127.737,126.606,126.407],"65":[124.607,129.975,126.271,124.132,125.424,125.829,126.106,126.825,127.233,128.669,128.135,127.013,126.781],"70":[124.8,130.217,126.454,124.345,125.727,126.199,126.473,127.185,127.607,129.085,128.532,127.381,127.179],"75":[124.992,130.535,126.656,124.6,126.066,126.609,126.903,127.625,128.055,129.581,128.973,127.847,127.611],"80":[125.233,130.818,126.881,124.897,126.448,127.02,127.3,128.061,128.53,130.091,129.489,128.338,128.089],"85":[125.539,131.129,127.17,125.263,126.904,127.583,127.834,128.605,129.115,130.657,130.103,128.893,128.622],"90":[125.952,131.54,127.512,125.756,127.441,128.199,128.502,129.23,129.842,131.42,130.8,129.616,129.349],"95":[126.596,132.215,128.09,126.455,128.241,129.109,129.412,130.232,130.853,132.467,131.906,130.652,130.319],"99":[127.695,133.488,129.154,127.66,129.75,130.839,131.009,131.878,132.658,134.411,133.825,132.446,132.224]},"mase":{"model":0.615178,"seasonal naive":1.03319,"ETS":0.677886,"Chronos-2, y alone":0.649392}}],"summary":{"Chronos-2, y alone":{"mase":0.595135,"per_origin":[0.54198,0.594033,0.649392],"by_step":[0.468693,0.567919,0.123486,0.785019,0.629155,0.889963,0.956755,0.581909,0.337814,0.543197,0.274725,0.483439,1.09468]},"ETS":{"mase":0.625866,"per_origin":[0.373479,0.826233,0.677886],"by_step":[0.437113,0.633943,0.225703,1.06398,0.802564,1.14601,0.974483,0.593451,0.458882,0.426804,0.0944269,0.310462,0.968431]},"model":{"mase":0.559122,"per_origin":[0.644585,0.417602,0.615178],"by_step":[0.267,0.644096,0.266265,0.618959,0.42274,0.806771,0.933781,0.567254,0.271729,0.506684,0.493571,0.438751,1.03098]},"seasonal naive":{"mase":1.15449,"per_origin":[1.47285,0.957428,1.03319],"by_step":[1.78574,1.80375,0.900513,0.592949,0.615004,1.1953,1.09332,0.949453,0.970495,1.2121,1.56992,0.988072,1.33176]}},"coverage":{"80":{"overall":0.666667,"by_step":[0.666667,0.666667,1.0,0.333333,0.666667,0.333333,0.333333,0.666667,1.0,0.666667,1.0,1.0,0.333333],"n":39,"ci":[0.509771,0.793672],"known_steps":0.666667,"after_lag":0.666667},"90":{"overall":0.846154,"by_step":[1.0,0.666667,1.0,0.333333,1.0,0.666667,0.666667,1.0,1.0,0.666667,1.0,1.0,1.0],"n":39,"ci":[0.702702,0.927526],"known_steps":0.75,"after_lag":0.888889},"50":{"overall":0.410256,"by_step":[0.666667,0.0,0.666667,0.0,0.333333,0.333333,0.333333,0.333333,1.0,0.666667,0.333333,0.666667,0.0],"n":39,"ci":[0.270791,0.565817],"known_steps":0.333333,"after_lag":0.444444}},"paired":[{"baseline":"Chronos-2, y alone","diff":-0.0360131,"se":0.0805558,"wins":2,"origins":3},{"baseline":"ETS","diff":-0.0667442,"se":0.196234,"wins":2,"origins":3},{"baseline":"seasonal naive","diff":-0.595368,"se":0.121642,"wins":3,"origins":3}],"season":52,"horizon":13,"covariates":null}
+</script>
+<script type="application/json" id="data-coverage">
+  {"overall":0.666667,"by_step":[0.666667,0.666667,1.0,0.333333,0.666667,0.333333,0.333333,0.666667,1.0,0.666667,1.0,1.0,0.333333],"n":39,"ci":[0.509771,0.793672],"known_steps":0.666667,"after_lag":0.666667}
+</script>
+<script type="application/json" id="data-fc_context">
+  {"rows":700,"covariates":["covariate"],"season":52,"horizon":13,"tool":"chronos2_lead","missing":0,"used":700,"limit":8192,"note":"Chronos-2 reads the last 700 of 700 rows (context length 8,192).","lead":{"lag":4,"r":0.395802,"threshold":0.113796,"use":true,"season":52,"calendar_lag":false,"boundary_lag":false,"validation":{"origins":3,"mase_with":0.560484,"mase_alone":0.595135},"known_steps":4,"paths":"mixture","max_lag":13}}
+</script>
+<section id="headline" data-tab="understand">
+  <style>
+    #headline { margin: 0 0 30px; }
+    #headline .say { font: 19px/1.5 var(--serif); max-width: 68ch; margin: 0 0 22px; }
+    #headline .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 28px; }
+    #headline .k .v { font: 600 30px/1.1 var(--serif); }
+    #headline .k .l { font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+    #headline .k .n { font-size: 12.5px; color: var(--faint); }
+  </style>
+  <p class="say"></p>
+  <div class="kpis"></div>
+  <script>
+    (() => {
+      const d = DP.read('data-headline'); if (!d) return;
+      document.querySelector('#headline .say').textContent = d.text;
+      const box = document.querySelector('#headline .kpis');
+      (d.kpis || []).forEach(k => box.append(DP.h('div', { class: 'k' }, DP.h('div', { class: 'v', text: k.value }), DP.h('div', { class: 'l', text: k.label }), DP.h('div', { class: 'n', text: k.note || '' }))));
+    })();
+  </script>
+</section>
+<section id="cards">
+  <style>
+    #cards button { text-align: left; font: inherit; color: inherit; border: 0; background: var(--tint); border-radius: 12px; padding: 12px 14px 13px; cursor: pointer;
+      transition: background 160ms ease, transform 160ms ease; min-height: 104px; }
+    #cards button:hover { background: var(--tint-2); transform: translateY(-1px); }
+    #cards button[aria-expanded="true"] { background: var(--navy-tint); }
+    #cards .t { font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+    #cards .v { font: 600 18px/1.25 var(--serif); margin: 7px 0 4px; overflow-wrap: anywhere; }
+    #cards button[data-tone="bad"] .v { color: var(--orange); }
+    #cards button[data-tone="good"] .v { color: var(--navy); }
+    #cards .r { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+  </style>
+  <div class="row cardrow" data-tab="understand"></div>
+  <div class="row cardrow" data-tab="refine"></div>
+  <div class="row cardrow" data-tab="monitor"></div>
+  <script>
+    (() => {
+      const all = DP.read('data-cards') || {};
+      document.querySelectorAll('#cards .row').forEach(row => {
+        const tab = row.dataset.tab, list = all[tab] || [];
+        list.forEach(c => row.append(DP.h('button', { 'data-id': c.id, 'data-tone': c.tone, 'aria-expanded': 'false', 'aria-controls': 'd-' + c.id,
+          onclick: () => document.dispatchEvent(new CustomEvent('dp:open', { detail: { tab, id: row.querySelector(`[data-id="${c.id}"]`).getAttribute('aria-expanded') === 'true' ? null : c.id, scroll: true } })) },
+          DP.h('div', { class: 't', text: c.title }), DP.h('div', { class: 'v', text: c.value }), DP.h('div', { class: 'r', text: c.reading || '' }))));
+        if (!list.length) row.append(DP.para('Nothing to show on this tab.'));
+      });
+      document.addEventListener('dp:open', e => document.querySelectorAll(`#cards .row[data-tab="${e.detail.tab}"] button`).forEach(b => b.setAttribute('aria-expanded', String(b.dataset.id === e.detail.id))));
+      requestAnimationFrame(() => ['understand', 'refine', 'monitor'].forEach(tab => { const f = (all[tab] || [])[0]; if (f) document.dispatchEvent(new CustomEvent('dp:open', { detail: { tab, id: f.id } })); }));
+    })();
+  </script>
+</section>
+<section id="d-accuracy" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-accuracy'), DP.read('data-gaps'), (box, d) => {
+      const met = d.primary, hb = d.higher_better, names = Object.keys(d.overall), lab = met === 'log_loss' ? 'log loss' : met.toUpperCase();
+      DP.head(box, 'Accuracy on held-out rows', `Every score comes from refits on ${d.how}: an in-context model is never scored on rows it was shown. The baselines were fitted on the same folds. ${hb ? 'Higher' : 'Lower'} is better.`);
+      box.append(DP.rows({ labels: names, v: names.map(n => d.overall[n][met]), pts: names.map(n => d.folds.map(f => (f.models[n] || {})[met])),
+        clsf: i => names[i] === 'Kumo' ? 'dot' : 'dot-grey', bold: i => names[i] === 'Kumo', xl: `${lab}: all held-out rows (large dot) and each fold (small dots)`, zero: false, lw: 180 }));
+      if (d.paired.length) {
+        box.append(DP.h('h3', { text: 'Kumo against each baseline' }));
+        box.append(DP.table([{ key: 'baseline', label: 'Baseline' }, { key: 'diff', label: `Kumo − baseline (${lab})`, num: true, fmt: v => DP.sig(v) },
+          { key: 'lo', label: '95% interval', num: true, fmt: (v, r) => v == null ? '–' : `${DP.sig(r.lo)} to ${DP.sig(r.hi)}` },
+          { key: 'wins', label: 'Folds Kumo won', num: true, fmt: (v, r) => `${v} of ${r.folds}` }],
+          d.paired, {}));
+        box.append(DP.para(`Interval: paired bootstrap over ${d.unit} of the held-out predictions (300 resamples).`));
+      }
+      const keys = met === 'mae' ? ['mae', 'rmse', 'r2', 'crps', 'cover80', 'width80', 'bias'] : ['auroc', 'log_loss', 'brier', 'accuracy', 'ece', 'mean_p'];
+      const lbl = { mae: 'MAE', rmse: 'RMSE', r2: 'R²', crps: 'CRPS', cover80: '80% band', width80: 'band width', bias: 'bias', auroc: 'AUROC', log_loss: 'log loss', brier: 'Brier', accuracy: 'accuracy', ece: 'ECE', mean_p: 'mean P' };
+      box.append(DP.h('h3', { text: 'All measures' }));
+      box.append(DP.table([{ key: 'name', label: 'Model' }, ...keys.map(k => ({ key: k, label: lbl[k], num: true, fmt: v => k === 'cover80' ? DP.pct(v) : DP.sig(v) }))],
+        names.map(n => Object.assign({ name: n }, d.overall[n]))));
+      box.append(DP.para('The training distribution baseline predicts the training targets\' quantiles for every row, so its band coverage and CRPS are comparable. Gradient boosting runs with early stopping on 15% of the training rows when a fold has 200 rows or more.'));
+    }))();
+  </script>
+</section>
+<section id="d-importance" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-importance'), DP.read('data-gaps'), (box, d) => {
+      const f = d.features, met = d.metric === 'log_loss' ? 'log loss' : d.metric.toUpperCase();
+      DP.head(box, 'What the model relies on', `How much worse the held-out ${met} gets when one column is shuffled (${d.rows_per_fold.toLocaleString()} rows in each of ${d.folds} folds). Bars are the mean, the line spans the folds; orange where shuffling helped.`);
+      box.append(DP.rows({ labels: f.map(r => r.feature), v: f.map(r => r.mean), lo: f.map(r => r.min), hi: f.map(r => r.max), bars: true,
+        clsf: i => f[i].mean < 0 ? 'bar-orange' : (f[i].min > 0 ? 'bar' : 'bar-grey'), xl: `rise in ${met}`, lw: 170 }));
+      const weak = f.filter(r => r.min <= 0 && r.max >= 0).map(r => r.feature);
+      if (weak.length) box.append(DP.para(`Grey bars cross zero on some fold: ${weak.join(', ')}. Their effect is not distinguishable from shuffling noise here.`));
+      box.append(DP.para('Shuffling breaks a column\'s link to the target and to the other columns, so two correlated columns can each look unimportant while together they matter.'));
+    }))();
+  </script>
+</section>
+<section id="d-effects" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-effects'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'How the prediction moves', `${d.target} as one feature sweeps its range, the others held at each row's values: the average (navy) and one line per row (grey), on ${d.rows}. Shaded: beyond the context's range, where the model squashes inputs.`);
+      const grid = DP.h('div', { class: 'grid3' }); box.append(grid);
+      d.features.forEach(e => {
+        const cell = DP.h('div'); grid.append(cell);
+        const dir = e.direction > 0 ? '↑' : e.direction < 0 ? '↓' : '';
+        cell.append(DP.h('div', { class: 'small' }, DP.h('strong', { text: e.feature + ' ', class: e.direction < 0 ? 'tone-bad' : 'tone-good' }), `${dir} swing ${DP.sig(e.swing)}` + (e.spread != null ? ` · row spread ${DP.sig(e.spread)}` : '')));
+        if (e.kind === 'numeric') {
+          const xs = e.grid, L = [{ type: 'shade', from: xs[0], to: e.range[0] }, { type: 'shade', from: e.range[1], to: xs[xs.length - 1] }];
+          if (e.lo) L.push({ type: 'area', x: xs, lo: e.lo, hi: e.hi, cls: 'band' });
+          L.push({ type: 'lines', x: xs, ys: e.ice }, { type: 'line', x: xs, y: e.pd }, { type: 'rug', x: e.rug });
+          cell.append(DP.chart({ w: 360, h: 220, m: { t: 12, l: 46, b: 30, r: 8 }, layers: L, nx: 4, ny: 4 }));
+          const bc = e.beyond_change; if (bc && e.swing) { const flat = Math.max(Math.abs(bc[0]), Math.abs(bc[1])) < 0.15 * e.swing;
+            cell.append(DP.para(flat ? 'Flat beyond the context range: the model does not extrapolate this feature.' : `Beyond the range the average still moves by ${DP.sig(bc[0])} (low side) and ${DP.sig(bc[1])} (high side).`, 'small')); }
+        } else {
+          const xs = e.grid.map((_, i) => i), L = [{ type: 'shade', from: xs.length - 2.5, to: xs.length - 0.5 }];
+          e.ice.forEach(row => L.push({ type: 'dots', x: xs, y: row, r: 1.6, cls: 'dot-light' }));
+          L.push({ type: 'dots', x: xs, y: e.pd, r: 4, cls: 'dot' });
+          cell.append(DP.chart({ w: 360, h: 220, m: { t: 12, l: 46, b: 44, r: 8 }, layers: L, xd: [-0.6, xs.length - 0.4], xticks: xs, xfmt: i => String(e.grid[i]).slice(0, 10), ny: 4 }));
+          const miss = e.pd[e.pd.length - 2], uns = e.pd[e.pd.length - 1];
+          cell.append(DP.para(Math.abs(miss - uns) < 1e-9 * Math.max(1, Math.abs(miss)) ? 'An unseen category scores exactly like a missing value.' : `Missing ${DP.sig(miss)}, unseen ${DP.sig(uns)}.`, 'small'));
+        }
+      });
+    }))();
+  </script>
+</section>
+<section id="d-calibration" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-calibration'), DP.read('data-gaps'), (box, d) => {
+      const g = DP.h('div', { class: 'grid2' });
+      if (d.kind === 'regression') {
+        DP.head(box, 'Are the bands honest?', `Share of ${d.n.toLocaleString()} held-out targets inside each central band, against the share the band promises; and where each target falls among its own 999 quantiles (flat bars mean calibrated).`);
+        box.append(g);
+        const c = d.curve;
+        g.append(DP.chart({ w: 380, h: 340, layers: [{ type: 'diag' }, { type: 'whisk', x: c.map(r => r.nominal), lo: c.map(r => r.lo), hi: c.map(r => r.hi) }, { type: 'dots', x: c.map(r => r.nominal), y: c.map(r => r.observed), r: 3.6, tip: i => `${DP.pct(c[i].nominal)} band: ${DP.pct(c[i].observed, 1)}` }],
+          xd: [0, 1], yd: [0, 1], xl: 'promised', yl: 'held', xfmt: v => DP.pct(v), yfmt: v => DP.pct(v) }));
+        const w = 1 / d.pit.length;
+        g.append(DP.chart({ w: 440, h: 340, layers: [{ type: 'vbars', x0: d.pit.map((_, i) => i * w), x1: d.pit.map((_, i) => (i + 1) * w), y: d.pit, cls: 'bar-grey' }, { type: 'rule', at: w, label: 'flat' }],
+          xd: [0, 1], yzero: true, xl: 'position among the quantiles (PIT)', yl: 'share of rows', yfmt: v => DP.pct(v) }));
+        box.append(DP.para(`PIT distance from flat (KS): ${DP.sig(d.ks)}. Below q05: ${DP.pct(d.tails.below_q050, 1)}, above q95: ${DP.pct(d.tails.above_q950, 1)} (5% each when calibrated).`));
+        box.append(DP.h('h3', { text: 'Coverage by band width' }));
+        const bw = d.by_width;
+        box.append(DP.chart({ w: 720, h: 200, layers: [{ type: 'rule', at: 0.8, label: '80%' }, { type: 'line', x: bw.map(r => r.width), y: bw.map(r => r.cover80), cls: 'grey' }, { type: 'dots', x: bw.map(r => r.width), y: bw.map(r => r.cover80) }],
+          yd: [Math.min(0.5, ...bw.map(r => r.cover80)) - 0.05, 1], xl: 'mean 80% band width (tenths of the rows by width)', yl: 'held', yfmt: v => DP.pct(v) }));
+      } else {
+        DP.head(box, d.kind === 'binary' ? `Do the probabilities of ${d.positive} mean what they say?` : 'Does confidence match accuracy?',
+          d.kind === 'binary' ? `Held-out rows in ten equal groups by predicted probability: the observed rate against the average prediction, with 95% intervals.` : 'Held-out rows in ten groups by top-class probability: accuracy against confidence.');
+        box.append(g);
+        const b = d.bins;
+        g.append(DP.chart({ w: 380, h: 340, layers: [{ type: 'diag' }, ...(b[0].lo != null ? [{ type: 'whisk', x: b.map(r => r.p), lo: b.map(r => r.lo), hi: b.map(r => r.hi) }] : []), { type: 'dots', x: b.map(r => r.p), y: b.map(r => r.observed), r: 3.6, tip: i => `${b[i].n} rows: predicted ${DP.sig(b[i].p)}, observed ${DP.sig(b[i].observed)}` }],
+          xd: [0, 1], yd: [0, 1], xl: 'predicted', yl: 'observed' }));
+        if (d.hist) { const labs = Object.keys(d.hist), w = 1 / 20, L = [];
+          labs.forEach((lab, j) => { const tot = d.hist[lab].reduce((a, b2) => a + b2, 0) || 1; L.push({ type: 'line', x: d.hist[lab].map((_, i) => (i + 0.5) * w), y: d.hist[lab].map(v => v / tot), cls: lab === d.positive ? 'navy' : 'grey' }); });
+          g.append(DP.chart({ w: 440, h: 340, layers: L, xd: [0, 1], yzero: true, xl: `P(${d.positive}) on held-out rows`, yl: 'share of each class', yfmt: v => DP.pct(v) }));
+          box.append(DP.para(`Navy: rows that were ${d.positive}; grey: the rest. ECE ${DP.sig(d.ece)}; calibration slope ${DP.sig(d.slope)} and intercept ${DP.sig(d.intercept)} (1 and 0 when calibrated); mean P ${DP.sig(d.mean_p)} against a rate of ${DP.sig(d.base_rate)}.`)); }
+        else box.append(DP.para(`ECE ${DP.sig(d.ece)}.`));
+      }
+    }))();
+  </script>
+</section>
+<section id="d-segments" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-segments'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Where the model is weak', `Held-out ${d.metric} by category level and by fifths of each numeric feature, as a ratio to the overall ${DP.sig(d.overall)}. Groups with fewer than ${d.min_n} rows are left out.`);
+      const reg = d.segments.length && d.segments[0].bias !== undefined;
+      const cols = [{ key: 'feature', label: 'Feature' }, { key: 'level', label: 'Level' }, { key: 'n', label: 'Rows', num: true },
+        { key: 'error', label: d.metric, num: true, fmt: v => DP.sig(v) }, { key: 'ratio', label: 'Ratio', num: true, fmt: v => DP.sig(v, 2) + '×', cls: v => v > 1.5 ? 'hot' : v < 0.75 ? 'cool' : null }];
+      if (reg) cols.push({ key: 'bias', label: 'Bias (y − median)', num: true, fmt: v => DP.sig(v), cls: (v, r) => Math.abs(v) > 0.5 * r.error ? (v > 0 ? 'cool' : 'hot') : null }, { key: 'cover80', label: '80% band', num: true, fmt: v => DP.pct(v) });
+      else if (d.segments.length && d.segments[0].rate != null) cols.push({ key: 'rate', label: 'Rate', num: true, fmt: v => DP.sig(v) }, { key: 'mean_p', label: 'Mean P', num: true, fmt: v => DP.sig(v) });
+      const wrap = DP.h('div'); box.append(wrap);
+      const show = k => { wrap.replaceChildren(DP.table(cols, d.segments.slice(0, k))); };
+      show(12);
+      if (d.segments.length > 12) { const b = DP.h('button', { class: 'more', text: `Show all ${d.segments.length} groups`, onclick: () => { show(d.segments.length); b.remove(); } }); box.append(b); }
+      if (reg) box.append(DP.para('Bias in navy: the model predicts too low there; orange: too high.'));
+    }))();
+  </script>
+</section>
+<section id="d-residuals" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-residuals'), DP.read('data-gaps'), (box, d) => {
+      if (d.kind === 'regression') {
+        DP.head(box, 'Observed against predicted', 'Held-out rows: each target against its predicted median, and the average residual in ten groups by prediction (navy above zero: predicted too low; orange: too high).');
+        const g = DP.h('div', { class: 'grid2' }); box.append(g);
+        const p = d.points;
+        g.append(DP.chart({ w: 380, h: 360, layers: [{ type: 'diag' }, { type: 'dots', x: p.pred, y: p.obs, r: 1.8, cls: 'dot-grey' }], xl: 'predicted median', yl: 'observed', xd: DP.ext([p.pred, p.obs]), yd: DP.ext([p.pred, p.obs]) }));
+        const b = d.bins, w = (b.length > 1 ? (b[b.length - 1].pred - b[0].pred) / b.length : 1) * 0.35;
+        g.append(DP.chart({ w: 440, h: 360, layers: [{ type: 'rule', at: 0 }, { type: 'vbars', x0: b.map(r => r.pred - w), x1: b.map(r => r.pred + w), y: b.map(r => r.bias), clsf: i => b[i].bias >= 0 ? 'bar' : 'bar-orange' }],
+          yzero: true, xl: 'predicted median (group mean)', yl: 'mean residual' }));
+      } else {
+        DP.head(box, 'Predicted probability by outcome', 'Held-out rows: the predicted probability for each outcome class.');
+        const labs = [...new Set(d.points.y)], L = [];
+        labs.forEach((lab, j) => { const xs = d.points.p.filter((_, i) => d.points.y[i] === lab); L.push({ type: 'dots', x: xs, y: xs.map((_, i) => j + ((i * 0.6180339887) % 1 - 0.5) * 0.5), r: 1.6, cls: j ? 'dot' : 'dot-grey' }); });
+        box.append(DP.chart({ w: 720, h: 80 + 60 * labs.length, layers: L, xd: [0, 1], yd: [-0.7, labs.length - 0.3], ny: labs.length, yfmt: v => labs[Math.round(v)] || '', xl: 'predicted probability' }));
+      }
+    }))();
+  </script>
+</section>
+<section id="d-shift" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-shift'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Query rows against the context', `Where the ${d.n_query.toLocaleString()} query rows sit relative to what the model was shown. Values beyond the context are squashed (standardised, then log-compressed past about 4 SD), unseen categories score like missing ones, and a column that was constant in the context is dropped, so predictions for these rows flatten at the edge.`);
+      box.append(DP.h('dl', { class: 'kv' }, DP.h('dt', { text: 'rows with any feature outside' }), DP.h('dd', { text: DP.pct(d.rows_any_outside, 1), class: d.rows_any_outside > 0.05 ? 'tone-bad' : null }),
+        DP.h('dt', { text: 'context vs query separability' }), DP.h('dd', { text: d.adversarial_auc == null ? '–' : `AUROC ${DP.sig(d.adversarial_auc)} (0.5: the query looks like the context)` }),
+        DP.h('dt', { text: 'duplicate context rows' }), DP.h('dd', { text: DP.pct(d.context_duplicates, 1) })));
+      box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'stype', label: 'Type' },
+        { key: 'outside', label: 'Outside context range', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.05 ? 'hot' : null },
+        { key: 'beyond_clip', label: 'Beyond 4 SD', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.01 ? 'hot' : null },
+        { key: 'max_z', label: 'Max |z|', num: true, fmt: v => DP.sig(v, 2) },
+        { key: 'unseen', label: 'Unseen categories', num: true, fmt: (v, r) => v == null ? '–' : DP.pct(v, 1) + (r.unseen_levels && r.unseen_levels.length ? ' (' + r.unseen_levels.slice(0, 3).join(', ') + ')' : ''), cls: v => v > 0.01 ? 'hot' : null },
+        { key: 'missing_query', label: 'Missing: context → query', num: true, fmt: (v, r) => `${DP.pct(r.missing_ctx, 1)} → ${DP.pct(v, 1)}` },
+        { key: 'constant_ctx', label: 'Note', fmt: (v, r) => v && r.varies_query ? 'constant in context: ignored' : (r.shift != null && r.shift > 0.3 ? 'distribution moved' : '') }], d.features));
+    }))();
+  </script>
+</section>
+<section id="d-query" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-query'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'The query rows', `${d.n.toLocaleString()} rows predicted by the fitted model.`);
+      if (d.median_hist) { const [cnt, edges] = d.median_hist;
+        box.append(DP.chart({ w: 720, h: 220, layers: [{ type: 'vbars', x0: edges.slice(0, -1), x1: edges.slice(1), y: cnt, cls: 'bar-grey' }, { type: 'rule', axis: 'x', at: d.target_range[0], label: 'context min' }, { type: 'rule', axis: 'x', at: d.target_range[1], label: 'context max' }], yzero: true, xl: 'predicted median', yl: 'rows' }));
+        box.append(DP.para(`Median 80% band width ${DP.sig(d.width80.median)} (90th percentile ${DP.sig(d.width80.p90)}). ${DP.pct(d.median_at_edge, 1)} of the medians sit at the edge of the context's target range, where a growth or ratio target may serve better.`)); }
+      if (d.class_shares) box.append(DP.table([{ key: 'k', label: 'Predicted class' }, { key: 'v', label: 'Share of rows', num: true, fmt: v => DP.pct(v, 1) }], Object.entries(d.class_shares).map(([k, v]) => ({ k, v }))));
+      if (d.test) { box.append(DP.h('h3', { text: `Scored against the ${d.test_n.toLocaleString()} known targets` }));
+        box.append(DP.table(Object.keys(d.test).map(k => ({ key: k, label: k.replace('_', ' '), num: true, fmt: v => k.startsWith('cover') || k === 'outside_target_range' ? DP.pct(v, 1) : DP.sig(v) })), [d.test]));
+        box.append(DP.para('Compare with the held-out scores under Accuracy: a test score far outside the fold range means the query rows differ from the context.')); }
+    }))();
+  </script>
+</section>
+<section id="d-backtest" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-backtest'), DP.read('data-gaps'), (box, d) => {
+      const names = Object.keys(d.summary), o = d.origins;
+      DP.head(box, 'Backtest from rolling origins', `The model refitted on the history before each of ${o.length} origins and forecast ${d.horizon} steps; MASE scales the error by the in-sample ${d.season > 1 ? 'seasonal (' + d.season + ')' : 'one-step'} naive error. Below 1 beats that naive forecast.` + (d.covariates ? ` Covariates used their ${d.covariates}.` : ''));
+      box.append(DP.rows({ labels: names, v: names.map(n => d.summary[n].mase), pts: names.map(n => d.summary[n].per_origin), clsf: i => names[i] === 'model' ? 'dot' : 'dot-grey', bold: i => names[i] === 'model', xl: 'MASE: mean (large) and each origin (small)', rules: [{ at: 1 }], lw: 170 }));
+      if (d.paired.length) box.append(DP.table([{ key: 'baseline', label: 'Against' }, { key: 'diff', label: 'MASE difference (model − baseline)', num: true, fmt: v => DP.sig(v) }, { key: 'se', label: 'SE', num: true, fmt: v => DP.sig(v) }, { key: 'wins', label: 'Origins won', num: true, fmt: (v, r) => `${v} of ${r.origins}` }], d.paired));
+      box.append(DP.h('h3', { text: 'Error by step ahead' }));
+      const steps = d.summary[names[0]].by_step.map((_, i) => i + 1), L = names.map(n => ({ type: 'line', x: steps, y: d.summary[n].by_step, cls: n === 'model' ? 'navy' : 'grey', dash: n !== 'model' }));
+      box.append(DP.chart({ w: 720, h: 220, layers: L, yzero: true, xl: 'step ahead', yl: 'scaled absolute error' }));
+      box.append(DP.para('Navy: the model; dashed grey: ' + names.filter(n => n !== 'model').join(', ') + '.'));
+      box.append(DP.h('h3', { text: 'Each origin' }));
+      const g = DP.h('div', { class: 'grid3' }); box.append(g);
+      o.forEach(r => { const xs = r.actual.map((_, i) => i + 1), L2 = [];
+        if (r.bands && r.bands['10']) L2.push({ type: 'area', x: xs, lo: r.bands['10'], hi: r.bands['90'] });
+        Object.entries(r.pred).forEach(([n, p]) => L2.push({ type: 'line', x: xs, y: p, cls: n === 'model' ? 'navy' : 'grey', dash: n !== 'model' }));
+        L2.push({ type: 'dots', x: xs, y: r.actual, r: 2.4, cls: 'dot-orange' });
+        g.append(DP.chart({ w: 340, h: 190, m: { t: 22, l: 44, b: 26, r: 8 }, layers: L2, title: `origin ${String(r.x).slice(0, 10)} · MASE ${DP.sig(r.mase.model)}`, nx: 4, ny: 4 })); });
+      box.append(DP.para('Orange dots: what happened; navy: the model (band: its 10–90% quantiles); dashed grey: the baselines.'));
+    }))();
+  </script>
+</section>
+<section id="d-forecast" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-forecast'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'The forecast', `${d.horizon} steps after the last observation, with the recent history.` + (d.bands['10'] ? ' Bands: 10–90% (light) and 25–75% (dark) quantiles.' : ' Kumo Forecast returns points only.'));
+      const tx = v => d.dates ? Date.parse(v) : v, xh = d.x_hist.map(tx), xf = d.x_future.map(tx), L = [];
+      if (d.bands['10']) L.push({ type: 'area', x: xf, lo: d.bands['10'], hi: d.bands['90'], cls: 'band' }, { type: 'area', x: xf, lo: d.bands['25'], hi: d.bands['75'], cls: 'band2' });
+      L.push({ type: 'line', x: xh, y: d.y_hist, cls: 'grey' }, { type: 'line', x: xf, y: d.bands['50'] || d.bands.point, cls: 'navy' }, { type: 'rule', axis: 'x', at: xh[xh.length - 1] });
+      box.append(DP.chart({ w: 1000, h: 330, layers: L, dates: d.dates, yl: 'y' }));
+      box.append(DP.para(`Season used for scaling and baselines: ${d.season}. Tool: ${d.tool}.`));
+    }))();
+  </script>
+</section>
+<section id="d-coverage" class="detail" data-tab="understand" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-coverage'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Do the bands hold?', `Share of backtest actuals inside the 10–90% band, by step ahead (${d.n} points; 95% interval for all steps ${DP.pct(d.ci[0])} to ${DP.pct(d.ci[1])}).`);
+      const xs = d.by_step.map((_, i) => i + 1);
+      box.append(DP.chart({ w: 720, h: 240, layers: [{ type: 'rule', at: 0.8, label: 'promised 80%' }, { type: 'line', x: xs, y: d.by_step, cls: 'grey' }, { type: 'dots', x: xs, y: d.by_step, clsf: i => d.by_step[i] < 0.7 ? 'dot-orange' : 'dot' }], yd: [0, 1], xl: 'step ahead', yl: 'held', yfmt: v => DP.pct(v) }));
+      if (d.after_lag != null) box.append(DP.para(`With the leading covariate: ${DP.pct(d.known_steps)} held over the steps its observed values cover, ${DP.pct(d.after_lag)} after them, where its own forecast is used as if known.`));
+    }))();
+  </script>
+</section>
+<section id="d-processing" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-processing'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'What the model sees', `Read from the fitted recipe in the model's cache: what each column became before the network saw it. ${d.members} estimator${d.members === 1 ? '' : 's'}, ${d.n_rows.toLocaleString()} context rows.`);
+      if (d.transform.length) box.append(DP.h('p', {}, 'Numeric transform per estimator: ', ...d.transform.map((t, i) => DP.chip(`${i + 1}: ${t}`, i ? null : 'navy'))));
+      if (d.members === 1) box.append(DP.para('With one estimator only the identity transform runs: the power, robust and rank transforms that tame skewed columns and outliers come with num_estimators=2, 3 and 4.'));
+      if (d.signs.length) box.append(DP.h('p', {}, 'Sign flips (−1 means the column enters negated in that estimator; gradients on preprocessed inputs inherit the flip): ', ...d.signs.map((s, i) => DP.chip(`${i + 1}: ` + Object.entries(s).map(([k, v]) => `${k} ${v < 0 ? '−' : '+'}`).join(' ')))));
+      box.append(DP.table([{ key: 'feature', label: 'Column' }, { key: 'stype', label: 'Read as' }, { key: 'dtype', label: 'dtype' },
+        { key: 'missing', label: 'Missing', num: true, fmt: v => DP.pct(v, 1) }, { key: 'unique', label: 'Distinct', num: true, fmt: v => v.toLocaleString() },
+        { key: 'what', label: 'What the model does with it', fmt: (v, r) => r.dropped ? 'dropped: constant in the context' :
+          r.stype === 'categorical' ? `codes 0..${(r.levels || r.unique) - 1} in alphabetical order; missing and unseen both become −1` + (r.count_column ? '; plus a log-count column (50+ levels)' : '') :
+          r.clip ? `standardised (mean ${DP.sig(r.clip.mean)}, SD ${DP.sig(r.clip.sd)}); values past about ${DP.sig(r.clip.lo)} to ${DP.sig(r.clip.hi)} are log-compressed` : 'standardised' },
+        { key: 'flags', label: 'Check', fmt: (v, r) => [r.extreme ? `${r.extreme} extreme values` : '', r.few_values ? 'few values: a code?' : '', r.unique_per_row ? 'unique per row' : ''].filter(Boolean).join('; '),
+          cls: (v, r) => r.extreme || r.unique_per_row ? 'hot' : null }], d.columns));
+      box.append(DP.para(`Processed width ${d.processed_width} columns (the recipe keeps the first ${d.select_cap} after a per-estimator shuffle).`));
+      if (d.final_columns.length) box.append(DP.h('details', {}, DP.h('summary', { text: 'Column order per estimator (after the shuffle)' }), ...d.final_columns.map((cols, i) => DP.h('p', { class: 'small' }, `${i + 1}: `, cols.join(', ')))));
+      const rec = (DP.read('data-identity') || {}).recipe;
+      if (rec) box.append(DP.h('details', {}, DP.h('summary', { text: 'The recipe as sdm prints it' }), DP.h('pre', { text: rec })));
+      if (d.read_error) box.append(DP.para('Part of the recipe could not be read: ' + d.read_error, 'note err'));
+    }))();
+  </script>
+</section>
+<section id="d-fc_context" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-fc_context'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'What the model reads', d.note);
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+      add('history rows', d.rows.toLocaleString()); add('rows read', d.used.toLocaleString()); add('horizon', d.horizon); add('season', d.season);
+      add('covariates', d.covariates.length ? d.covariates.join(', ') : 'none'); add('missing values in y', d.missing);
+      if (d.retrieval != null) add('retrieval', d.retrieval ? 'on' : `off (needs ${d.retrieval_need} rows and alpha < 1)`);
+      if (d.lead) { const l = d.lead; box.append(DP.h('h3', { text: 'The leading covariate' }));
+        box.append(DP.table([{ key: 'lag', label: 'Lag', num: true }, { key: 'r', label: 'r (differenced)', num: true, fmt: v => DP.sig(v) }, { key: 'threshold', label: 'Gate', num: true, fmt: v => DP.sig(v) }, { key: 'use', label: 'Used', fmt: v => v ? 'yes' : 'no' }, { key: 'known_steps', label: 'Observed steps', num: true }], [l]));
+        if (l.use && (l.calendar_lag || l.boundary_lag)) box.append(DP.para(`The lag ${l.lag} ${l.calendar_lag ? 'is a calendar period' : ''}${l.calendar_lag && l.boundary_lag ? ' and ' : ''}${l.boundary_lag ? 'is the end of the search' : ''}: a shared calendar pattern passes this gate with no lead. Check it against y alone on the backtest.`, 'note err')); }
+    }))();
+  </script>
+</section>
+<section id="d-curve" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-curve'), DP.read('data-gaps'), (box, d) => {
+      const met = d.metric === 'log_loss' ? 'log loss' : d.metric.toUpperCase();
+      DP.head(box, 'Would more context rows help?', `Held-out ${met} with part of each fold's training rows (${d.how}) and with all of them; gradient boosting on the same rows in grey.`);
+      const s = d.summary, pts = d.points;
+      box.append(DP.chart({ w: 720, h: 260, layers: [{ type: 'dots', x: pts.map(p => p.rows), y: pts.map(p => p.Kumo), r: 2.4, cls: 'dot-light' },
+        { type: 'line', x: s.map(r => r.rows), y: s.map(r => r['gradient boosting']), cls: 'grey', dash: true }, { type: 'line', x: s.map(r => r.rows), y: s.map(r => r.Kumo) }, { type: 'dots', x: s.map(r => r.rows), y: s.map(r => r.Kumo), r: 3.6 }],
+        xl: 'context rows', yl: met }));
+      const g = d.gain_full; if (g.mean != null) box.append(DP.para(`All rows against ${DP.pct(g.from)}: ${DP.sig(g.mean)} better per fold (SE ${DP.sig(g.se)}, ${g.folds} folds). A gain under two SEs means the context size is not the limit.`));
+    }))();
+  </script>
+</section>
+<section id="d-stability" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-stability'), DP.read('data-gaps'), (box, d) => {
+      const met = d.metric === 'log_loss' ? 'log loss' : d.metric.toUpperCase();
+      DP.head(box, 'How much is noise?', `The first fold refitted with other seeds, on a 90% subsample of its rows, and with another estimator count; scored on the same ${d.rows.toLocaleString()} held-out rows. Use these as noise floors: a change smaller than them is not a finding.`);
+      const sd = d.seeds;
+      box.append(DP.rows({ labels: sd.map(s => 'seed ' + s.seed), v: sd.map(s => s.score), clsf: i => i ? 'dot-grey' : 'dot', xl: met, zero: false, lw: 120, rh: 24 }));
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+      if (d.score_sd != null) add(`SD of ${met} across seeds`, DP.sig(d.score_sd));
+      if (d.row_sd) add('per-row SD of the prediction', `mean ${DP.sig(d.row_sd.mean)}, 95th percentile ${DP.sig(d.row_sd.p95)}, max ${DP.sig(d.row_sd.max)}`);
+      if (d.refresh) add('refit on 90% of the rows', `${met} ${DP.sig(d.refresh.score)}; predictions moved by ${DP.sig(d.refresh.mean)} on average (95th percentile ${DP.sig(d.refresh.p95)})`);
+      if (d.estimators) add(`${d.estimators.alternative} estimators instead of ${d.estimators.current}`, `${met} ${DP.sig(d.estimators.score)}; predictions moved by ${DP.sig(d.estimators.row_change)}; ${d.estimators.seconds} s for fit and predict`);
+    }))();
+  </script>
+</section>
+<section id="d-knobs" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-knobs'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, `${d.family} settings`, 'Each setting with its value here, what this skill measured about it (reference/tune.md, with the claims behind it) and, where this report measured it, the effect on this model.');
+      if (!d.rows.length) { box.append(DP.para('The skill records no settings table for this model.')); return; }
+      const tone = s => s === 'verified' ? 'navy' : s === 'refuted' ? 'orange' : null;
+      box.append(DP.table([{ key: 'setting', label: 'Setting' }, { key: 'current', label: 'Here' }, { key: 'default', label: 'Default' },
+        { key: 'evidence', label: 'What the skill measured' }, { key: 'claims', label: 'Claims', fmt: v => { const s = DP.h('span'); (v || []).forEach(c => s.append(DP.chip(`${c.id} · ${c.status}`, tone(c.status)))); return s; } },
+        { key: 'here', label: 'Measured on this model' }], d.rows));
+    }))();
+  </script>
+</section>
+<section id="d-next" class="detail" data-tab="refine" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <style>
+    #d-next ol { padding-left: 20px; max-width: 86ch; }
+    #d-next li { margin: 0 0 12px; }
+  </style>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-next'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Next steps', 'Rules applied to the numbers on this page; each names the number behind it. Change one thing at a time and judge it on held-out folds, against the noise floors under Seeds & ensemble.');
+      if (!d.length) { box.append(DP.para('Nothing flagged.')); return; }
+      const order = { act: 0, check: 1, try: 2, note: 3 }, ol = DP.h('ol');
+      d.slice().sort((a, b) => order[a.level] - order[b.level]).forEach(x => ol.append(DP.h('li', {}, DP.chip(x.level, x.level === 'act' ? 'orange' : x.level === 'try' ? 'navy' : null), x.text, x.claim ? DP.chip('claim ' + x.claim) : null)));
+      box.append(ol);
+    }))();
+  </script>
+</section>
+<section id="d-profile" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-profile'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'The monitoring baseline', 'Saved next to this page as <page>.profile.json. A later batch is checked against it with R.monitor(profile, rows, fit=fit), or from a shell with python report.py monitor PROFILE BATCH.csv --fit saved.fit.');
+      if (d.family === 'tabular') {
+        const rows = d.features.map(f => Object.assign({ feature: f }, d.feature_ref[f]));
+        box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'kind', label: 'Kind' },
+          { key: 'min', label: 'Reference', fmt: (v, r) => r.kind === 'numeric' ? `${DP.sig(r.min)} to ${DP.sig(r.max)} (mean ${DP.sig(r.mean)})` : Object.entries(r.levels || {}).slice(0, 4).map(([k, s]) => `${k} ${DP.pct(s)}`).join(', ') + (r.other ? `, other ${DP.pct(r.other)}` : '') },
+          { key: 'missing', label: 'Missing', num: true, fmt: v => DP.pct(v, 1) }, { key: 'constant', label: 'Note', fmt: v => v ? 'constant' : '' }], rows));
+        const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+        const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+        if (d.performance_ref) add('reference score', `${d.performance_ref.metric} ${DP.sig(d.performance_ref.overall)} out of fold (folds ${d.performance_ref.folds.map(v => DP.sig(v)).join(', ')})`);
+        if (d.prediction_ref) add('reference predictions', `${d.prediction_ref.what}: mean ${DP.sig(d.prediction_ref.mean)}, ${DP.sig(d.prediction_ref.min)} to ${DP.sig(d.prediction_ref.max)}` + (d.prediction_ref.width80 ? `; median 80% band width ${DP.sig(d.prediction_ref.width80)}` : ''));
+        if (d.golden) add('golden rows', `${d.golden.rows.length} rows with their exact outputs: replayed at every check, any change means the weights, code or device changed`);
+        if (d.noise && d.noise.seed_row_sd && d.noise.seed_row_sd.mean != null) add('noise floors', `seed: per-row SD ${DP.sig(d.noise.seed_row_sd.mean)}` + (d.noise.refresh_row_change ? `; refit on 90%: ${DP.sig(d.noise.refresh_row_change.mean)}` : ''));
+        add('drift test', 'PSI on reference deciles (categories: levels over 1%), alarm when it passes both 0.1 and the level a same-distribution batch of that size exceeds 1% of the time across all features; plus the shares outside the range, unseen levels, missing-rate changes and constant columns that now vary.');
+      } else {
+        const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+        const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+        add('forecast origin', d.origin); add('horizon', d.horizon); add('MASE scale', DP.sig(d.scale));
+        if (d.backtest_mase) add('backtest MASE per origin', d.backtest_mase.map(v => DP.sig(v)).join(', '));
+        add('check', 'R.monitor(profile, actuals): MASE of the saved forecast against the backtest range, coverage of its 80% band, and a tracking signal for bias.');
+      }
+      box.append(DP.h('pre', { text: d.family === 'tabular' ? 'import report as R\nd = R.monitor("report.profile.json", new_rows, fit=fit)   # truth read from new_rows[target] when present\nprint(d["status"], d["alerts"])\nR.write(fit, "report.html", batches={"2026-12": new_rows})   # this page with a Batches panel' : 'import report as R\nd = R.monitor("report.profile.json", actuals)   # the next horizon of observed values\nprint(d["status"], d["alerts"])' }));
+    }))();
+  </script>
+</section>
+<section id="d-drift" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-drift'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Batches checked against the baseline', `${d.length} batch${d.length === 1 ? '' : 'es'}. Features are listed by importance.`);
+      d.forEach(b => {
+        box.append(DP.h('h3', {}, `${b.label} · ${b.n.toLocaleString()} rows · `, DP.h('span', { class: b.status === 'alert' ? 'tone-bad' : 'tone-good', text: b.status })));
+        if (b.alerts && b.alerts.length) box.append(DP.h('ul', {}, ...b.alerts.map(a => DP.h('li', { text: a }))));
+        if (!b.features) { if (b.mase != null) box.append(DP.para(`MASE ${DP.sig(b.mase)}, 80% band held ${DP.pct(b.cover80)}, tracking signal ${DP.sig(b.tracking_signal, 2)}.`)); return; }
+        box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'psi', label: 'PSI', num: true, fmt: v => DP.sig(v, 2), cls: (v, r) => r.status === 'alert' && v != null && r.threshold != null && v > r.threshold ? 'hot' : null },
+          { key: 'threshold', label: 'Alarm above', num: true, fmt: v => DP.sig(Math.max(v || 0, 0.1), 2) }, { key: 'outside', label: 'Outside range', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.02 ? 'hot' : null },
+          { key: 'unseen', label: 'Unseen', num: true, fmt: v => DP.pct(v, 1), cls: v => v > 0.01 ? 'hot' : null }, { key: 'missing', label: 'Missing (ref → now)', num: true, fmt: (v, r) => `${DP.pct(r.missing_ref, 1)} → ${DP.pct(v, 1)}`, cls: (v, r) => r.missing_changed ? 'hot' : null },
+          { key: 'flags', label: 'Flags', fmt: v => (v || []).join(', ') }], b.features));
+        const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+        const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+        if (b.prediction) add('predictions', `PSI ${DP.sig(b.prediction.psi, 2)} (alarm above ${DP.sig(Math.max(b.prediction.threshold, 0.1), 2)}); mean ${DP.sig(b.prediction.mean)} against ${DP.sig(b.prediction.ref_mean)}`);
+        if (b.width_ratio != null) add('band width', `${DP.sig(b.width_ratio, 3)}× the reference`);
+        if (b.golden_max_change != null) add('golden rows', b.golden_max_change > 1e-4 ? `changed by up to ${DP.sig(b.golden_max_change)}` : 'unchanged');
+        if (b.performance) { const p = b.performance; add('score', `${p.metric} ${DP.sig(p.value)} (95% interval ${DP.sig(p.lo)} to ${DP.sig(p.hi)}) on ${p.n.toLocaleString()} labelled rows; out of fold ${DP.sig(p.ref)}` + (p.worse ? ': worse' : '')); }
+      });
+    }))();
+  </script>
+</section>
+<section id="d-guards" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-guards'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Guards that ran on this fit', 'Each guard checks one known trap; an override needs a reason and is logged to the override file.');
+      if (!d.length) { box.append(DP.para('No guard applied to this call.')); return; }
+      box.append(DP.table([{ key: 'guard', label: 'Guard' }, { key: 'ok', label: 'Result', fmt: (v, r) => v ? 'passed' : r.overridden ? 'overridden' : 'failed', cls: (v, r) => v ? null : 'hot' },
+        { key: 'message', label: 'Message' }, { key: 'claim', label: 'Claim' }, { key: 'reason', label: 'Override reason' }], d));
+    }))();
+  </script>
+</section>
+<section id="d-identity" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-identity'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Model and weights', 'Read from the model class, its source and the local weights cache. Record these with every score: the same package version can load other weights if the revision is a tag.');
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => v != null && v !== '' && kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: typeof v === 'object' ? JSON.stringify(v) : String(v) }));
+      const w = d.weights || {};
+      add('model', d.model); add('task', d.task); add('settings', Object.entries(d.settings || {}).map(([k, v]) => `${k}=${v}`).join(', '));
+      add('parameters loaded', d.parameters_loaded != null ? d.parameters_loaded.toLocaleString() : null); add('parameter count (class)', d.parameter_count);
+      add('architecture', d.architecture ? Object.entries(d.architecture).map(([k, v]) => `${k}=${v}`).join(', ') : null);
+      add('weights repo', w.repo); add('requested revision', w.revision ? `${w.revision} (${w.revision_kind})` : null); add('resolved commit', w.resolved_commit);
+      add('file', w.file); add('file sha256', w.sha256); add('file size', w.bytes ? (w.bytes / 1e6).toFixed(1) + ' MB' : null);
+      add('pretraining scope', d.scope && d.scope.text); add('context', `${(d.context_rows || 0).toLocaleString()} rows × ${d.context_columns} columns`);
+      add('paper', d.paper); add('source', d.source); add('release date', d.release_date); add('code licence', d.code_license); add('weights licence', d.weights_license);
+      add('torch threads', d.threads); add('context fingerprint', d.context_sha);
+      if (d.metadata) box.append(DP.h('details', {}, DP.h('summary', { text: 'The model card metadata' }), DP.table([{ key: 'k', label: 'Field' }, { key: 'v', label: 'Value' }], Object.entries(d.metadata).map(([k, v]) => ({ k, v })))));
+    }))();
+  </script>
+</section>
+<section id="d-provenance" class="detail" data-tab="monitor" aria-hidden="true">
+  <div class="inner"><div class="pad"></div></div>
+  <script>
+    (() => DP.detail(document.currentScript.closest('section'), DP.read('data-provenance'), DP.read('data-gaps'), (box, d) => {
+      DP.head(box, 'Provenance', 'What produced this page and how to rebuild the fit.');
+      const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
+      const add = (k, v) => v != null && kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
+      add('versions', Object.entries(d.versions || {}).map(([k, v]) => `${k} ${v}`).join(', '));
+      add('fitted', d.created); add('fit seconds', Object.entries(d.seconds_fit || {}).map(([k, v]) => `${k} ${v}`).join(', '));
+      add('report seconds', `${d.total_seconds} in all: ` + Object.entries(d.report_seconds || {}).filter(([, v]) => v >= 0.05).map(([k, v]) => `${k} ${v}`).join(', '));
+      add('budget', d.budget); add('context fingerprint', d.context_sha);
+      add('made by', d.call && d.call.module ? `${d.call.module}.${d.call.fn}(...)` : 'unknown');
+      box.append(DP.h('pre', { text: 'fit.save("model.fit")                       # data, settings and the call; no weights\nimport fitted; fit = fitted.load("model.fit")   # runs the call again: same rows, settings, seed\npython report.py write model.fit --out report.html' }));
+    }))();
+  </script>
+</section>
+<footer id="foot">
+  <style>
+    #foot { margin-top: 56px; color: var(--muted); font-size: 13px; }
+    #foot h3 { font-size: 14px; color: var(--ink); }
+    #foot ul { padding-left: 18px; }
+  </style>
+  <div class="gaps"></div>
+  <p>Every number here was computed by tools/report.py from the fitted model: refits on held-out folds of the context, sweeps and shuffles of held-out rows through the model, and the fitted recipe in its cache. Nothing on this page was typed by hand.</p>
+  <script>
+    (() => {
+      const g = DP.read('data-gaps') || [], box = document.querySelector('#foot .gaps'); if (!g.length) return;
+      box.append(DP.h('h3', { text: 'Not shown' }), DP.h('ul', {}, ...g.map(x => DP.h('li', { text: `${x.section}: ${x.reason}` }))));
+    })();
+  </script>
+</footer>
+</body>
+</html>

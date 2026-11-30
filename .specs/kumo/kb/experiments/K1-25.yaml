@@ -1,0 +1,28 @@
+id: K1-25
+phase: 1
+needs:
+- weights
+question: "What does one missing value in the history do to Kumo Forecast's forecast, against Chronos-2?"
+origin: "added 2026-11-30 after grill round 5 (.specs/kumo/GRILL-r5.md); written before it ran"
+revision: 1
+generator:
+  name: make_weekly_series
+  n_weeks: 700
+  origin: 587 (history y[:587]); the missing value at 584, 3 weeks before the origin
+  horizon: 13
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  kumo_nan:
+    model: KumoForecast
+    alpha: 1.0
+    device: cpu
+    note: "called with allow={'forecast_nan': ...} so the guard records but does not stop the call"
+  chronos_nan:
+    model: Chronos2
+metrics_note: "shift_rel = mean |forecast with the missing value - forecast without| / mean of the last 52 history values; guard_fires = forecast_nan fails"
+checks:
+- claim: fc-nan-zero
+  rule: {type: threshold, arm: kumo_nan, metric: shift_rel, op: ">", value: 0.05, agg: all}
+  on_pass: verified
+  on_fail: refuted

@@ -1,0 +1,84 @@
+id: K1-29
+phase: 1
+needs:
+- weights
+question: "The shipped chronos2_lead (lead() gate, then validation on the last 3 origins of the history, then y mixed over 10 quantile paths of the covariate) on fresh seeds: does it still use a leading covariate, leave out an unrelated one and one that only shares the calendar, and hold its bands better than the plug-in path?"
+origin: "added 2026-11-30 after K1-22 r2 refuted the calendar-profile gate; written before it ran"
+revision: 1
+generator:
+  name: make_weekly_series
+  n_weeks: 700
+  horizon: 13
+  origins: 587 + 13k, k = 0..7
+  lead: 4 (planted; the tool is not told)
+  null_covariate: AR(1) around 10, phi 0.85, sd 2, seed 10000 + seed, independent of y
+  calendar_null: the same AR(1) (seed 20000 + seed) plus 5 in the last week of each quarter; no lead
+factors:
+  seed: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+arms:
+  chronos2:
+    model: Chronos2
+    covariates: none
+  chronos2_lead:
+    model: Chronos2
+    tool: forecast.chronos2_lead
+    covariate: backlog
+    max_lag: 13
+    gate: 3.0
+    validate: 3
+    paths: mixture
+  chronos2_lead_median:
+    model: Chronos2
+    tool: forecast.chronos2_lead
+    covariate: backlog
+    max_lag: 13
+    gate: 3.0
+    validate: 3
+    paths: median
+  chronos2_lead_novalidate:
+    model: Chronos2
+    tool: forecast.chronos2_lead
+    covariate: backlog
+    max_lag: 13
+    gate: 3.0
+    validate: 0
+    paths: mixture
+  null_lead:
+    model: Chronos2
+    tool: forecast.chronos2_lead
+    covariate: unrelated AR(1)
+    max_lag: 13
+    gate: 3.0
+    validate: 3
+  calendar_null_lead:
+    model: Chronos2
+    tool: forecast.chronos2_lead
+    covariate: AR(1) plus the quarter-end spike, no lead
+    max_lag: 13
+    gate: 3.0
+    validate: 3
+  seasonal_naive:
+    baseline: seasonal_naive
+primary: mase
+metrics_note: "as K1-22 r2; lag_found = lead() returned the planted lag at every origin (used or not); used_share = share of origins where the covariate was used"
+checks:
+- claim: fc-chronos-lead-covariate
+  rule: {type: beats, a: chronos2_lead, b: chronos2, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-lead-xcorr
+  rule: {type: all_true, arm: chronos2_lead, metric: lag_found}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-lead-null-gated
+  rule: {type: within, a: null_lead, b: chronos2, metric: mase, tol: 0.02}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-lead-validated
+  rule: {type: within, a: calendar_null_lead, b: chronos2, metric: mase, tol: 0.02}
+  on_pass: verified
+  on_fail: refuted
+- claim: fc-lead-bands
+  rule: {type: beats, a: chronos2_lead, b: chronos2_lead_median, metric: cover90_after_gap, direction: min}
+  on_pass: verified
+  on_fail: refuted

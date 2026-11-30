@@ -1,17 +1,22 @@
-# printed by examples/classification.py when K0-09 ran it (run 20261129T194929Z-2452ff, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
+# printed by examples/classification.py when K0-09 ran it (run 20261130T004336Z-60e1bb, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
 data: vendor tables seed 0, sha vendors 4642bedb6ccb611e, incidents 65cfac6c7792f44d, spend c6adab959e2235b9; device mps
 context 5400 rows (anchors 12-29, label windows closed), query 600 rows (anchor 32)
 leak check refused: columns from tables with no time column are visible in full at every anchor and can leak the future: vendors.current_risk_rating. Give the table a tim ...
 leak check passed for 8 features
 base rate: context 0.113, query 0.133
+range check: query rows outside the context range: tenure 32% (context 1 to 28)
+  clipped to the context range before every model, baselines included: no context row lies past it
 the GBM with the leaked column would have shown AUROC 0.778 instead of 0.650
 positional read refused: probability read with 1; columns ['1', '0'] come back in unstable order, select the class  ...
 
 rolling-origin backtest at one anchor, same rows for every model:
                        AUROC  PR-AUC  lift@10%
-  kumo                 0.696   0.290      3.12
+  kumo                 0.694   0.294      3.25
   gbm                  0.650   0.273      2.62
   heuristic_inc_3m     0.654   0.251      2.38
-  mean predicted probability 0.132 against a query base rate of 0.133
+  mean predicted probability 0.128 against a query base rate of 0.133
 
 what this cannot tell you: no coefficients; the probabilities are uncalibrated scores until checked on held-out context rows; one anchor is one draw, repeat over anchors and seeds before deciding.
+
+report: output/classification_report.html, monitoring baseline output/classification_report.profile.json
+  Out of fold (time-ordered folds, 4,050 rows), Kumo's AUROC is 0.684 against 0.676 for logistic, the best baseline on the same folds (difference 0.00765, 95% interval -1.47e-04 to 0.0151). The strongest driver is severity_12m. 1 next step to act on (Refine).

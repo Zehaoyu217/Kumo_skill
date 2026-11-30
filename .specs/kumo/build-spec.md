@@ -16,18 +16,26 @@ Upstream-only lines: 0.
 | `fc-chronos-beats-kumo` | 1 | verified |
 | `fc-chronos-beats-naive` | 1 | verified |
 | `fc-chronos-lead-covariate` | 1 | verified |
+| `fc-chronos2-bands` | 1 | verified |
+| `fc-lead-bands` | 1 | verified |
 | `fc-lead-null-gated` | 1 | verified |
+| `fc-lead-validated` | 1 | verified |
 | `fc-lead-xcorr` | 1 | verified |
 | `fc-mps` | 1 | verified |
 | `guards-tested` | 7 | verified |
 | `leak-static-table` | 1 | verified |
 | `lim-pred-size` | 1 | verified |
+| `mon-psi-detects` | 1 | verified |
+| `mon-psi-null` | 1 | verified |
 | `ops-macos-install` | 2 | verified |
 | `ops-mps` | 1 | verified |
 | `ops-mps-float64` | 1 | verified |
 | `ops-pyg-lib` | 1 | verified |
 | `rel-inprocess=refuted` | 1 | refuted |
 | `rel-mps-fallback` | 1 | verified |
+| `rep-insample-optimistic=refuted` | 1 | refuted |
+| `rep-oof-honest` | 2 | verified |
+| `rep-renders` | 1 | verified |
 | `route-chronos-future` | 1 | verified |
 | `route-forecast-nofuture` | 1 | verified |
 | `route-forecast-point` | 1 | verified |
@@ -35,6 +43,7 @@ Upstream-only lines: 0.
 | `tab-context-more` | 1 | verified |
 | `tab-duplicates-hurt` | 1 | verified |
 | `tab-quantile-coverage` | 2 | verified |
+| `tab-range-cap=mixed` | 1 | mixed |
 | `tab-sensitivity-sign` | 2 | verified |
 | `tab-vendor-vs-gbm` | 1 | verified |
 | `tune-query-optimism` | 1 | verified |
@@ -42,7 +51,7 @@ Upstream-only lines: 0.
 
 ## src/reference/backtest.md
 
-Upstream-only lines: 4.
+Upstream-only lines: 5.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
@@ -59,7 +68,7 @@ Upstream-only lines: 4.
 
 ## src/reference/explain.md
 
-Upstream-only lines: 1.
+Upstream-only lines: 2.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
@@ -83,6 +92,7 @@ Upstream-only lines: 0.
 | `fc-chronos-beats-kumo` | 2 | verified |
 | `fc-chronos-beats-naive` | 2 | verified |
 | `fc-chronos-lead-covariate` | 3 | verified |
+| `fc-chronos2-bands` | 1 | verified |
 | `fc-cross-channel` | 2 | verified |
 | `fc-darr=mixed` | 1 | mixed |
 | `fc-lead-null-gated` | 2 | verified |
@@ -95,7 +105,7 @@ Upstream-only lines: 0.
 | `route-forecast-512` | 1 | verified |
 | `route-forecast-nofuture` | 3 | verified |
 | `route-forecast-point` | 1 | verified |
-| `skill-examples-run` | 6 | verified |
+| `skill-examples-run` | 7 | verified |
 | `tab-context-more` | 2 | verified |
 | `tab-duplicates-hurt` | 4 | verified |
 | `tab-estimators=mixed` | 1 | mixed |
@@ -123,12 +133,17 @@ Upstream-only lines: 3.
 | `fc-chronos-beats-ets` | 1 | verified |
 | `fc-chronos-beats-kumo` | 2 | verified |
 | `fc-chronos-beats-naive` | 1 | verified |
-| `fc-chronos-lead-covariate` | 1 | verified |
+| `fc-chronos-lead-covariate` | 2 | verified |
+| `fc-chronos2-bands` | 1 | verified |
 | `fc-cross-channel` | 1 | verified |
+| `fc-lead-bands` | 1 | verified |
+| `fc-lead-calendar-gated=refuted` | 1 | refuted |
 | `fc-lead-null-gated` | 1 | verified |
+| `fc-lead-validated` | 1 | verified |
 | `fc-lead-xcorr` | 1 | verified |
 | `fc-mps` | 3 | verified |
-| `guards-tested` | 1 | verified |
+| `fc-nan-zero=refuted` | 1 | refuted |
+| `guards-tested` | 2 | verified |
 | `route-chronos-future` | 2 | verified |
 | `route-forecast-512` | 1 | verified |
 | `route-forecast-nofuture` | 1 | verified |
@@ -172,6 +187,22 @@ Upstream-only lines: 9.
 | `rel-sampler-asof` | 1 | verified |
 | `rel-sampler-cpu` | 1 | verified |
 
+## src/reference/report.md
+
+Upstream-only lines: 2.
+
+| Citation | Lines | Current status |
+| --- | --- | --- |
+| `api-fit-predict` | 1 | verified |
+| `fc-chronos2-bands` | 1 | verified |
+| `mon-psi-detects` | 2 | verified |
+| `mon-psi-naive-noisy` | 1 | verified |
+| `mon-psi-null` | 2 | verified |
+| `rep-insample-optimistic=refuted` | 1 | refuted |
+| `rep-oof-honest` | 1 | verified |
+| `rep-renders` | 5 | verified |
+| `tab-estimators-outliers` | 1 | verified |
+
 ## src/reference/route.md
 
 Upstream-only lines: 2.
@@ -191,7 +222,7 @@ Upstream-only lines: 2.
 
 ## src/reference/tabular.md
 
-Upstream-only lines: 1.
+Upstream-only lines: 4.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
@@ -202,9 +233,11 @@ Upstream-only lines: 1.
 | `api-to-class-indices` | 1 | verified |
 | `cost-linear-estimators` | 1 | verified |
 | `cost-one-core` | 1 | verified |
+| `guards-tested` | 2 | verified |
 | `lim-tabular-small-params` | 1 | verified |
 | `tab-context-more` | 1 | verified |
 | `tab-duplicates-hurt` | 2 | verified |
+| `tab-estimators-outliers` | 1 | verified |
 | `tab-estimators=mixed` | 1 | mixed |
 | `tab-golden-feature=refuted` | 1 | refuted |
 | `tab-growth-not-level` | 1 | verified |
@@ -212,7 +245,9 @@ Upstream-only lines: 1.
 | `tab-oversample-calibration=refuted` | 1 | refuted |
 | `tab-panel-vs-linear` | 2 | verified |
 | `tab-pooling` | 1 | verified |
-| `tab-quantile-coverage` | 2 | verified |
+| `tab-quantile-coverage` | 1 | verified |
+| `tab-range-cap=mixed` | 1 | mixed |
+| `tab-seed-moves-rows=refuted` | 1 | refuted |
 | `tab-undersample-shift` | 1 | verified |
 | `tab-vendor-vs-gbm` | 1 | verified |
 

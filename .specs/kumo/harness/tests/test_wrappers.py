@@ -83,9 +83,17 @@ class TabularWrappers(unittest.TestCase):
         chk = T.sign_check(self.ctx, self.qry, self.feats, "y", "gdp_g", 0.01, +1, overrides=ov,
                            min_share=0.0, size="small", num_estimators=1)
         self.assertTrue(chk["ok"])
-        out = T.scenario(self.ctx, {"base": self.qry, "up": self.qry.assign(gdp_g=self.qry.gdp_g + 0.01)},
-                         self.feats, "y", overrides=ov, size="small", num_estimators=1)
+        up = self.qry.assign(gdp_g=self.qry.gdp_g + 0.01)             # pushes some rows past the context max
+        with self.assertRaises(G.GuardError) as e:                        # tab-range-cap: capped there
+            T.scenario(self.ctx, {"base": self.qry, "up": up}, self.feats, "y", overrides=ov, size="small",
+                       num_estimators=1)
+        self.assertEqual(e.exception.result["guard"], "feature_range")
+        out = T.scenario(self.ctx, {"base": self.qry, "up": up}, self.feats, "y", overrides=ov, size="small",
+                         num_estimators=1, allow={"feature_range": "test: shape only"})
         self.assertEqual(set(out), {"base", "up"})
+        with self.assertRaises(G.GuardError):                             # a driver never sign-checked
+            T.scenario(self.ctx, {"base": self.qry}, self.feats, "y", overrides=ov, drivers=["rate_10y"],
+                       size="small", num_estimators=1)
 
     @unittest.skipUnless(WEIGHTS and torch.backends.mps.is_available(), "no Apple MPS")
     def test_sign_check_and_scenario_on_mps(self):   # both built CPU tables and moved them: the float64 trap
