@@ -96,7 +96,7 @@ offline page with three tabs. Each tab is a row of small cards; a card opens its
   - the guards that ran, the exact weights (repo, revision, resolved commit, sha256) and provenance.
 
 Its out-of-fold MAE was within 4 percent of the error on fresh rows; scoring the context rows read 12 percent too good. On clean batches
-the monitor alerted on 1.5 percent of 100-row batches, where the usual PSI > 0.1 rule alerted on 88 percent. The examples write their
+the monitor alerted on 1.25 percent of 100-row batches, where the usual PSI > 0.1 rule alerted on 87 percent. The examples write their
 reports to `skills/kumo/examples/output/`:
 
 ![The regression example's report](skills/kumo/examples/output/regression_report.png)

@@ -27,9 +27,9 @@ fit.save("model.fit")                                 # data, settings and the r
 
 ## Monitoring a later batch
 
-- `monitor()` compares each feature with the reference by PSI on reference deciles (categories over 1 percent), with an alarm threshold simulated for the batch size, plus binomial tests for values outside the reference range and for unseen categories, a missing-rate test and a check for columns that were constant at fit. With `fit=` it also checks the predictions, the band width, replays 50 golden rows (any change means the weights, code or device changed) and, when labels come with the batch, scores it with a bootstrap interval against the out-of-fold score. [claim: mon-psi-null, mon-psi-detects]
-- On batches drawn from the reference distribution it alerted on 1.5 percent of 100-row batches (0 to 3.5 by seed) and on almost none of 500 or 2,000 rows; it flagged a 0.5 SD shift in one feature in every 500-row batch. [claim: mon-psi-null, mon-psi-detects]
-- The common rule PSI > 0.1 alerted on 88 percent of clean 100-row batches: a fixed PSI threshold is noise for small batches. [claim: mon-psi-naive-noisy]
+- `monitor()` compares each feature with the reference by PSI on reference deciles (categories over 1 percent), with an alarm threshold simulated for the batch size. It also alarms on rows more than 1 SD past the reference range (values just past it are shown, not alarmed: the response there is nearly intact), unseen categories (a binomial test against a Good-Turing rate), a missing-rate change and columns that were constant at fit. With `fit=` it also checks the predictions, the band width, replays 50 golden rows (any change means the weights, code or device changed) and, when labels come with the batch, scores it with a bootstrap interval against the out-of-fold score. [claim: mon-psi-null, mon-psi-detects]
+- On batches drawn from the reference distribution it alerted on 1.25 percent of 100-row batches (0 to 2 by seed), none of 500 or 2,000 rows, and 1.1 percent of 300-row batches against a reference of only 400 rows; it flagged a 0.5 SD shift in one feature in every 500-row batch. [claim: mon-psi-null, mon-psi-detects]
+- The common rule PSI > 0.1 alerted on 87 percent of clean 100-row batches: a fixed PSI threshold is noise for small batches. [claim: mon-psi-naive-noisy]
 
 ## Cost
 

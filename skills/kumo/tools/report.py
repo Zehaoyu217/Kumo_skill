@@ -1313,6 +1313,22 @@ def _psi_threshold(ref, n_ref, n_cur, n_tests, alpha=PSI_ALPHA, sims=4000):
     return _PSI_NULL[key]
 
 
+def _range_alarm(k, m, n_ref, n_tests, alpha=PSI_ALPHA, floor=0.01) -> bool:
+    """True when k of m new values fall outside the range of n_ref reference values more often than an
+    exchangeable sample would: the count above the reference maximum has P(>= j) = prod_{i<j} (m-i)/(n_ref+m-i)
+    (the top j of the pooled values are all new), likewise below the minimum; the two tails are convolved.
+    A binomial test with rate 2/(n_ref+1) ignores that the new values share one estimated range and fires
+    far too often when the reference is small."""
+    if m <= 0 or k / m <= floor:
+        return False
+    j = np.arange(0, min(k, m) + 1)
+    log_ge = np.concatenate([[0.0], np.cumsum(np.log((m - j[:-1]) / (n_ref + m - j[:-1])))])   # log P(K >= j)
+    ge = np.exp(log_ge)
+    pmf = ge - np.r_[ge[1:], 0.0]                       # P(K = j) for j < k; the last cell holds P(K >= k)
+    tail = np.convolve(pmf, pmf)[: k].sum()             # P(K_up + K_down < k), tails taken as independent
+    return float(1 - tail) < alpha / max(1, n_tests)
+
+
 def _count_alarm(k, n, p0, n_tests, alpha=PSI_ALPHA, floor=0.01) -> bool:
     """True when k of n rows is both above `floor` and too many for a null rate p0 (binomial tail)."""
     if n <= 0 or k / n <= floor:
@@ -1364,7 +1380,7 @@ def _profile_tab(S, P) -> dict:
     g = S.X.iloc[np.sort(S.rng.choice(len(S.X), min(50, len(S.X)), replace=False))].reset_index(drop=True)
     try:
         out = S.predict(S.fit, g)
-        prof["golden"] = {"rows": json.loads(g.to_json(orient="records", date_format="iso")),
+        prof["golden"] = {"rows": json.loads(g.to_json(orient="records", date_format="iso", double_precision=15)),
                           "outputs": (out[:, [99, 499, 899]] if S.task == "regression" else out).tolist()}
     except Exception:  # noqa: BLE001
         pass
@@ -1399,7 +1415,11 @@ def monitor(profile, rows: pd.DataFrame, *, fit=None, preds=None, truth=None, la
             if ref["min"] is not None and len(v):
                 out_k = int(np.sum((v < ref["min"]) | (v > ref["max"])))
                 rec["outside"] = out_k / len(v)
-                rec["outside_alarm"] = _count_alarm(out_k, len(v), 2 / (ref["n"] + 1), n_tests)
+                rec["outside_alarm"] = _range_alarm(out_k, len(v), ref["n"], n_tests)
+                sd = ref["sd"] or 0.0
+                far_k = int(np.sum((v < ref["min"] - sd) | (v > ref["max"] + sd))) if sd > 0 else 0
+                rec["far_outside"] = far_k / len(v)
+                rec["far_alarm"] = bool(far_k >= 2 and far_k / len(v) > 0.01)   # where the response fades (K1-23)
                 rec["beyond_clip"] = float(np.mean(np.abs(v - ref["mean"]) > 4 * ref["sd"])) if ref["sd"] else 0.0
             rec["varies_now"] = bool(ref.get("constant") and len(np.unique(v)) > 1)
             rec["cur"] = cur.tolist()
@@ -1425,7 +1445,9 @@ def monitor(profile, rows: pd.DataFrame, *, fit=None, preds=None, truth=None, la
         flags = []
         if rec.get("psi") is not None and rec.get("threshold") is not None and rec["psi"] > rec["threshold"]:
             flags.append("drift" if rec["psi"] >= 0.1 else "small shift")
-        if rec.get("outside_alarm"):
+        if rec.get("far_alarm"):
+            flags.append("far outside range")
+        elif rec.get("outside_alarm"):
             flags.append("outside range")
         if rec.get("unseen_alarm"):
             flags.append("unseen levels")
@@ -1434,7 +1456,7 @@ def monitor(profile, rows: pd.DataFrame, *, fit=None, preds=None, truth=None, la
         if rec["missing_changed"]:
             flags.append("missing rate")
         rec["flags"] = flags
-        rec["status"] = "alert" if any(f in ("drift", "outside range", "unseen levels", "constant at fit, varies now") for f in flags) else (
+        rec["status"] = "alert" if any(f in ("drift", "far outside range", "unseen levels", "constant at fit, varies now") for f in flags) else (
             "watch" if flags else "ok")
         out["features"].append(rec)
     imp = prof.get("importance") or []

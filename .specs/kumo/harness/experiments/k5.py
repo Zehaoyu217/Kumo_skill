@@ -182,8 +182,21 @@ def k5_26(spec, cell, opts):
             res = [alerts(monitor_rows(nrng, 100)) for _ in range(200)]
             m["false_alarm_100"] = float(np.mean([any((r.get("psi") or 0) > 0.1 for r in x["features"]) for x in res]))
 
+    def small_ref(m):
+        srng = np.random.default_rng(80_000 + seed)
+        sref = monitor_rows(srng, 400)
+        sref["y"] = sref.x0 + 0.5 * sref.x1 + (sref.c == "a") + srng.normal(0, 0.5, len(sref))
+        sf = T.fit(sref, feats, "y", task="regression", size="small", device=C.DEVICE)
+        sprof = R.collect(sf, budget="quick")["profile"]
+        sf.release()
+        with C.timed(m):
+            res = [R.monitor(sprof, monitor_rows(srng, 300)) for _ in range(200)]
+        m["false_alarm_300"] = float(np.mean([r["status"] == "alert" for r in res]))
+
     arms = {"clean": run_arm(dict(spec["arms"]["clean"]), clean), "shifted": run_arm(dict(spec["arms"]["shifted"]), shifted),
             "naive_psi": run_arm(dict(spec["arms"]["naive_psi"]), naive)}
+    if "small_ref" in spec["arms"]:
+        arms["small_ref"] = run_arm(dict(spec["arms"]["small_ref"]), small_ref)
     return {"data_sha": kb.data_sha(ref), "arms": arms, "baseline": None}
 
 

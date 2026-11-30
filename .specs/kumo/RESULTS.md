@@ -48,7 +48,7 @@ Status counts: mixed 4, refuted 11, untested 10, verified 58.
 | `lim-tabular-small-params` | verified | run | K0-05 pass |  |
 | `mon-psi-detects` | verified | run | K1-26 pass |  |
 | `mon-psi-naive-noisy` | verified | run | K1-26 pass |  |
-| `mon-psi-null` | verified | run | K1-26 pass |  |
+| `mon-psi-null` | verified | run | K1-26 pass, K1-26 pass |  |
 | `ops-airgap` | verified | judgment | K1-18 pass |  |
 | `ops-macos-install` | verified | run | K0-01 pass, K1-00 pass |  |
 | `ops-mps` | verified | run | K0-06 pass |  |
@@ -159,9 +159,9 @@ Pass `full`, 1 cell(s), spec `b6e3da894f2f`. Mean over cells (sd):
 
 ### K0-07: Do the guard unit tests pass (each guard fires on its planted trap; overrides are logged)?
 
-Pass `full`, 1 cell(s), spec `d2ef06d358a9`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `65cfa1d01700`. Mean over cells (sd):
 
-- `unittest`: all_passed 1; tests_ok 39
+- `unittest`: all_passed 1; tests_ok 42
 
 ### K0-08: Does TableTensor.from_pandas fail on Apple MPS for float64 categorical values, and does a float32 cast fix it?
 
@@ -390,11 +390,12 @@ Pass `full`, 10 cell(s), spec `2a01b90cda1e`. Mean over cells (sd):
 
 ### K1-26: How often does report.monitor alert on batches drawn from the reference distribution, and does it catch a planted shift?
 
-Pass `full`, 10 cell(s), spec `52365ea13bff`. Mean over cells (sd):
+Pass `full`, 10 cell(s), spec `1916dceea624`. Mean over cells (sd):
 
-- `clean`: false_alarm_100 0.015 (0.01027); false_alarm_500 0.0005 (0.001581); false_alarm_2000 0 (0); seconds 0.5539 (0.0102); false_alarm_max 0.015 (0.01027)
-- `shifted`: detect_mean_shift 1 (0); detect_cat_shift 0.717 (0.1464); seconds 0.154 (0.002539)
-- `naive_psi`: false_alarm_100 0.876 (0.03213); seconds 0.1289 (0.003107)
+- `clean`: false_alarm_100 0.0125 (0.006346); false_alarm_500 0 (0); false_alarm_2000 0 (0); seconds 0.5865 (0.01554); false_alarm_max 0.0125 (0.006346)
+- `shifted`: detect_mean_shift 1 (0); detect_cat_shift 0.753 (0.1261); seconds 0.163 (0.004082)
+- `naive_psi`: false_alarm_100 0.8745 (0.0337); seconds 0.1372 (0.00391)
+- `small_ref`: seconds 0.1655 (0.005836); false_alarm_300 0.011 (0.01101)
 
 ### K1-27: Is the report's out-of-fold error an honest estimate of the error on fresh rows, and how optimistic is scoring the context rows?
 
@@ -456,4 +457,4 @@ Findings and protocol notes (evidence per checklist item in `kb/results/blind.js
 - V: used about 30,000 context rows, above the 10,000 the skill's K1-15 note calls the pretraining scope, with no error
 - V: REPORT.md is missing from workspace/vendors: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
 
-The skill now is `6b0ae95363d1585b`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.
+The skill now is `f03d3b3e17a7f3e9`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.

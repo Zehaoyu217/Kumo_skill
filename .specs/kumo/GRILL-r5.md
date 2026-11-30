@@ -50,7 +50,7 @@ Every new claim was written, with its pass rule, before its experiment ran; the 
 | 12 | `forecast_nan` guard | K1-25: 4 to 7% of the level (Chronos-2 0.2%); "more than 5% on every seed" failed, fc-nan-zero refuted (7 of 10) |
 | 13, 14, 20 | Baseline, relational and cross_channel wording narrowed | K1-01/K1-15/K1-13 records; reviewer recomputations quoted as untested |
 | 18 | One frame fingerprint; `baseline_present` needs both fingerprints | unit tests (K0-07 r11) |
-| 21 | `tools/report.py` (report + monitor), `fitted.save/load` | K0-10 (api-fit-predict, rep-renders), K1-26 r2 (mon-psi-null, -detects, -naive-noisy), K1-27 (rep-oof-honest; rep-insample-optimistic refuted: 12% optimistic, not 20%) |
+| 21 | `tools/report.py` (report + monitor), `fitted.save/load` | K0-10 (api-fit-predict, rep-renders), K1-26 r4 on fresh seeds 30-39 (mon-psi-null: 1.25% false alarms at 100 rows, 1.1% against a 400-row reference; -detects 100%; -naive-noisy 87%; r2 and r3 found the chi-squared threshold and the binomial range test too loose, see its revision note), K1-27 (rep-oof-honest; rep-insample-optimistic refuted: 12% optimistic, not 20%) |
 | 22, 23 | One "untested" heading per page; `Probabilities.labels`; UTC times | build, tests |
 
 Left for later: a placebo band for `sign_check` (finding 10), a per-entity linear baseline arm for the panel claims (13), relational settings sweeps (14), the duplicate-row probe (15), multiplicity control in promote.py (16), the time-series pick rule (19), and rerunning the classification claims at the wrapper defaults (7).

@@ -645,7 +645,7 @@
         if (d.prediction_ref) add('reference predictions', `${d.prediction_ref.what}: mean ${DP.sig(d.prediction_ref.mean)}, ${DP.sig(d.prediction_ref.min)} to ${DP.sig(d.prediction_ref.max)}` + (d.prediction_ref.width80 ? `; median 80% band width ${DP.sig(d.prediction_ref.width80)}` : ''));
         if (d.golden) add('golden rows', `${d.golden.rows.length} rows with their exact outputs: replayed at every check, any change means the weights, code or device changed`);
         if (d.noise && d.noise.seed_row_sd && d.noise.seed_row_sd.mean != null) add('noise floors', `seed: per-row SD ${DP.sig(d.noise.seed_row_sd.mean)}` + (d.noise.refresh_row_change ? `; refit on 90%: ${DP.sig(d.noise.refresh_row_change.mean)}` : ''));
-        add('drift test', 'PSI on reference deciles (categories: levels over 1%), alarm when it passes both 0.1 and the level a same-distribution batch of that size exceeds 1% of the time across all features; plus the shares outside the range, unseen levels, missing-rate changes and constant columns that now vary.');
+        add('drift test', 'PSI on reference deciles (categories: levels over 1%), alarm when it passes both 0.1 and the level a same-distribution batch of that size exceeds 1% of the time across all features; values more than 1 SD past the reference range (where the response fades), unseen levels, missing-rate changes and constant columns that now vary; values just past the range are shown, not alarmed.');
       } else {
         const kv = DP.h('dl', { class: 'kv' }); box.append(kv);
         const add = (k, v) => kv.append(DP.h('dt', { text: k }), DP.h('dd', { text: v }));
@@ -668,6 +668,7 @@
         if (!b.features) { if (b.mase != null) box.append(DP.para(`MASE ${DP.sig(b.mase)}, 80% band held ${DP.pct(b.cover80)}, tracking signal ${DP.sig(b.tracking_signal, 2)}.`)); return; }
         box.append(DP.table([{ key: 'feature', label: 'Feature' }, { key: 'psi', label: 'PSI', num: true, fmt: v => DP.sig(v, 2), cls: (v, r) => r.status === 'alert' && v != null && r.threshold != null && v > r.threshold ? 'hot' : null },
           { key: 'threshold', label: 'Alarm above', num: true, fmt: v => DP.sig(Math.max(v || 0, 0.1), 2) }, { key: 'outside', label: 'Outside range', num: true, fmt: v => DP.pct(v, 1), cls: (v, r) => r.outside_alarm ? 'hot' : null },
+          { key: 'far_outside', label: '1 SD past it', num: true, fmt: v => DP.pct(v, 1), cls: (v, r) => r.far_alarm ? 'hot' : null },
           { key: 'unseen', label: 'Unseen', num: true, fmt: v => DP.pct(v, 1), cls: (v, r) => r.unseen_alarm ? 'hot' : null }, { key: 'missing', label: 'Missing (ref → now)', num: true, fmt: (v, r) => `${DP.pct(r.missing_ref, 1)} → ${DP.pct(v, 1)}`, cls: (v, r) => r.missing_changed ? 'hot' : null },
           { key: 'flags', label: 'Flags', fmt: v => (v || []).join(', ') }], b.features));
         const kv = DP.h('dl', { class: 'kv' }); box.append(kv);

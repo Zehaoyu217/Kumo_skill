@@ -4,20 +4,23 @@ needs:
 - weights
 question: "How often does report.monitor alert on batches drawn from the reference distribution, and does it catch a planted shift?"
 origin: "added 2026-11-30 after grill round 5 (.specs/kumo/GRILL-r5.md); written before it ran"
-revision: 2
-revision_note: "r1 (seeds 0-9): chi-squared PSI thresholds and fixed 2%/1% share alarms gave 2.4% false alarms at 100 rows (mon-psi-null mixed: 1.0 to 3.5 percent), detection 100%, naive PSI > 0.1 89% false alarms. r2: thresholds simulated from the reference bin shares (true shares drawn around the reference, then the batch); outside-range and unseen-level alarms are binomial tests against 2/(n_ref + 1) and a Good-Turing rate (singletons + 1)/(n_ref + 1), above a 1% floor. Fresh seeds 10-19; written before it ran."
+revision: 4
+revision_note: "r1 (seeds 0-9): chi-squared PSI thresholds and fixed 2%/1% share alarms gave 2.4% false alarms at 100 rows (mon-psi-null mixed: 1.0 to 3.5 percent), detection 100%, naive PSI > 0.1 89% false alarms. r2: thresholds simulated from the reference bin shares (true shares drawn around the reference, then the batch); outside-range and unseen-level alarms are binomial tests against 2/(n_ref + 1) and a Good-Turing rate (singletons + 1)/(n_ref + 1), above a 1% floor. Fresh seeds 10-19; written before it ran. r2 result: 1.5% false alarms at 100 rows, detection 100%, naive 88%. r3: a unit test found the binomial range test firing on a clean 300-row batch against a 400-row reference (7 values outside, binomial p 0.0009): the new values share one estimated range. The range alarm now uses the exact exchangeable null (top j of the pooled values all new, both tails convolved). New arm small_ref (400 reference rows, 300-row batches). Fresh seeds 20-29; written before it ran. r3 result: 1.7% at 100 rows (pass), small_ref 2.4% (mixed, one seed 6.5%): a fixed reference with a narrow range keeps alarming on values just past it, which K1-23 found harmless (97% of the effect at 1 SD past). r4: values just past the range are shown, not alarmed; the alarm is for more than 1% of rows (and at least 2) beyond 1 SD past the reference range. Golden rows written at full precision. Fresh seeds 30-39; written before it ran."
 generator:
   name: monitor_rows (experiments/k5.py)
   rows: 2000 reference rows (x0, x1 normal; x2 exponential; c categorical with 5 levels; k integer 0..9); fresh batches from the same generator
   shifted: x0 mean + 0.5 SD (batches of 500); category a from 20% to 35% (batches of 500)
 factors:
-  seed: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  seed: [30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
 arms:
   clean:
     model: KumoTabular (small, for the profile only; feature drift needs no predictions)
     batches: 200 per size, sizes 100, 500, 2000
   shifted:
     batches: 100 with the x0 shift, 100 with the category shift, 500 rows each
+  small_ref:
+    model: KumoTabular (small), profile from 400 reference rows
+    batches: 200 clean batches of 300 rows
   naive_psi:
     rule: "PSI > 0.1 on any feature, the same 10 decile bins, no null calibration"
     batches: the clean 100-row batches
@@ -25,6 +28,10 @@ metrics_note: "false_alarm_n = share of clean batches with status alert; false_a
 checks:
 - claim: mon-psi-null
   rule: {type: threshold, arm: clean, metric: false_alarm_max, op: "<=", value: 0.02}
+  on_pass: verified
+  on_fail: refuted
+- claim: mon-psi-null
+  rule: {type: threshold, arm: small_ref, metric: false_alarm_300, op: "<=", value: 0.02}
   on_pass: verified
   on_fail: refuted
 - claim: mon-psi-detects
