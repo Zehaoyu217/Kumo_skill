@@ -10,7 +10,9 @@ The steps follow reference/explore.md, section Time series:
      weeks, a Chronos-2 forecast of backlog the rest; an unrelated covariate is gated out); 52-week
      seasonal naive; ETS (additive trend and season); and Kumo Forecast on CPU at a few settings (on
      MPS sdm casts to float64 and fails; past covariates only matter with cross_channel=True).
-  4. Pick the model and its settings on earlier (validation) origins only.
+  4. Fix the default first (Chronos-2 with backlog at its lead; chronos2_lead falls back to y alone when it
+     leaves the covariate out) and switch on the validation origins only to a candidate that beats it by
+     more than 2 standard errors of the paired per-origin differences: on 4 origins the lowest mean is noise.
   5. Read the test origins once, for the pick and for every candidate.
   6. Chronos-2 for a scenario: it takes a future covariate path and returns 21 quantiles.
 
@@ -82,17 +84,22 @@ info = F.lead(y[:VALIDATION[0]], x[:VALIDATION[0]], max_lag=H)
 print(f"\nlead on the history before week {VALIDATION[0]}: backlog leads y by {info['lag']} weeks "
       f"(r {info['r']:.2f}, gate {info['threshold']:.2f}, used: {info['use']})")
 
-# 4. pick the model and its settings on the validation origins only
+# 4. a default fixed in advance; another candidate replaces it only by a paired gain of more than 2 SE
 models = {"chronos2 (no covariate)": chronos, "chronos2 + backlog at its lead": chronos_lead,
           "seasonal_naive": seasonal_naive, "ets": ets}
 models.update({f"kumo_forecast alpha {a} cc {cc}": (lambda o, a=a, cc=cc: kumo(o, a, cc))
                for a in (1.0, 0.7) for cc in (True, False)})
-val = {name: np.mean([mase(f(o), o) for o in VALIDATION]) for name, f in models.items()}
-print("\nvalidation MASE (origins " + ", ".join(map(str, VALIDATION)) + "):")
-for name, v in sorted(val.items(), key=lambda kv: kv[1]):
-    print(f"  {name:32s} {v:.3f}")
-pick = min(val, key=val.get)
-print(f"picked: {pick}")
+DEFAULT = "chronos2 + backlog at its lead"
+per = {name: np.array([mase(f(o), o) for o in VALIDATION]) for name, f in models.items()}
+print("\nvalidation MASE (origins " + ", ".join(map(str, VALIDATION)) + "), and the paired gain over the default:")
+gains = {}
+for name, v in sorted(per.items(), key=lambda kv: kv[1].mean()):
+    d = per[DEFAULT] - v                                          # positive: better than the default
+    gains[name] = (d.mean(), d.std(ddof=1) / np.sqrt(len(d)))
+    print(f"  {name:32s} {v.mean():.3f}" + ("" if name == DEFAULT else f"   gain {gains[name][0]:+.3f} (SE {gains[name][1]:.3f})"))
+winners = [n for n, (g, se) in gains.items() if n != DEFAULT and g > 0 and g > 2 * se]
+pick = max(winners, key=lambda n: gains[n][0]) if winners else DEFAULT
+print(f"picked: {pick}" + ("  (the default: no candidate beat it by 2 SE)" if pick == DEFAULT else ""))
 
 # 5. read the test origins once
 test = {name: [mase(f(o), o) for o in TEST] for name, f in models.items()}

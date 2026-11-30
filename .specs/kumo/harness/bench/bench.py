@@ -610,7 +610,25 @@ def report(a):
           "- The Q34 key (TimesFM3 needs accept_license=True) is the claim's wording; agents that read the source said "
           "the argument is optional and its default prompts for the licence, and lost the point.",
           "- For Opus the skill version barely changed cost (v1 1.36M tokens, v2 1.33M, v4 1.32M); v4 adds the C3 "
-          "pass (v1 0.758 with Chronos-2 alone)."]
+          "pass (v1 0.758 with Chronos-2 alone).",
+          "- Round 5 (2026-11-30, after grill round 5): 16 new questions (batch K5) taken from the reviewers' hard "
+          "items, with keys from the round-5 claims and records, and coding task C5 (fit, write a report an expert can "
+          "use, check two later batches, one drifted). v5 is the skill at 3fe5b82 (before the K1-26 r3/r4 monitor "
+          "change and the time-series pick rule); the v4 skill ran K5 and C5 only, as opus-v4-r5 and haiku-v4-r5. One "
+          "repetition each.",
+          "- K5: v5 scored 15.2 of 16 with Opus and with Haiku; v4 scored 3.5 (Opus) and 6.0 (Haiku), with 5 and 6 answers "
+          "that contradicted the keys: v4 quoted its old wording (slope errors of 10 to 90 percent, unseen categories "
+          "safe, MPS the same as CPU) or did not know (the range cap, one estimator and outliers, the monitor, the "
+          "report). Opus v5's miss was Q46: the K1-08 size numbers sit in the untested section, and it said medium was "
+          "not measured.",
+          "- C5: every arm returned the right verdicts (the planted drift was strong). The v5 sessions used "
+          "tools/report.py (pages of 180 to 200 KB with out-of-fold scores against baselines); v4 wrote pages of 8 to "
+          "28 KB; Opus v4 spent $0.74 and 200 s on it against $0.27 and 57 s for Opus v5.",
+          "- Opus v5 missed C3 (0.758 against the 0.566 bar): it picked Chronos-2 alone on its own validation origins "
+          "by the lowest mean (0.308 against 0.342 with the lead), as examples/timeseries.py then did; Haiku v5 used "
+          "chronos2_lead and passed (0.518). After the round the example and explore.md changed to a default fixed in "
+          "advance that another candidate replaces only by a paired gain of more than 2 SE (K0-09 r8), the reviewers' "
+          "finding 19."]
     (HERE / "RESULTS-bench.md").write_text("\n".join(L) + "\n")
     print("\n".join(L[:20]))
 

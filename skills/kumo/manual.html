@@ -400,7 +400,7 @@ T.report({"auroc": a}, baseline={"auroc": b}, rows_sha=h, baseline_rows_sha=h)</
   <li>Count the history: Kumo Forecast refuses fewer than 512 rows; send a shorter series to Kumo Tabular with lag features or to Chronos-2. <span class="cites"><a class="cite s-verified" href="#claim-route-forecast-512" title="verified: Kumo Forecast refuses fewer than 512 context rows">route-forecast-512</a></span></li>
   <li>Score Chronos-2 over several rolling origins with MASE, next to a 52-week seasonal-naive forecast and ETS on the same origins; add Kumo Forecast only as a comparison. <span class="cites"><a class="cite s-verified" href="#claim-fc-chronos-beats-kumo" title="verified: On the 700-week series, Chronos-2 without covariates beats Kumo Forecast (alpha 1.0, cross_channel on, past covariate) on MASE over rolling origins">fc-chronos-beats-kumo</a><a class="cite s-verified" href="#claim-fc-chronos-beats-naive" title="verified: On the 700-week series, Chronos-2 without covariates beats a 52-week seasonal-naive forecast on MASE over rolling origins">fc-chronos-beats-naive</a><a class="cite s-verified" href="#claim-fc-chronos-beats-ets" title="verified: On the 700-week series, Chronos-2 without covariates beats ETS (additive trend, 52-week season) on MASE over rolling origins">fc-chronos-beats-ets</a></span></li>
   <li>Before you drop a past covariate that has no future path, check whether it leads the series: <code>forecast.chronos2_lead()</code> finds the lag on the history, uses the covariate only when the correlation clears its gate, and returns the lag and r to report; score it on the same origins as a candidate. <span class="cites"><a class="cite s-verified" href="#claim-fc-chronos-lead-covariate" title="verified: On the 700-week series whose backlog leads y by 4 weeks, Chronos-2 given backlog shifted by the lead found on the history (observed values for the first steps, a Chronos-2 forecast of backlog for the rest) beats Chronos-2 alone on MASE over rolling origins">fc-chronos-lead-covariate</a><a class="cite s-verified" href="#claim-fc-lead-xcorr" title="verified: The cross-correlation of the differenced target and covariate on the history before each origin (tools/forecast.py: lead) finds the planted 4-week lead at every origin of every seed">fc-lead-xcorr</a><a class="cite s-verified" href="#claim-fc-lead-null-gated" title="verified: Given a covariate unrelated to y, chronos2_lead&#x27;s gate (|r| above 3 / sqrt(n)) leaves it out, so its MASE stays within 0.02 of Chronos-2 alone">fc-lead-null-gated</a></span></li>
-  <li>Pick on the validation origins, but a gap smaller than the spread across those origins is noise: then keep Chronos-2 (with the lead when it is used), which won across 10 seeds. <span class="cites"><a class="cite s-verified" href="#claim-fc-chronos-beats-ets" title="verified: On the 700-week series, Chronos-2 without covariates beats ETS (additive trend, 52-week season) on MASE over rolling origins">fc-chronos-beats-ets</a><a class="cite s-verified" href="#claim-fc-chronos-lead-covariate" title="verified: On the 700-week series whose backlog leads y by 4 weeks, Chronos-2 given backlog shifted by the lead found on the history (observed values for the first steps, a Chronos-2 forecast of backlog for the rest) beats Chronos-2 alone on MASE over rolling origins">fc-chronos-lead-covariate</a><a class="cite s-mixed" href="#claim-tune-validation-beats-default" title="mixed: On the macro panel, the Kumo Tabular setting (size, num_estimators, context length) picked on a validation block cut from the end of the context beats the default (large, 1 estimator, all context) on the test block">tune-validation-beats-default</a></span></li>
+  <li>Fix the default before you look: Chronos-2, with the lead when <code>chronos2_lead</code> uses it, which won across 10 seeds. On the validation origins, switch only to a candidate that beats it by more than 2 standard errors of the paired per-origin differences; the lowest mean on 4 origins is noise, and picking it lost the hidden horizon in a benchmark session. <code>examples/timeseries.py</code> applies this rule. <span class="cites"><a class="cite s-verified" href="#claim-fc-chronos-beats-ets" title="verified: On the 700-week series, Chronos-2 without covariates beats ETS (additive trend, 52-week season) on MASE over rolling origins">fc-chronos-beats-ets</a><a class="cite s-verified" href="#claim-fc-chronos-lead-covariate" title="verified: On the 700-week series whose backlog leads y by 4 weeks, Chronos-2 given backlog shifted by the lead found on the history (observed values for the first steps, a Chronos-2 forecast of backlog for the rest) beats Chronos-2 alone on MASE over rolling origins">fc-chronos-lead-covariate</a><a class="cite s-mixed" href="#claim-tune-validation-beats-default" title="mixed: On the macro panel, the Kumo Tabular setting (size, num_estimators, context length) picked on a validation block cut from the end of the context beats the default (large, 1 estimator, all context) on the test block">tune-validation-beats-default</a></span></li>
   <li>Run Kumo Forecast on CPU. <span class="cites"><a class="cite s-verified" href="#claim-fc-mps" title="verified: On Apple MPS, Kumo Forecast raises TypeError even with float32 inputs on the device (sdm.nn.revin casts to float64 inside the forward), so it runs on CPU only; Chronos-2 runs on MPS and matches its CPU output within 1e-3">fc-mps</a></span></li>
   <li>Past covariates change Kumo Forecast's output only with <code>cross_channel=True</code>; whether that helps is for the validation origins to say (in <code>examples/timeseries.py</code> it scored worse with it on). Kumo Forecast ignores future covariates, and the wrapper refuses them. <span class="cites"><a class="cite s-verified" href="#claim-fc-cross-channel" title="verified: Past covariates only matter with cross_channel=True">fc-cross-channel</a><a class="cite s-verified" href="#claim-route-forecast-nofuture" title="verified: Kumo Forecast ignores future covariates">route-forecast-nofuture</a><a class="cite s-verified" href="#claim-skill-examples-run" title="verified: Every script in skills/kumo/examples (panel, classification, regression, time series, tuning) runs to the end with the pinned packages and real weights, on seeded synthetic data">skill-examples-run</a></span></li>
   <li>For an interval, or for a scenario path of a covariate, use Chronos-2: 21 quantiles per step and a future covariate path. Its 90% band held 86 percent of the actuals on this series; check coverage on your validation origins before quoting it. <span class="cites"><a class="cite s-verified" href="#claim-route-forecast-point" title="verified: Kumo Forecast returns point forecasts only">route-forecast-point</a><a class="cite s-verified" href="#claim-route-chronos-future" title="verified: Chronos-2 output responds to the future covariate path">route-chronos-future</a><a class="cite s-verified" href="#claim-fc-chronos2-bands" title="verified: Chronos-2 alone held at least 85 percent of the actuals in its 90% band (q05 to q95) over the K1-13 rolling origins">fc-chronos2-bands</a></span></li>
@@ -410,7 +410,7 @@ T.report({"auroc": a}, baseline={"auroc": b}, rows_sha=h, baseline_rows_sha=h)</
   <ul>
   <li>Chronos-2 without covariates had the lowest MASE on every seed: mean 0.80, against ETS 0.95, seasonal naive 1.17 and Kumo Forecast 1.68. <span class="cites"><a class="cite s-verified" href="#claim-fc-chronos-beats-kumo" title="verified: On the 700-week series, Chronos-2 without covariates beats Kumo Forecast (alpha 1.0, cross_channel on, past covariate) on MASE over rolling origins">fc-chronos-beats-kumo</a><a class="cite s-verified" href="#claim-fc-chronos-beats-naive" title="verified: On the 700-week series, Chronos-2 without covariates beats a 52-week seasonal-naive forecast on MASE over rolling origins">fc-chronos-beats-naive</a><a class="cite s-verified" href="#claim-fc-chronos-beats-ets" title="verified: On the 700-week series, Chronos-2 without covariates beats ETS (additive trend, 52-week season) on MASE over rolling origins">fc-chronos-beats-ets</a></span></li>
   <li>Backlog shifted by its 4-week lead (found by <code>forecast.lead</code> at every origin) cut Chronos-2's mean MASE from 0.80 to 0.68, better on 9 of 10 seeds; the true future backlog would give 0.53. An unrelated covariate passed the gate on 1 seed of 10 and cost 0.017 MASE there. <span class="cites"><a class="cite s-verified" href="#claim-fc-chronos-lead-covariate" title="verified: On the 700-week series whose backlog leads y by 4 weeks, Chronos-2 given backlog shifted by the lead found on the history (observed values for the first steps, a Chronos-2 forecast of backlog for the rest) beats Chronos-2 alone on MASE over rolling origins">fc-chronos-lead-covariate</a><a class="cite s-verified" href="#claim-fc-lead-xcorr" title="verified: The cross-correlation of the differenced target and covariate on the history before each origin (tools/forecast.py: lead) finds the planted 4-week lead at every origin of every seed">fc-lead-xcorr</a><a class="cite s-verified" href="#claim-fc-lead-null-gated" title="verified: Given a covariate unrelated to y, chronos2_lead&#x27;s gate (|r| above 3 / sqrt(n)) leaves it out, so its MASE stays within 0.02 of Chronos-2 alone">fc-lead-null-gated</a></span></li>
-  <li>In <code>examples/timeseries.py</code> (seed 0) ETS won the four validation origins by 0.006 over Chronos-2 with the lead and then lost the test origins to it, 0.65 against 0.55. <span class="cites"><a class="cite s-verified" href="#claim-skill-examples-run" title="verified: Every script in skills/kumo/examples (panel, classification, regression, time series, tuning) runs to the end with the pinned packages and real weights, on seeded synthetic data">skill-examples-run</a><a class="cite s-mixed" href="#claim-tune-validation-beats-default" title="mixed: On the macro panel, the Kumo Tabular setting (size, num_estimators, context length) picked on a validation block cut from the end of the context beats the default (large, 1 estimator, all context) on the test block">tune-validation-beats-default</a></span></li>
+  <li>In <code>examples/timeseries.py</code> (seed 0) ETS had the lowest mean on the four validation origins, 0.004 below Chronos-2 with the lead (paired SE 0.080), so the rule kept the default; on the test origins the default scored 0.55 against 0.65 for ETS. <span class="cites"><a class="cite s-verified" href="#claim-skill-examples-run" title="verified: Every script in skills/kumo/examples (panel, classification, regression, time series, tuning) runs to the end with the pinned packages and real weights, on seeded synthetic data">skill-examples-run</a><a class="cite s-mixed" href="#claim-tune-validation-beats-default" title="mixed: On the macro panel, the Kumo Tabular setting (size, num_estimators, context length) picked on a validation block cut from the end of the context beats the default (large, 1 estimator, all context) on the test block">tune-validation-beats-default</a></span></li>
   <li>Kumo Forecast lost to both baselines. <span class="cites"><a class="cite s-refuted" href="#claim-fc-beats-naive" title="refuted: On the 700-week series, Kumo Forecast (alpha 1.0, cross_channel on) beats a 52-week seasonal-naive forecast on MASE over rolling origins">fc-beats-naive</a><a class="cite s-refuted" href="#claim-fc-beats-ets" title="refuted: On the 700-week series, Kumo Forecast (alpha 1.0, cross_channel on) beats statsmodels ETS (additive trend, 52-week season) on MASE over rolling origins">fc-beats-ets</a></span></li>
   <li>Retrieval split by seed: alpha 0.7 gave a mean MASE of 1.67 and alpha 0.4 gave 1.74. <span class="cites"><a class="cite s-mixed" href="#claim-fc-darr" title="mixed: alpha &lt; 1 helps on a series with recurring patterns">fc-darr</a></span></li>
   <li>Without <code>cross_channel</code>, the past covariate changed nothing (largest change 0, against 0.56 with it). <span class="cites"><a class="cite s-verified" href="#claim-fc-cross-channel" title="verified: Past covariates only matter with cross_channel=True">fc-cross-channel</a></span></li>
@@ -474,7 +474,7 @@ python panel_forecast.py</code></pre>
 </section>
 <section id="ex-panel_forecast" class="example">
   <h3>Panel: revenue growth by business line and quarter, one quarter ahead, then a scenario.</h3>
-  <p class="meta">examples/panel_forecast.py · 2.8 s when recorded</p>
+  <p class="meta">examples/panel_forecast.py · 2.6 s when recorded</p>
   <ol>
   <li>Shape and target: entities x periods; a level that trends out of the context range is extrapolation, so predict growth (the level_target guard says so).</li>
   <li>Fix the origin: context = quarters before it, query = the test block; lags of at least the horizon so every query row has them.</li>
@@ -640,7 +640,7 @@ print("\nwhat this cannot tell you: no fitted coefficients or elasticities, no s
 </section>
 <section id="ex-classification" class="example">
   <h3>Classification from linked tables: which vendors have an incident in the next 3 months?</h3>
-  <p class="meta">examples/classification.py · 12.4 s when recorded</p>
+  <p class="meta">examples/classification.py · 11.0 s when recorded</p>
   <ol>
   <li>Map the tables: which carry a time column (incidents, spend) and which do not (vendors).</li>
   <li>Build as-of features at each anchor from rows dated at or before it; the label from rows strictly after it. Context rows only where the label window has closed by the test anchor.</li>
@@ -820,7 +820,7 @@ print("  " + head["text"])</code></pre>
 </section>
 <section id="ex-regression" class="example">
   <h3>Regression on a cross-section: claim severity, with intervals and exceedance probabilities.</h3>
-  <p class="meta">examples/regression.py · 11.2 s when recorded</p>
+  <p class="meta">examples/regression.py · 10.8 s when recorded</p>
   <ol>
   <li>Look at the target: a skewed amount is modelled on the log scale, mapped back at the end.</li>
   <li>Declare the categorical columns; check the query targets sit inside the context range (the level_target guard; a backtest passes the known targets, a forecast the latest values).</li>
@@ -955,12 +955,12 @@ print("  " + head["text"])</code></pre>
 </section>
 <section id="ex-timeseries" class="example">
   <h3>Time series: one weekly series, 13 weeks ahead, with a leading covariate and a scenario.</h3>
-  <p class="meta">examples/timeseries.py · 15.5 s when recorded</p>
+  <p class="meta">examples/timeseries.py · 15.1 s when recorded</p>
   <ol>
   <li>Count the history: Kumo Forecast refuses fewer than 512 rows (forecast_history guard), and retrieval (alpha &lt; 1) needs 512 + max(72, horizon).</li>
   <li>Rolling origins: forecast 13 weeks from several origins and score MASE (scaled by the in-sample seasonal-naive error); one origin is one draw.</li>
   <li>Candidates on the same origins: Chronos-2 without covariates; Chronos-2 with backlog shifted by the lead found on the history (forecast.chronos2_lead: the observed backlog covers the first weeks, a Chronos-2 forecast of backlog the rest; an unrelated covariate is gated out); 52-week seasonal naive; ETS (additive trend and season); and Kumo Forecast on CPU at a few settings (on MPS sdm casts to float64 and fails; past covariates only matter with cross_channel=True).</li>
-  <li>Pick the model and its settings on earlier (validation) origins only.</li>
+  <li>Fix the default first (Chronos-2 with backlog at its lead; chronos2_lead falls back to y alone when it leaves the covariate out) and switch on the validation origins only to a candidate that beats it by more than 2 standard errors of the paired per-origin differences: on 4 origins the lowest mean is noise.</li>
   <li>Read the test origins once, for the pick and for every candidate.</li>
   <li>Chronos-2 for a scenario: it takes a future covariate path and returns 21 quantiles.</li>
   </ol>
@@ -973,22 +973,22 @@ refused with device='mps': Kumo Forecast cannot run on MPS: sdm casts to float64
 
 lead on the history before week 596: backlog leads y by 4 weeks (r 0.41, gate 0.12, used: True)
 
-validation MASE (origins 596, 609, 622, 635):
-  ets                              0.774
+validation MASE (origins 596, 609, 622, 635), and the paired gain over the default:
+  ets                              0.774   gain +0.004 (SE 0.080)
   chronos2 + backlog at its lead   0.778
-  chronos2 (no covariate)          0.857
-  seasonal_naive                   0.989
-  kumo_forecast alpha 0.7 cc False 1.718
-  kumo_forecast alpha 1.0 cc False 1.925
-  kumo_forecast alpha 0.7 cc True  1.951
-  kumo_forecast alpha 1.0 cc True  2.020
-picked: ets
+  chronos2 (no covariate)          0.857   gain -0.078 (SE 0.038)
+  seasonal_naive                   0.989   gain -0.211 (SE 0.108)
+  kumo_forecast alpha 0.7 cc False 1.718   gain -0.939 (SE 0.468)
+  kumo_forecast alpha 1.0 cc False 1.925   gain -1.147 (SE 0.577)
+  kumo_forecast alpha 0.7 cc True  1.951   gain -1.173 (SE 0.334)
+  kumo_forecast alpha 1.0 cc True  2.020   gain -1.242 (SE 0.433)
+picked: chronos2 + backlog at its lead  (the default: no candidate beat it by 2 SE)
 
 test MASE by origin (648, 661, 674, 687), lower is better, below 1 beats in-sample naive:
   chronos2 (no covariate)           0.61  0.54  0.59  0.65   mean 0.60
-  chronos2 + backlog at its lead    0.51  0.64  0.42  0.62   mean 0.55
+  chronos2 + backlog at its lead    0.51  0.64  0.42  0.62   mean 0.55   &lt;- picked
   seasonal_naive                    1.54  1.47  0.96  1.03   mean 1.25
-  ets                               0.73  0.37  0.83  0.68   mean 0.65   &lt;- picked
+  ets                               0.73  0.37  0.83  0.68   mean 0.65
   kumo_forecast alpha 1.0 cc True   1.79  1.08  2.53  1.49   mean 1.72
   kumo_forecast alpha 1.0 cc False  2.03  1.16  2.17  0.76   mean 1.53
   kumo_forecast alpha 0.7 cc True   1.72  1.09  2.20  1.64   mean 1.66
@@ -1001,7 +1001,7 @@ what this cannot tell you: Kumo Forecast returns points only (no interval) and i
 
 report: output/timeseries_report.html, monitoring baseline output/timeseries_report.profile.json
   Over 3 rolling origins of 13 steps, the model's MASE is 0.559 against 0.595 for Chronos-2, y alone, 0.626 for ETS, 1.15 for seasonal naive. Its 80% bands held 67% of the backtest actuals. 1 next step to act on (Refine).</code></pre>
-  <details><summary>The script (127 lines)</summary>
+  <details><summary>The script (134 lines)</summary>
   <pre class="code"><code class="language-python">"""Time series: one weekly series, 13 weeks ahead, with a leading covariate and a scenario.
 
 The steps follow reference/explore.md, section Time series:
@@ -1014,7 +1014,9 @@ The steps follow reference/explore.md, section Time series:
      weeks, a Chronos-2 forecast of backlog the rest; an unrelated covariate is gated out); 52-week
      seasonal naive; ETS (additive trend and season); and Kumo Forecast on CPU at a few settings (on
      MPS sdm casts to float64 and fails; past covariates only matter with cross_channel=True).
-  4. Pick the model and its settings on earlier (validation) origins only.
+  4. Fix the default first (Chronos-2 with backlog at its lead; chronos2_lead falls back to y alone when it
+     leaves the covariate out) and switch on the validation origins only to a candidate that beats it by
+     more than 2 standard errors of the paired per-origin differences: on 4 origins the lowest mean is noise.
   5. Read the test origins once, for the pick and for every candidate.
   6. Chronos-2 for a scenario: it takes a future covariate path and returns 21 quantiles.
 
@@ -1086,17 +1088,22 @@ info = F.lead(y[:VALIDATION[0]], x[:VALIDATION[0]], max_lag=H)
 print(f"\nlead on the history before week {VALIDATION[0]}: backlog leads y by {info['lag']} weeks "
       f"(r {info['r']:.2f}, gate {info['threshold']:.2f}, used: {info['use']})")
 
-# 4. pick the model and its settings on the validation origins only
+# 4. a default fixed in advance; another candidate replaces it only by a paired gain of more than 2 SE
 models = {"chronos2 (no covariate)": chronos, "chronos2 + backlog at its lead": chronos_lead,
           "seasonal_naive": seasonal_naive, "ets": ets}
 models.update({f"kumo_forecast alpha {a} cc {cc}": (lambda o, a=a, cc=cc: kumo(o, a, cc))
                for a in (1.0, 0.7) for cc in (True, False)})
-val = {name: np.mean([mase(f(o), o) for o in VALIDATION]) for name, f in models.items()}
-print("\nvalidation MASE (origins " + ", ".join(map(str, VALIDATION)) + "):")
-for name, v in sorted(val.items(), key=lambda kv: kv[1]):
-    print(f"  {name:32s} {v:.3f}")
-pick = min(val, key=val.get)
-print(f"picked: {pick}")
+DEFAULT = "chronos2 + backlog at its lead"
+per = {name: np.array([mase(f(o), o) for o in VALIDATION]) for name, f in models.items()}
+print("\nvalidation MASE (origins " + ", ".join(map(str, VALIDATION)) + "), and the paired gain over the default:")
+gains = {}
+for name, v in sorted(per.items(), key=lambda kv: kv[1].mean()):
+    d = per[DEFAULT] - v                                          # positive: better than the default
+    gains[name] = (d.mean(), d.std(ddof=1) / np.sqrt(len(d)))
+    print(f"  {name:32s} {v.mean():.3f}" + ("" if name == DEFAULT else f"   gain {gains[name][0]:+.3f} (SE {gains[name][1]:.3f})"))
+winners = [n for n, (g, se) in gains.items() if n != DEFAULT and g &gt; 0 and g &gt; 2 * se]
+pick = max(winners, key=lambda n: gains[n][0]) if winners else DEFAULT
+print(f"picked: {pick}" + ("  (the default: no candidate beat it by 2 SE)" if pick == DEFAULT else ""))
 
 # 5. read the test origins once
 test = {name: [mase(f(o), o) for o in TEST] for name, f in models.items()}
@@ -1132,7 +1139,7 @@ print("  " + head["text"])</code></pre>
 </section>
 <section id="ex-tuning" class="example">
   <h3>Tuning: Kumo Tabular settings on a panel, chosen without touching the query rows.</h3>
-  <p class="meta">examples/tuning.py · 4.7 s when recorded</p>
+  <p class="meta">examples/tuning.py · 4.5 s when recorded</p>
   <ol>
   <li>Cut three blocks by time: validation context, validation block (as long as the test block), test block. Every choice is made on the validation block; the test block is read once.</li>
   <li>Data choices first: how much history goes into the context (here 25, 50 or all quarters).</li>

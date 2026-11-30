@@ -154,10 +154,10 @@ repetitions, except Opus + v1 (one).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Opus, grep only | 19.1 | 0.5 | 3 | 5.05M | $4.16 | 132 | 5 | 22 |
 | Opus + skill v1 | 34.0 | 0 | 3 | 1.36M | $2.00 | 41 | 0 | 6 |
-| **Opus + skill v4 (current)** | **34.0** | 0 | **4** | **1.32M** | **$1.99** | **39** | **0** | **5** |
+| **Opus + skill v4** | **34.0** | 0 | **4** | **1.32M** | **$1.99** | **39** | **0** | **5** |
 | Haiku, grep only | 16.0 | 4 | 3 | 8.06M | $0.23 | 170 | 7.5 | 14 |
 | Haiku + skill v1 | 32.6 | 0.5 | 3 | 3.56M | $0.12 | 96 | 3 | 7 |
-| **Haiku + skill v4 (current)** | **33.2** | 0 | **4** | **3.05M** | **$0.11** | **80** | **1** | **7** |
+| **Haiku + skill v4** | **33.2** | 0 | **4** | **3.05M** | **$0.11** | **80** | **1** | **7** |
 
 - **With the skill, Opus** scored 34.0 instead of 19.1, with 74% fewer tokens, 70% fewer tool calls, half the
   cost, no tool errors, and a quarter of the time.
@@ -174,6 +174,32 @@ repetitions, except Opus + v1 (one).
   - Opus: cost did not move across versions (1.32M to 1.36M tokens); the skill itself is the saving.
   - Haiku still re-checks some answers in the package source or with probe scripts (one v4 question session:
     25 tool calls against 11 in the other repetition); Opus does not.
+### Round 5: the refined grilling
+
+Four cold expert reviewers (refine, understand, monitor, evidence) grilled the v4 build. Their findings and what became of each are in
+[`.specs/kumo/GRILL-r5.md`](.specs/kumo/GRILL-r5.md). Their hard items became 16 new questions (batch K5), each keyed to planted truth or a
+recorded measurement. One new coding task, C5, asks for a fit, a report an expert can use, and verdicts on two later batches, one of them
+drifted. The new build, v5, ran everything; v4 ran only the new items. One repetition each.
+
+| Arm | New questions (of 16) | Contradicted the key | C5 verdicts | Tokens, new questions | Tokens, C5 | Old questions (of 34) | Old coding (of 4) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Opus + v4 | 3.5 | 5 | right | 444K | 515K | 34.0 (round 4) | 4 (round 4) |
+| **Opus + v5** | **15.2** | 1 | right | **215K** | **246K** | 34.0 | 3 |
+| Haiku + v4 | 6.0 | 6 | right | 1,270K | 305K | 33.2 (round 4) | 4 (round 4) |
+| **Haiku + v5** | **15.2** | 0 | right | **427K** | 324K | 33.0 | 4 |
+
+- **The new questions.** v4 quoted its old wording (slope errors of 10 to 90 percent, unseen categories safe, MPS the same as CPU) or did
+  not know: the range cap, one estimator against outliers, the monitor, the report. v5 answered 15.2 of 16 with either model, with half
+  (Opus) to a third (Haiku) of the tokens.
+- **C5.** Every arm got both verdicts right, because the planted drift was strong. The v5 sessions used `tools/report.py`, which wrote pages
+  of 180 to 200 KB with out-of-fold scores against baselines. v4 wrote its own pages of 8 to 28 KB, and Opus v4 spent $0.74 and 200 s
+  against $0.27 and 57 s.
+- **No regression on the old items.** v5 scored 34.0 and 33.0 of 34, and Haiku used 31 percent fewer tokens on them.
+- **One miss.** Opus v5 failed C3 (MASE 0.758 against the 0.566 bar). It picked Chronos-2 alone because it had the lowest mean on four
+  validation origins (0.308 against 0.342 with the lead), as `examples/timeseries.py` then did. Haiku v5 used `chronos2_lead` and passed (0.518).
+  The example and `reference/explore.md` now fix the default in advance, and another candidate replaces it only by a paired gain of more
+  than 2 standard errors; this was finding 19 of the grill.
+- The v5 that ran is commit 3fe5b82. The monitor's range alarm and the time-series pick rule changed after the round (K1-26 r4, K0-09 r8).
 - Full tables, per-question scores and caveats: [`.specs/kumo/harness/bench/RESULTS-bench.md`](.specs/kumo/harness/bench/RESULTS-bench.md).
   To rerun: `KUMO_BENCH_ROOT=<scratch> python .specs/kumo/harness/bench/bench.py setup`, then `run`, `score`,
   `grade` and `report`.

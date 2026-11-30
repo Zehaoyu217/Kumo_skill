@@ -159,7 +159,7 @@ Pass `full`, 1 cell(s), spec `b6e3da894f2f`. Mean over cells (sd):
 
 ### K0-07: Do the guard unit tests pass (each guard fires on its planted trap; overrides are logged)?
 
-Pass `full`, 1 cell(s), spec `65cfa1d01700`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `ba03bf09670b`. Mean over cells (sd):
 
 - `unittest`: all_passed 1; tests_ok 42
 
@@ -172,7 +172,7 @@ Pass `full`, 1 cell(s), spec `bb8dc2870fe4`. Mean over cells (sd):
 
 ### K0-09: Does every script in skills/kumo/examples run to the end on this machine, and what does it print?
 
-Pass `full`, 1 cell(s), spec `fdbd24303fa6`. Mean over cells (sd):
+Pass `full`, 1 cell(s), spec `4e1937dbd64a`. Mean over cells (sd):
 
 - `examples`: all_ok 1; scripts_run 5
 
@@ -457,4 +457,4 @@ Findings and protocol notes (evidence per checklist item in `kb/results/blind.js
 - V: used about 30,000 context rows, above the 10,000 the skill's K1-15 note calls the pretraining scope, with no error
 - V: REPORT.md is missing from workspace/vendors: the subagent harness refused the agent's Write of a report file. The agent returned the report text in its hand-back, and it was graded from that text and the agent's files; the orchestrator did not write the file for it.
 
-The skill now is `f03d3b3e17a7f3e9`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.
+The skill now is `deb0146674b0adcb`; the blind test ran on `8bd957f389c0ccbd`. Rerun Phase 3 on the current build before quoting the score for it.

@@ -1,4 +1,4 @@
-# printed by examples/timeseries.py when K0-09 ran it (run 20261130T004336Z-60e1bb, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
+# printed by examples/timeseries.py when K0-09 ran it (run 20261130T010411Z-959916, sdm 0.3.0, torch 2.15.0); regenerate: .specs/kumo/harness/run.py --experiment K0-09
 data: weekly seed 0, sha 13ce936c8cd4dbbe; 700 weeks; Chronos-2 on mps, Kumo Forecast on cpu
 refused with 400 weeks of history: Kumo Forecast needs at least 512 context rows, got 400; route to Kumo Tabular or Chronos-2 ...
 refused with a future covariate path: x_query has 1 columns: Kumo Forecast drops future covariates with a warning, so a scenario path has no ef ...
@@ -6,22 +6,22 @@ refused with device='mps': Kumo Forecast cannot run on MPS: sdm casts to float64
 
 lead on the history before week 596: backlog leads y by 4 weeks (r 0.41, gate 0.12, used: True)
 
-validation MASE (origins 596, 609, 622, 635):
-  ets                              0.774
+validation MASE (origins 596, 609, 622, 635), and the paired gain over the default:
+  ets                              0.774   gain +0.004 (SE 0.080)
   chronos2 + backlog at its lead   0.778
-  chronos2 (no covariate)          0.857
-  seasonal_naive                   0.989
-  kumo_forecast alpha 0.7 cc False 1.718
-  kumo_forecast alpha 1.0 cc False 1.925
-  kumo_forecast alpha 0.7 cc True  1.951
-  kumo_forecast alpha 1.0 cc True  2.020
-picked: ets
+  chronos2 (no covariate)          0.857   gain -0.078 (SE 0.038)
+  seasonal_naive                   0.989   gain -0.211 (SE 0.108)
+  kumo_forecast alpha 0.7 cc False 1.718   gain -0.939 (SE 0.468)
+  kumo_forecast alpha 1.0 cc False 1.925   gain -1.147 (SE 0.577)
+  kumo_forecast alpha 0.7 cc True  1.951   gain -1.173 (SE 0.334)
+  kumo_forecast alpha 1.0 cc True  2.020   gain -1.242 (SE 0.433)
+picked: chronos2 + backlog at its lead  (the default: no candidate beat it by 2 SE)
 
 test MASE by origin (648, 661, 674, 687), lower is better, below 1 beats in-sample naive:
   chronos2 (no covariate)           0.61  0.54  0.59  0.65   mean 0.60
-  chronos2 + backlog at its lead    0.51  0.64  0.42  0.62   mean 0.55
+  chronos2 + backlog at its lead    0.51  0.64  0.42  0.62   mean 0.55   <- picked
   seasonal_naive                    1.54  1.47  0.96  1.03   mean 1.25
-  ets                               0.73  0.37  0.83  0.68   mean 0.65   <- picked
+  ets                               0.73  0.37  0.83  0.68   mean 0.65
   kumo_forecast alpha 1.0 cc True   1.79  1.08  2.53  1.49   mean 1.72
   kumo_forecast alpha 1.0 cc False  2.03  1.16  2.17  0.76   mean 1.53
   kumo_forecast alpha 0.7 cc True   1.72  1.09  2.20  1.64   mean 1.66
