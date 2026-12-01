@@ -1,6 +1,8 @@
 # inputs, outputs and working files live outside git (paths in kumo.env)
 /data/
 /artifacts/
+# NVIDIA's documentation site: bin/kumo-docs --refresh downloads it into $KUMO_DOCS (older copies lived here)
+/docs/kumo-engine/
 /.venv/
 /vendor/
 __pycache__/

@@ -35,6 +35,15 @@ sys.path.insert(0, str(HARNESS))
 OUT = HERE / "results"
 ROOT = Path(os.environ.get("KUMO_BENCH_ROOT", "")).expanduser()
 PY = Path("~/.venvs/kumo-sdm/bin/python").expanduser()
+HOME = str(Path.home())
+
+
+def tidy(text: str) -> str:
+    """The home folder as ~ (and as -HOME in Claude's project-folder names) in what results/ keeps: the repo is public."""
+    text = re.sub(re.escape(HOME) + r"(?![\w.-])", "~", text)
+    return re.sub(re.escape(HOME.replace("/", "-")) + r"(?=-)", "-HOME", text)
+
+
 QUESTIONS = json.loads((HERE / "questions.json").read_text())
 BATCHES = 4
 GPU_TASKS = {"C1", "C2", "C3", "C4", "C5", "C6"}
@@ -276,7 +285,7 @@ def run(a):
     for f in cf.as_completed(futs):
         rec = f.result()
         with open(OUT / "runs.jsonl", "a") as fh:
-            fh.write(json.dumps(rec) + "\n")
+            fh.write(tidy(json.dumps(rec)) + "\n")
         print(f"{rec['arm']} r{rec['rep']} {rec['task']}: rc={rec['returncode']} turns={rec['num_turns']} "
               f"cost={rec['total_cost_usd']} wall={rec['wall_s']}s files={list(rec['files'])}", flush=True)
 
@@ -412,11 +421,11 @@ def score(a):
             continue
         tp = transcript(sid)
         s = {"session_id": sid, "arm": rec["arm"], "rep": rec["rep"], "task": rec["task"],
-             **(parse_transcript(tp, rec["ws"]) if tp else {"transcript": "missing"})}
+             **(parse_transcript(tp, os.path.expanduser(rec["ws"])) if tp else {"transcript": "missing"})}
         if rec["task"] in CODING:
             s["coding"] = coding_score(rec, ref, keys)
         with open(OUT / "scores.jsonl", "a") as fh:
-            fh.write(json.dumps(s) + "\n")
+            fh.write(tidy(json.dumps(s)) + "\n")
         n += 1
     print(f"scored {n} new runs")
 
@@ -488,7 +497,7 @@ def grade(a):
                "cost_usd": res.get("total_cost_usd"), "n_graded": len(grades), "n_answers": len(owner),
                "grades": {aid: {**owner[aid], **g} for aid, g in grades.items() if aid in owner}}
         with open(OUT / "grades.jsonl", "a") as fh:
-            fh.write(json.dumps(rec) + "\n")
+            fh.write(tidy(json.dumps(rec)) + "\n")
         print(f"{grader}: graded {len(grades)} of {len(owner)} answers, cost {res.get('total_cost_usd')}")
 
 
@@ -688,7 +697,7 @@ def report(a):
           "- Coding: v6 passed all six tasks with both models; Opus v6 passed C3 (0.519 against the 0.566 bar), which "
           "Opus v5 had failed by picking the lowest validation mean. Cost per full run (12 sessions): Opus v6 $3.53, "
           "Haiku v6 $0.18."]
-    (HERE / "RESULTS-bench.md").write_text("\n".join(L) + "\n")
+    (HERE / "RESULTS-bench.md").write_text(tidy("\n".join(L) + "\n"))
     print("\n".join(L[:20]))
 
 

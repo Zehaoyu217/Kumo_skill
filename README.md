@@ -23,7 +23,7 @@ tools, the guards and the evidence table.
 | [`skills/kumo/`](skills/kumo) | **The skill.** `SKILL.md` (the entry point an agent loads), `reference/*.md` (one file per topic), `tools/` (guarded wrappers), `examples/` (one runnable script per data type, plus tuning), `manual.html` (the same, for people) |
 | [`.specs/kumo/`](.specs/kumo) | **The evidence.** Claims, experiment specs, append-only result records, the harness that runs them, the sources the skill is compiled from, [`RESULTS.md`](.specs/kumo/RESULTS.md) and [`RUNBOOK.md`](.specs/kumo/RUNBOOK.md) |
 | `.claude/skills/kumo-data-science/` | NVIDIA's official skill for *fine-tuning* with the `kumo-engine` package (vendored, unmodified) |
-| `.claude/skills/kumo-experiments/`, `bin/`, `lib/`, `experiments/`, `docs/kumo-engine/` | A Claude Code workspace for Kumo Engine experiments (see the end of this page) |
+| `.claude/skills/kumo-experiments/`, `bin/`, `lib/`, `experiments/` | A Claude Code workspace for Kumo Engine experiments (see the end of this page) |
 | `KUMO-HANDOFF.md` | The brief this skill was built against |
 
 ## Use the skill
@@ -323,15 +323,16 @@ project skills load on demand: NVIDIA's `kumo-data-science` and this workspace's
 | --- | --- |
 | `bin/kumo-env-check` | Is the engine importable, on which device, with which scratch and skill build |
 | `bin/kumo-exp new <slug>` / `list` / `show E001` / `compare E001 E002` / `index` | Experiments and runs |
-| `bin/kumo-docs <regex>` / `--map` / `--src <regex>` / `--refresh` | Grep the docs snapshot, skill and engine source |
+| `bin/kumo-docs <regex>` / `--map` / `--src <regex>` / `--refresh` | Grep the docs snapshot (`--refresh` downloads it into `$KUMO_DOCS`), skill and engine source |
 | `bin/kumo-setup` | Install kumo-engine from PyPI with the matching skill (Linux x86_64 today; macOS from the next release) |
 | `bin/kumo-build-from-source [ref]` | Build and install kumo-engine on a Mac from the repository |
 | `python3 tests/test_kumo_exp.py` | End-to-end test of the recorder and CLI (no Kumo needed) |
 
-Paths shared by every session are in `kumo.env`. Inputs, outputs, scratch and virtual environments stay out of git.
+Paths shared by every session are in `kumo.env`. Inputs, outputs, scratch, the docs snapshot and virtual environments stay out of git.
 
 ## Licences
 
-`.claude/skills/kumo-data-science/` and `docs/kumo-engine/` are copied from NVIDIA's kumo-engine repository and documentation (Apache-2.0).
-Nvidia publishes the model weights under OpenMDW-1.1 (Kumo Tabular, Kumo Relational) and Apache-2.0 (Kumo Forecast); `ops.md` has the
-details. The rest of this repository has no licence file yet.
+This repository is licensed under the Apache License 2.0 ([`LICENSE`](LICENSE)); [`NOTICE`](NOTICE) lists the third-party material in it.
+`.claude/skills/kumo-data-science/` is NVIDIA's skill from github.com/NVIDIA/kumo-engine, vendored unmodified (Apache-2.0). NVIDIA's Kumo
+Engine documentation is not redistributed here: `bin/kumo-docs --refresh` downloads a local copy from docs.nvidia.com. Nvidia publishes the
+model weights under OpenMDW-1.1 (Kumo Tabular, Kumo Relational) and Apache-2.0 (Kumo Forecast); `ops.md` has the details.

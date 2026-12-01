@@ -1,0 +1,16 @@
+Kumo_skill
+Copyright 2026 The Kumo_skill authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository includes third-party material:
+
+.claude/skills/kumo-data-science/
+    The kumo-data-science agent skill from NVIDIA Kumo Engine
+    (https://github.com/NVIDIA/kumo-engine), vendored unmodified
+    (SKILL-BUILD 2026-11-04-72ae344b).
+    Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
+    Licensed under the Apache License, Version 2.0.
+
+Not included: the Kumo Engine documentation (https://docs.nvidia.com/sdgm/kumo-engine/).
+bin/kumo-docs --refresh downloads a local copy for searching; it stays out of the repository.

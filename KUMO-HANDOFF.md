@@ -87,7 +87,7 @@ The skill's purpose: an agent that is asked to model something with Kumo picks t
 
 - The Kumo packages do not install, or `structured-data-models` is outside 0.3.x.
 - Phase 0 part A numbers differ on the pinned versions in `requirements-tested.txt`.
-- Weights do not load. Finish Phase 0 and the skeleton, then stop: Jay decides whether to mirror the weights or run elsewhere.
+- Weights do not load. Finish Phase 0 and the skeleton, then stop: the user decides whether to mirror the weights or run elsewhere.
 - K1-00, the smoke test, misses Nvidia's published numbers. Every later score depends on the install being sound.
 - `check_skills.py` is not present, or one of its rules conflicts with the folder layout.
 
@@ -452,7 +452,7 @@ These go in the skill only under "upstream documentation, untested", and only wh
 - Measured Tabular capacity on a 24 GB L4: about 37.6 million context cells for the large model at 128 columns `[doc]`.
 - No independent evaluation of Kumo Forecast against Chronos or TimesFM was found.
 
-## Open questions for Jay
+## Open questions for the user
 
 1. Where does this run: the closed environment, or a machine that can reach Hugging Face? Phase 1 needs the weights either way.
 2. Is a NIM server available? Without one, Phase 2 stays untested and `reference/relational.md` ships under the "untested" label.

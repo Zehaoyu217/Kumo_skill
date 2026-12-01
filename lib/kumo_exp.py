@@ -45,6 +45,21 @@ def _env_path(name: str, default: str) -> Path:
     return Path(os.path.expanduser(os.environ.get(name, default))).resolve()
 
 
+def _main_checkout() -> Path:
+    """The main checkout, whose data/ and artifacts/ every git worktree shares: the folder above git's common dir."""
+    try:
+        common = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=ROOT, capture_output=True,
+                                text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ROOT
+    return (ROOT / common).resolve().parent if common else ROOT
+
+
+def tidy_home(text: str) -> str:
+    """The home folder written as ~ in everything committed (run.json, plan.json, evidence): the repo is public."""
+    return re.sub(re.escape(str(Path.home())) + r"(?![\w.-])", "~", text)
+
+
 def experiments_root() -> Path:
     return _env_path("KUMO_EXP_ROOT", str(ROOT / "experiments"))
 
@@ -54,7 +69,8 @@ def scratch_root() -> Path:
 
 
 def artifacts_root() -> Path:
-    return _env_path("KUMO_ARTIFACTS", "~/Developer/Kumo_skill/artifacts")
+    env = os.environ.get("KUMO_ARTIFACTS")  # else artifacts/ in the main checkout, as kumo.env sets it
+    return Path(os.path.expanduser(env)).resolve() if env else _main_checkout() / "artifacts"
 
 
 def find_experiment(exp_id: str) -> Path:
@@ -212,7 +228,7 @@ class Run:
                     resolved = json.loads(resolved)
                 except ValueError:
                     pass
-            (self.dir / "plan.json").write_text(json.dumps(resolved, indent=2, default=str))
+            (self.dir / "plan.json").write_text(tidy_home(json.dumps(resolved, indent=2, default=str)))
             self.record["paths"]["plan"] = "plan.json"
         self._write()
 
@@ -228,7 +244,11 @@ class Run:
                 continue
             dst = self.dir / "evidence" / src.relative_to(run_dir)
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
+            try:                                   # text evidence: home folder as ~, like run.json
+                dst.write_text(tidy_home(src.read_text()))
+                shutil.copystat(src, dst)
+            except UnicodeDecodeError:
+                shutil.copy2(src, dst)
             self.record["evidence"].append(str(dst.relative_to(self.dir)))
             if src.name == "best_trainer.json":
                 try:
@@ -256,7 +276,7 @@ class Run:
 
     def _write(self):
         tmp = self.dir / "run.json.tmp"
-        tmp.write_text(json.dumps(self.record, indent=2, default=str))
+        tmp.write_text(tidy_home(json.dumps(self.record, indent=2, default=str)))
         tmp.replace(self.dir / "run.json")
 
 

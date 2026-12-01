@@ -56,7 +56,10 @@ def test_end_to_end():
         with kumo_exp.Run("E001", label="baseline", protocol=proto, data=tmp / "data") as run:
             assert run.scratch.is_dir() and str(run.scratch).startswith(str(tmp / "scratch"))
             run.record_training(FakeResult(fake_kumo_run(tmp / "k1"), 0.80), plan=FakePlan())
-        rec = json.loads((run.dir / "run.json").read_text())
+            run.note(f"bundle copied to {Path.home() / 'kumo-bundle'}")
+        text = (run.dir / "run.json").read_text()
+        assert "bundle copied to ~/kumo-bundle" in text and str(Path.home()) not in text  # the repo is public
+        rec = json.loads(text)
         assert rec["status"] == "ok" and rec["metrics"]["val.auroc"] == 0.80
         assert "val.calibration" in rec["metrics_unavailable"]          # NaN is unavailable, not 0
         assert rec["selection"] == {"trial": "version_0"}

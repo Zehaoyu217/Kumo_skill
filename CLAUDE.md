@@ -7,7 +7,7 @@ relational data: tables → graph → predictive query (PQL) → snapshot → tr
 ## Start of every session
 
 1. `bin/kumo-env-check`: can this machine run Kumo now (interpreter, engine, device, scratch,
-   skill build)? Every failure prints its fix.
+   skill build, docs snapshot)? Every failure prints its fix.
 2. `bin/kumo-exp list`: the experiments and their latest runs. Resume rather than duplicate.
 3. For any experiment work, load the `kumo-experiments` skill. It routes Kumo code to the
    official `kumo-data-science` skill (`.claude/skills/kumo-data-science`), whose intake gates
@@ -21,11 +21,11 @@ relational data: tables → graph → predictive query (PQL) → snapshot → tr
 | Registry | `experiments/INDEX.md` (`bin/kumo-exp index`) |
 | Run recorder | `lib/kumo_exp.py` (`Run`), stdlib only |
 | CLI | `bin/kumo-exp new/list/show/compare/index` |
-| Docs snapshot (111 pages, 2026-11-28) | `docs/kumo-engine/`; page map `bin/kumo-docs --map`; search `bin/kumo-docs <regex>` |
+| Docs snapshot (111 pages of docs.nvidia.com, 2026-11-28; not committed) | `$KUMO_DOCS`, downloaded by `bin/kumo-docs --refresh`; page map `bin/kumo-docs --map`; search `bin/kumo-docs <regex>` |
 | Official agent skill (vendored, unmodified) | `.claude/skills/kumo-data-science/` (SKILL-BUILD line in its SKILL.md) |
-| Paths shared by every session and worktree | `kumo.env`: `KUMO_VENV` ~/.venvs/kumo, `KUMO_SRC`/`KUMO_CACHE` ~/.cache/kumo-skill, `KUMO_SCRATCH` ~/.cache/kumo-skill/scratch, `KUMO_DATA` ./data, `KUMO_ARTIFACTS` ./artifacts |
+| Paths shared by every session and worktree | `kumo.env`: `KUMO_VENV` ~/.venvs/kumo, `KUMO_SRC`/`KUMO_CACHE` ~/.cache/kumo-skill, `KUMO_SCRATCH` ~/.cache/kumo-skill/scratch, `KUMO_DOCS` ~/.cache/kumo-skill/docs/kumo-engine, `KUMO_DATA` data/ and `KUMO_ARTIFACTS` artifacts/ of the main checkout |
 
-`data/`, `artifacts/`, scratch and the venv are never committed. Retrieve from docs and source
+`data/`, `artifacts/`, scratch, the docs snapshot and the venv are never committed. Retrieve from docs and source
 with grep (`bin/kumo-docs`) and read only the lines you need. Don't open whole pages, and don't
 answer Kumo API questions from memory.
 
@@ -48,3 +48,5 @@ answer Kumo API questions from memory.
 - Commit experiment folders (PLAN, scripts, run.json, evidence, RESULT) as they progress. Never
   commit data, model bundles, predictions or credentials.
 - Run Kumo code with `$KUMO_VENV/bin/python` after `source kumo.env`.
+- The GitHub repository is public (Apache-2.0: `LICENSE`, `NOTICE`). Committed files carry no personal
+  names, home-folder paths or credentials; the run recorder and the benchmark write the home folder as `~`.

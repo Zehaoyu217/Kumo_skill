@@ -3,32 +3,35 @@
 #   bin/kumo-docs <regex>          file:line hits in docs + skill (case-insensitive, 60 max)
 #   bin/kumo-docs --src <regex>    also search the engine source ($KUMO_SRC/packages), if cloned
 #   bin/kumo-docs --map [regex]    the page map: one line per page with its summary (llms.txt)
-#   bin/kumo-docs --refresh        re-download every page listed in docs/kumo-engine/llms.txt
+#   bin/kumo-docs --refresh        download every page the site's llms.txt lists into $KUMO_DOCS
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/kumo.env"
-DOCS="$ROOT/docs/kumo-engine"
+DOCS="$KUMO_DOCS"  # a copy of NVIDIA's documentation site: kept out of git, shared by every worktree
 SKILL="$ROOT/.claude/skills/kumo-data-science"
+need_docs() { [ -f "$DOCS/llms.txt" ] || { echo "no docs snapshot at $DOCS: run bin/kumo-docs --refresh" >&2; exit 1; }; }
 case "${1:-}" in
   ""|-h|--help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   --map)
+    need_docs
     grep -o '\[[^]]*\](https://docs.nvidia.com/sdgm/kumo-engine/[^)]*): .*' "$DOCS/llms.txt" \
       | grep -v kumo-studio-guide-coming-soon \
-      | sed -E 's#\[([^]]*)\]\(https://docs.nvidia.com/sdgm/kumo-engine/([^)]*)\): #docs/kumo-engine/\2  \1: #' \
+      | sed -E "s#\[([^]]*)\]\(https://docs.nvidia.com/sdgm/kumo-engine/([^)]*)\): #$DOCS/\2  \1: #" \
       | { if [ -n "${2:-}" ]; then grep -i -E "$2"; else cat; fi; } ;;
   --refresh)
-    TMP="$KUMO_CACHE/docs-refresh-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$TMP"
+    TMP="$KUMO_CACHE/docs-refresh-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$TMP" "$DOCS"
     curl -fsSL https://docs.nvidia.com/sdgm/kumo-engine/llms.txt -o "$TMP/llms.txt"
     grep -o 'https://docs.nvidia.com/sdgm/kumo-engine/[^)]*\.md' "$TMP/llms.txt" \
       | grep -v kumo-studio-guide-coming-soon | sort -u \
       | xargs -n1 -P6 sh -c 'u="$1"; p="$0/${u#https://docs.nvidia.com/sdgm/kumo-engine/}"; mkdir -p "$(dirname "$p")"; curl -fsSL -A "Mozilla/5.0" "$u" -o "$p" || echo "FAIL $u"' "$TMP"
     cp -R "$TMP/." "$DOCS/"
-    echo "refreshed $(find "$TMP" -name '*.md' | wc -l | tr -d ' ') pages into $DOCS; review with: git diff --stat docs" ;;
+    echo "refreshed $(find "$TMP" -name '*.md' | wc -l | tr -d ' ') pages into $DOCS" ;;
   --src)
     shift; [ -d "$KUMO_SRC/packages" ] || { echo "no engine source at $KUMO_SRC (bin/kumo-build-from-source clones it)" >&2; exit 1; }
     grep -rn -i -E --include='*.py' --include='*.md' "$1" "$DOCS" "$SKILL" "$KUMO_SRC/packages" "$KUMO_SRC/examples" 2>/dev/null \
-      | sed "s#$ROOT/##; s#$KUMO_SRC/#\$KUMO_SRC/#" | cut -c1-220 | head -80 ;;
+      | sed "s#$ROOT/##; s#$KUMO_SRC/#\$KUMO_SRC/#" | cut -c1-250 | head -80 ;;
   *)
+    need_docs
     grep -rn -i -E "$1" "$DOCS" "$SKILL" --include='*.md' --include='*.py' \
-      | sed "s#$ROOT/##" | cut -c1-220 | head -60 ;;
+      | sed "s#$ROOT/##" | cut -c1-250 | head -60 ;;
 esac

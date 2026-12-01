@@ -32,7 +32,8 @@ sub-skills. Without it an agent gets the Kumo Engine API wrong, so load it befor
    changing the Kumo calls:
 
    ```python
-   import os, sys; sys.path.insert(0, os.path.expanduser("~/Developer/Kumo_skill/lib"))
+   import sys; from pathlib import Path  # this workspace's lib/, found by walking up from the working folder
+   sys.path.insert(0, str(next(p / "lib" for p in (Path.cwd(), *Path.cwd().parents) if (p / "lib" / "kumo_exp.py").is_file())))
    from kumo_exp import Run
 
    with Run("E001", label="baseline", data=DATA_DIR,

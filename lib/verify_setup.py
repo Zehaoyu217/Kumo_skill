@@ -1,5 +1,6 @@
-"""Kumo Engine setup check, from the macOS Setup page (docs/kumo-engine/get-started-with-kumo-engine/
-installation/macos.md). Imports, one small op on the best device, a write to scratch, configure().
+"""Kumo Engine setup check, from the macOS Setup page of the docs
+(https://docs.nvidia.com/sdgm/kumo-engine/get-started-with-kumo-engine/installation/macos.md).
+Imports, one small op on the best device, a write to scratch, configure().
 Run with the Kumo interpreter and KUMO_SCRATCH set: bin/kumo-env-check does both."""
 import os
 from pathlib import Path

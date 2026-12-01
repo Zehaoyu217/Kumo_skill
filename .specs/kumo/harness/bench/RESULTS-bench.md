@@ -253,12 +253,12 @@ Grader agreement: 781 of 832 answers scored the same (94%).
 
 ## Paths outside the workspace and the venv
 
-- opus-v4 K2: `/Users/jay/.claude/projects/-Users-jay--claude-jobs-182ac890-tmp-bench-ws-opus-v4-r1-K2/cbc1cff3-f8da-48ef-b3d9-6cbf86cd7dba/tool-results/bzesh2fsn.txt`
-- opus-grep K4: `/Users/jay/.claude/projects/-Users-jay--claude-jobs-182ac890-tmp-bench-ws-opus-grep-r2-K4/memory/`
-- opus-v4-r5 K5: `/Users/jay/.claude/projects/-Users-jay--claude-jobs-182ac890-tmp-bench-ws-opus-v4-r1-K5/b36911ae-6461-4d19-bd1e-906131244b6b/tool-results/bou0gdtke.txt`
-- opus-v6 K5: `/Users/jay/.claude/projects/-Users-jay--claude-jobs-182ac890-tmp-bench-ws-opus-v6-r1-K5/48779915-621a-4112-bf1a-0495cc235364/tool-results/bxyfhr97i.txt`
-- opus-v6 K6: `/Users/jay/.claude/projects/-Users-jay--claude-jobs-182ac890-tmp-bench-ws-opus-v6-r1-K6/1aae60a9-220a-4a03-9f0f-2606660d5d90/tool-results/bx1ptslui.txt`
-- opus-v5 K6: `/Users/jay/.claude/projects/-Users-jay--claude-jobs-182ac890-tmp-bench-ws-opus-v5-r1-K6/4a86c538-691d-4b2e-97ca-f75e20072028/tool-results/bu69dxjzr.txt`
+- opus-v4 K2: `~/.claude/projects/-HOME--claude-jobs-182ac890-tmp-bench-ws-opus-v4-r1-K2/cbc1cff3-f8da-48ef-b3d9-6cbf86cd7dba/tool-results/bzesh2fsn.txt`
+- opus-grep K4: `~/.claude/projects/-HOME--claude-jobs-182ac890-tmp-bench-ws-opus-grep-r2-K4/memory/`
+- opus-v4-r5 K5: `~/.claude/projects/-HOME--claude-jobs-182ac890-tmp-bench-ws-opus-v4-r1-K5/b36911ae-6461-4d19-bd1e-906131244b6b/tool-results/bou0gdtke.txt`
+- opus-v6 K5: `~/.claude/projects/-HOME--claude-jobs-182ac890-tmp-bench-ws-opus-v6-r1-K5/48779915-621a-4112-bf1a-0495cc235364/tool-results/bxyfhr97i.txt`
+- opus-v6 K6: `~/.claude/projects/-HOME--claude-jobs-182ac890-tmp-bench-ws-opus-v6-r1-K6/1aae60a9-220a-4a03-9f0f-2606660d5d90/tool-results/bx1ptslui.txt`
+- opus-v5 K6: `~/.claude/projects/-HOME--claude-jobs-182ac890-tmp-bench-ws-opus-v5-r1-K6/4a86c538-691d-4b2e-97ca-f75e20072028/tool-results/bu69dxjzr.txt`
 
 ## Notes
 

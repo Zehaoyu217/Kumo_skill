@@ -14,8 +14,9 @@ if line=$(grep -o 'SKILL-BUILD: [A-Za-z0-9.-]*' "$skill" 2>/dev/null); then ok "
 else bad "kumo-data-science skill missing at $skill" "git checkout -- .claude/skills"; fi
 [ -f "$ROOT/.claude/skills/kumo-experiments/SKILL.md" ] && ok "skill kumo-experiments" \
     || bad "kumo-experiments skill missing" "git checkout -- .claude/skills/kumo-experiments"
-n=$(find "$ROOT/docs/kumo-engine" -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
-[ "$n" -gt 100 ] && ok "docs snapshot  $n pages (bin/kumo-docs <regex>)" || bad "docs snapshot has $n pages" "bin/kumo-docs --refresh"
+n=$(find "$KUMO_DOCS" -name '*.md' 2>/dev/null | wc -l | tr -d ' ')
+[ "$n" -gt 100 ] && ok "docs snapshot  $n pages in $KUMO_DOCS (bin/kumo-docs <regex>)" \
+    || bad "docs snapshot has $n pages at $KUMO_DOCS (NVIDIA's site, not in git)" "bin/kumo-docs --refresh"
 
 if [ -x "$PY" ]; then ok "python  $("$PY" -c 'import platform,sys; print(sys.version.split()[0], platform.machine())')  $PY"
 else bad "no Kumo interpreter at $KUMO_VENV" "bin/kumo-setup   (or bin/kumo-build-from-source on macOS until PyPI has a macOS wheel)"; fi

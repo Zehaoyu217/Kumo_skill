@@ -9,7 +9,7 @@ created: 2026-11-28
 # E001: AdventureWorks repeat orders in 90 days: baseline and one plan variant
 
 The workspace's first experiment, seeded from the docs' own example
-(`docs/kumo-engine/user-code-guide/code-examples/linux-deployment/binary-classification.md`).
+(`$KUMO_DOCS/user-code-guide/code-examples/linux-deployment/binary-classification.md`).
 Its first job is to prove the pipeline end to end on this machine. The variant below is a
 proposal until the user confirms it.
 
@@ -33,7 +33,7 @@ enough to be worth its training cost, compared with the plan Kumo suggests?
   `$KUMO_SRC/examples/kumo-example-notebooks/kumo-engine/retail/sdk-code-examples/adventureworks_data/`
   `local_kumo_engine_download_adventureworks.py <source-dir>` then
   `local_kumo_engine_prepare_adventureworks.py <source-dir> <inputs-dir>` (Microsoft's public
-  AdventureWorks OLTP extracts, checksums pinned; see `docs/kumo-engine/examples/linux-local-examples.md`).
+  AdventureWorks OLTP extracts, checksums pinned; see `$KUMO_DOCS/examples/linux-local-examples.md`).
 - Tables: Customer (PK CustomerID), Product (PK ProductID), SalesOrderHeader (PK SalesOrderID,
   time OrderDate, → Customer), SalesOrderDetail (PK SalesOrderDetailID, time ModifiedDate,
   → SalesOrderHeader, Customer, Product).
