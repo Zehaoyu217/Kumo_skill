@@ -23,6 +23,7 @@ Pick the model from the task, then read its file. Each model below has a hard li
 
 - Kumo Forecast refuses fewer than 512 history rows: that is 9.8 years weekly, 42.7 years monthly and 128 years quarterly. Quarterly and monthly business series go to Kumo Tabular or Chronos-2. [claim: route-forecast-512]
 - The `forecast_history` guard raises before the call. [claim: guards-tested]
+- On a 240-month series with two drivers given for future months, Kumo Tabular on lag columns scored MASE 0.35 against 1.08 for seasonal naive and 0.92 for ETS, better on every seed; `reference/explore.md` has the layout. [claim: ts-tab-beats-snaive, ts-tab-beats-ets]
 
 
 

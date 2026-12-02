@@ -1,0 +1,34 @@
+id: K1-44
+phase: 1
+needs:
+- weights
+question: "K1-43's series, origins and arms with x2 entering through a kink (3 max(x2 - 0.5, 0) in place of 1.5 x2): does Kumo Tabular on lag columns now beat a ridge on the same columns without the kink term, and does Chronos-2 given the drivers' future paths still beat or trail Kumo Tabular on MASE?"
+origin: "added 2026-12-01 (round 7); written before it ran. The counterpart of K1-43: a nonlinearity the ridge does not have, to test when a linear model is the safer choice."
+revision: 1
+generator:
+  name: make_driver_series
+  n_months: 240
+  shape: kink
+  origins: [180, 192, 204, 216, 228]
+  horizon: 12
+  note: "as K1-43 with g(x2) = 3 max(x2 - 0.5, 0)"
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  kumo_diff: {model: KumoTabular, task: regression, size: large, num_estimators: 1, target: change, how: "as K1-43"}
+  kumo_level: {model: KumoTabular, task: regression, size: large, num_estimators: 1, target: level, how: "as K1-43"}
+  ridge_diff: {model: Ridge, target: change, how: "as K1-43, no kink term"}
+  chronos2_cov: {model: Chronos2, how: "as K1-43"}
+  chronos2_none: {model: Chronos2, how: "as K1-43"}
+  seasonal_naive: {model: SeasonalNaive, period: 12}
+  ets: {model: ETS, trend: add, seasonal: add, period: 12}
+metrics_note: "as K1-43"
+checks:
+- claim: ts-tab-beats-ridge-kink
+  rule: {type: beats, a: kumo_diff, b: ridge_diff, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: ts-chronos-cov-beats-tab-kink
+  rule: {type: beats, a: chronos2_cov, b: kumo_diff, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted

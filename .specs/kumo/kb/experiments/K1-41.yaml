@@ -1,0 +1,35 @@
+id: K1-41
+phase: 1
+needs:
+- weights
+question: "Do the two context-attribution tools find three planted look-alikes of a query row (its feature values with a small jitter, its label shifted by 4 context SD of y): tabular.context_attention among the row's most-attended context rows, tabular.context_influence as the group whose removal moves the median most; and does leaving out one of the three move the median much less than leaving out all three?"
+origin: "added 2026-12-01 (round 7: explain Kumo Tabular through its in-context mechanism, as TabPFN v2 studies read last-layer attention over training rows); written before it ran. A probe on the small model put three planted rows at the top 3 of 303 in the last in-context layer with 62 percent of the attention."
+revision: 1
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+  note: "query rows: the first test quarter of lines L00 to L05; per query row, three look-alikes (numeric features jittered by N(0, 0.05 context SD), line and quarter kept, y = the row's true y + 4 context SD of y) appended to the 1,008 context rows"
+factors:
+  seed: [90, 91, 92, 93, 94, 95, 96, 97, 98, 99]
+arms:
+  kumo: {model: KumoTabular, task: regression, size: large, num_estimators: 1, query_rows: 6, planted: 3, shift_sd: 4.0, jitter_sd: 0.05, how: "tabular.fit with and without the planted rows; tabular.context_attention in the last in-context layer; tabular.context_influence by line plus the planted group, and with one planted row alone"}
+metrics_note: "shift_share = (median with plants - median without) / shift; planted_top3 = share of the 3 planted rows among the 3 most-attended context rows; planted_lift = attention on the planted rows / their share of context rows; planted_group_top1 = share of query rows where the planted group moves the median more than any line; loo_one_over_group = |influence of one planted row| / |influence of all three|; all averaged over the query rows of a cell"
+checks:
+- claim: ctx-plant-moves
+  rule: {type: threshold, arm: kumo, metric: shift_share, op: ge, value: 0.25, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ctx-attention-finds-plants
+  rule: {type: threshold, arm: kumo, metric: planted_top3, op: ge, value: 0.9, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ctx-influence-finds-plants
+  rule: {type: threshold, arm: kumo, metric: planted_group_top1, op: ge, value: 0.9, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ctx-loo-misses-duplicates
+  rule: {type: threshold, arm: kumo, metric: loo_one_over_group, op: le, value: 0.5, agg: mean}
+  on_pass: verified
+  on_fail: refuted

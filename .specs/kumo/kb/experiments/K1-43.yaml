@@ -1,0 +1,50 @@
+id: K1-43
+phase: 1
+needs:
+- weights
+question: "One monthly series (240 months, a trend and a 12-month season) with two drivers whose future paths are given (a plan or a scenario), forecast 12 months ahead from 5 yearly origins: does Kumo Tabular on lag columns (one fit per horizon, the change since the origin as target) beat the same model on levels, Chronos-2 given the drivers' future paths, a ridge on the same columns, seasonal naive and ETS on MASE?"
+origin: "added 2026-12-01 (round 7: can Kumo Tabular stand in for Kumo Forecast on a table-shaped series); written before it ran. Kumo Forecast refuses fewer than 512 history rows, so it is not an arm. Both drivers enter linearly here, so the ridge has the generator's form; K1-44 bends one of them."
+revision: 1
+generator:
+  name: make_driver_series
+  n_months: 240
+  shape: linear
+  origins: [180, 192, 204, 216, 228]
+  horizon: 12
+  note: "y = 100 + 0.05 t + 3 sin(2 pi t / 12) + 1.5 cos(2 pi t / 12) - 2 x1 + 1.5 x2 + AR(1) noise (phi 0.5, sd 1); x1, x2 AR(1) around 0 (phi 0.8 and 0.6, sd 1); an origin o forecasts y[o] to y[o + 11] from y[:o]"
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  kumo_diff: {model: KumoTabular, task: regression, size: large, num_estimators: 1, target: change, how: "per horizon h, target y[t] - y[t-h]; columns month, x1[t], x2[t], x1[t-h], x2[t-h], y[t-h] - y[t-h-1], y[t-12] - y[t-12-h]; context = every t known at the origin"}
+  kumo_level: {model: KumoTabular, task: regression, size: large, num_estimators: 1, target: level, how: "per horizon h, target y[t]; columns month, x1[t], x2[t], x1[t-h], x2[t-h], y[t-h], y[t-h-1], y[t-12]"}
+  ridge_diff: {model: Ridge, target: change, how: "kumo_diff's target and columns, month one-hot, standardised, alpha 1e-3"}
+  chronos2_cov: {model: Chronos2, how: "tools/forecast.py chronos2 with the x1 and x2 history and their future paths; median"}
+  chronos2_none: {model: Chronos2, how: "tools/forecast.py chronos2 on y alone; median"}
+  seasonal_naive: {model: SeasonalNaive, period: 12}
+  ets: {model: ETS, trend: add, seasonal: add, period: 12}
+metrics_note: "mase = mean absolute error over the 12 steps divided by the in-sample 12-month seasonal-naive MAE of y[:o], averaged over the 5 origins; coverage_80 = share of actuals inside q100 to q900 (Kumo, change target plus the last level) or q10 to q90 (Chronos-2)"
+checks:
+- claim: ts-tab-change-beats-level
+  rule: {type: beats, a: kumo_diff, b: kumo_level, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: ts-chronos-cov-beats-tab
+  rule: {type: beats, a: chronos2_cov, b: kumo_diff, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: ts-ridge-beats-tab-linear
+  rule: {type: beats, a: ridge_diff, b: kumo_diff, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: ts-tab-beats-snaive
+  rule: {type: beats, a: kumo_diff, b: seasonal_naive, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: ts-tab-beats-ets
+  rule: {type: beats, a: kumo_diff, b: ets, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: ts-chronos-cov-beats-none
+  rule: {type: beats, a: chronos2_cov, b: chronos2_none, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted

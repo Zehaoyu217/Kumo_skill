@@ -254,3 +254,31 @@ def make_weekly_series(n_weeks: int = 700, seed: int = 0, noise: float = 1.0):
     truth = {"mean": mean[keep], "lead": BACKLOG_LEAD, "beta": BACKLOG_BETA, "trend": 0.02,
              "spike": 5.0, "ar_phi": 0.6, "noise": noise}
     return df, truth
+
+
+DRIVER_KINK = 0.5
+
+
+def make_driver_series(n_months: int = 240, seed: int = 0, shape: str = "linear", noise: float = 1.0):
+    """Return (df, truth) for K1-43 and K1-44: one monthly series with two drivers whose future paths are given
+    (a plan or a scenario), laid out as a table: month_end, month, y, x1, x2.
+
+    y[t] = 100 + 0.05*t + 3*sin(2*pi*t/12) + 1.5*cos(2*pi*t/12) - 2*x1[t] + g(x2[t]) + ar[t]
+      g = 1.5*x2 (shape "linear") or 3*max(x2 - DRIVER_KINK, 0) (shape "kink")
+      x1, x2: AR(1) around 0 with phi 0.8 and 0.6, innovation sd 1; ar: AR(1) with phi 0.5, innovation sd `noise`.
+    truth: the noise-free mean of y and the coefficients.
+    """
+    if shape not in ("linear", "kink"):
+        raise ValueError(f"shape must be 'linear' or 'kink', got {shape!r}")
+    rng = np.random.default_rng(seed)
+    t = np.arange(n_months)
+    x1 = _ar1(rng, n_months, 0.0, 0.8, 1.0)
+    x2 = _ar1(rng, n_months, 0.0, 0.6, 1.0)
+    g = 1.5 * x2 if shape == "linear" else 3.0 * np.maximum(x2 - DRIVER_KINK, 0.0)
+    mean = 100 + 0.05 * t + 3 * np.sin(2 * np.pi * t / 12) + 1.5 * np.cos(2 * np.pi * t / 12) - 2.0 * x1 + g
+    y = mean + _ar1(rng, n_months, 0.0, 0.5, noise)
+    months = pd.date_range("2006-01-31", periods=n_months, freq="ME")
+    df = pd.DataFrame({"month_end": months, "month": months.month.to_numpy(), "y": y, "x1": x1, "x2": x2})
+    truth = {"mean": mean, "trend": 0.05, "b1": -2.0, "shape": shape, "kink": DRIVER_KINK, "ar_phi": 0.5,
+             "noise": noise}
+    return df, truth

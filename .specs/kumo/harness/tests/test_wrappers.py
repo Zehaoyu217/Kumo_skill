@@ -223,5 +223,75 @@ class ForecastWrappers(unittest.TestCase):
         self.assertEqual((bands.shape, info["lag"]), ((8, 21), 3))
 
 
+@unittest.skipUnless(WEIGHTS, "weights do not load")
+class ContextAttribution(unittest.TestCase):
+    """context_attention reads the in-context layers without changing a prediction; context_influence leaves
+    groups out by refitting (round 7, K1-41 and K1-42)."""
+
+    @classmethod
+    def setUpClass(cls):
+        rng = np.random.default_rng(0)
+        X = rng.normal(size=(304, 3))
+        df = pd.DataFrame(X, columns=["a", "b", "c"]).assign(y=2 * X[:, 0] - X[:, 1] + 0.1 * rng.normal(size=304))
+        cls.ctx, cls.qry = df.iloc[:300].reset_index(drop=True), df.iloc[300:].reset_index(drop=True)
+        plants = pd.concat([cls.qry.iloc[[0]]] * 3).assign(y=float(cls.qry["y"].iloc[0]) + 8.0)
+        cls.ctx_p = pd.concat([cls.ctx, plants], ignore_index=True)        # rows 300-302: look-alikes of query 0
+
+    def test_attention_shares_and_plants(self):
+        import fitted as FT
+        import tabular as T
+        fit = T.fit(self.ctx_p, ["a", "b", "c"], "y", task="regression", size="small", seed=0)
+        before = fit.predict(self.qry, check=False)["q500"].to_numpy()
+        mat = T.context_attention(fit, self.qry, top=None)
+        self.assertEqual(mat.shape, (4, 303))
+        np.testing.assert_allclose(mat.sum(axis=1), 1.0, atol=1e-4)
+        np.testing.assert_allclose(fit.predict(self.qry, check=False)["q500"], before)   # the tap changed nothing
+        top = T.context_attention(fit, self.qry.iloc[:1], top=3)
+        self.assertEqual(set(top["context_row"]), {300, 301, 302})
+        self.assertEqual(list(top.columns[:4]), ["query", "rank", "context_row", "share"])
+        self.assertEqual(T.context_attention(fit, self.qry, layer="mean", top=None).shape, (4, 303))
+        infl = T.context_influence(fit, self.qry.iloc[:1], {"plants": [300, 301, 302], "other": range(10)})
+        self.assertGreater(abs(infl.loc["plants", 0]), 5 * abs(infl.loc["other", 0]))
+        self.assertEqual(list(infl["rows_left_out"]), [3, 10])
+        self.assertIs(FT.LAST, fit)                                         # refits do not replace the Fit
+        with self.assertRaises(ValueError):
+            T.context_influence(fit, self.qry, {"all": range(303)})          # nothing left to condition on
+
+    def test_two_estimators_and_classification(self):
+        import tabular as T
+        fit = T.fit(self.ctx, ["a", "b", "c"], "y", task="regression", size="small", num_estimators=2, seed=0)
+        self.assertEqual(T.context_attention(fit, self.qry, top=None).shape, (4, 300))
+        cls_ctx = self.ctx.assign(up=(self.ctx["y"] > 0).astype(int))
+        fc = T.fit(cls_ctx, ["a", "b", "c"], "up", task="classification", size="small", seed=1)
+        self.assertEqual(T.context_attention(fc, self.qry, top=None).shape, (4, 300))
+        infl = T.context_influence(fc, self.qry, "up", label="1")
+        self.assertEqual(sorted(infl.index.tolist()), [0, 1])
+        self.assertEqual(infl.attrs["label_missing"], [1])                   # no positive rows left: P(1) read as 0
+        base = np.asarray(fc.predict(self.qry, check=False)["1"], float)
+        np.testing.assert_allclose(infl.loc[1, [0, 1, 2, 3]].to_numpy(float), base, atol=1e-6)
+        with self.assertRaises(ValueError):
+            T.context_influence(fc, self.qry, "up")                          # classification needs label=
+        with self.assertRaises(G.GuardError):
+            T.context_influence(fc, self.qry, "up", label=1)                 # a label is read by its string
+        y12 = pd.qcut(self.ctx["y"], 12, labels=False)                       # more than 10 classes: coded passes
+        fc12 = T.fit(self.ctx.assign(k=y12), ["a", "b", "c"], "k", task="classification", size="small", seed=1)
+        self.assertEqual(T.context_attention(fc12, self.qry, top=None).shape, (4, 300))
+
+    def test_edge_cases_from_the_cold_review(self):
+        import tabular as T
+        ctx = self.ctx.assign(flag=(np.arange(300) % 2).astype(float)).rename(columns={"c": "share"})
+        qry = self.qry.assign(flag=1.0).rename(columns={"c": "share"})
+        fit = T.fit(ctx, ["a", "b", "share", "flag"], "y", task="regression", size="small", seed=0)
+        top = T.context_attention(fit, qry.iloc[:1], top=2)                 # a feature named like an output column
+        self.assertEqual(list(top.columns[:4]), ["query", "rank", "context_row", "share"])
+        self.assertIn("share_value", top.columns)
+        infl = T.context_influence(fit, qry.iloc[:1], "flag")               # either half leaves flag constant
+        self.assertEqual(sorted(infl.attrs["recipe_changed"]), [0.0, 1.0])
+        labels = np.array(["a"] * 150 + ["b"] * 140 + [None] * 10, dtype=object)
+        infl2 = T.context_influence(fit, qry.iloc[:1], labels)              # missing labels form their own group
+        self.assertEqual(set(infl2.index), {"a", "b", "(missing)"})
+        self.assertEqual(infl2.attrs["recipe_changed"], {})
+
+
 if __name__ == "__main__":
     unittest.main()

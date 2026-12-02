@@ -20,6 +20,18 @@
 - With a driver 8 SD past its context mean, where the response is nearly flat, it stayed within 10 percent of the local derivative in 15 of 20 fits; the misses were slopes close to zero. [claim: xai-gradient-far=mixed]
 - Over a 0.05 SD step the median moved the other way from its local slope on some moderate column (a lagged driver, a spread) in 6 of 20 fits: the response is not smooth even at that scale, so a gradient describes the point, not a change you would make. Use gradients for a ranking and a local slope, and `sign_check` for a direction. [claim: xai-signs-corrected=mixed]
 
+## Which context rows carried a prediction
+
+- Kumo Tabular predicts each query row from the context rows it is given, so a prediction can be traced to rows. `tools/tabular.py: context_influence(fit, rows, groups)` leaves each group of context rows out, refits on the rest (no training: 0.8 s per group with 1,008 context rows on CPU) and returns how far each prediction moves. [claim: ctx-influence-finds-plants]
+- `context_attention(fit, rows)` reads each query row's attention over the context rows in the last in-context layer, at the attention kernel, averaged over heads and estimators (0.03 s per row): where the model looked. [claim: ctx-attention-beats-random]
+- Three near-copies of a query row, labelled 4 SD away from it, pulled its median 103 percent of the way to their label on 10 seeds: a few look-alike rows can carry a prediction on their own. [claim: ctx-plant-moves]
+- Leaving those three out moved the median more than leaving out any one of the panel's 12 lines (84 rows each), for every query row. [claim: ctx-influence-finds-plants]
+- Leaving out one of the three moved it 1.8 percent as much as leaving out all three: the other two still carried it. Leave out groups (an entity, a period, a set of near-duplicates), not single rows, where rows repeat. [claim: ctx-loo-misses-duplicates]
+- On natural rows, the 10 context rows a query row attended to most moved its median 2.6 times as much when left out as 10 random rows did, on every seed. [claim: ctx-attention-beats-random]
+- Within those 10, attention ranked them poorly: its Spearman correlation with the change from leaving each out averaged 0.16 (above 0.3 in 2 of 10 seeds). Use attention to find candidate rows and `context_influence` to rank them. [claim: ctx-attention-rank-agrees=mixed]
+- The three look-alikes took 91 percent of the three most-attended places (143 times their share of the context), not shown to be above 90 percent. [claim: ctx-attention-finds-plants=untested]
+- On the pooled panel, the query row's own line was the most influential of the 12 lines for 67 percent of query rows (33 to 100 percent by seed) and drew 1.4 times its share of attention: the pooled model leans on the other lines too. [claim: ctx-own-line-top=mixed]
+
 ## What none of these prove
 
 - Kumo Tabular has no fitted coefficients, no sign constraints and no long-run equilibrium term; a sensitivity is a property of this context, not a structural effect. [claim: tab-sensitivity-sign]
@@ -33,3 +45,4 @@ Not verified here: stated by Nvidia, a paper or the brief, or measured without a
 
 - A numeric column with few distinct values (20 or fewer in the context) gets no gradient: for a claim count (0 to 5, true effect +0.3 per claim) the explainer's slope was -2.3 while finite differences of the median were +0.8 to +1.6 and one more claim moved it +0.30. Read a whole step instead. [doc: round-6 probe on examples/regression.py's data, one fit]
 - PQL explanations through a NIM cover one entity, run in fast mode, and return cohort importances and subgraph values; Phase 2 did not run. [doc: brief, source read]
+- `context_influence` is exact only while the rows left in keep every feature varying, every class present and every categorical column on the same side of 50 categories; otherwise sdm's recipe changes shape (a constant column is dropped, so the column shuffle moves every column) and the change includes that. `attrs["recipe_changed"]` names those groups. [doc: sdm 0.3.0 source read, round-7 cold review]

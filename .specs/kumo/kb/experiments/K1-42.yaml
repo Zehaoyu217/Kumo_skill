@@ -1,0 +1,33 @@
+id: K1-42
+phase: 1
+needs:
+- weights
+question: "On the macro panel without plants, does last-layer attention point at context rows that matter: does leaving out one of a query row's 10 most-attended context rows move its median more than leaving out one of 10 random context rows, do attention and that change rank the 10 most-attended rows alike, and is the query row's own line the line whose removal moves it most?"
+origin: "added 2026-12-01 (round 7); written before it ran. Attention shows where the model looked, not that a row mattered; leaving a row out is exact for an in-context model (a refit, no training), so it is the reference. Revision 2, before the full pass: the rank check moved from all 20 rows to the 10 most-attended, because over 20 rows the attended/random split alone clears 0.3 (cold review, a simulation with no agreement inside either set gave 0.39 to 0.72)."
+revision: 2
+generator:
+  name: make_macro_panel
+  n_lines: 12
+  n_q: 100
+  n_test_q: 16
+  note: "query rows: the first test quarter of lines L00 to L05; per query row, 10 random context rows drawn (seeded) among the rows outside its 10 most-attended"
+factors:
+  seed: [90, 91, 92, 93, 94, 95, 96, 97, 98, 99]
+arms:
+  attended: {model: KumoTabular, task: regression, size: large, num_estimators: 1, rows: 10, how: "leave out one of the query row's 10 most-attended context rows (tabular.context_influence, one group per row)"}
+  random: {model: KumoTabular, task: regression, size: large, num_estimators: 1, rows: 10, how: "leave out one of 10 random context rows, the same way"}
+  kumo: {model: KumoTabular, task: regression, size: large, num_estimators: 1, query_rows: 6, how: "the fit both arms share; Spearman of attention against the absolute change over the 20 rows; tabular.context_influence by line"}
+metrics_note: "loo_abs = mean |median with every context row - median with the row left out| over a cell's query rows and their 10 rows; spearman_top = Spearman of attention against that change within the 10 most-attended rows, mean over query rows (spearman = the same over all 20 rows, recorded only); own_line_top1 = share of query rows whose own line moves the median most among the 12 lines; own_line_lift = attention on the own line / its share of context rows"
+checks:
+- claim: ctx-attention-beats-random
+  rule: {type: beats, a: attended, b: random, metric: loo_abs, direction: max}
+  on_pass: verified
+  on_fail: refuted
+- claim: ctx-attention-rank-agrees
+  rule: {type: threshold, arm: kumo, metric: spearman_top, op: ge, value: 0.3, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ctx-own-line-top
+  rule: {type: threshold, arm: kumo, metric: own_line_top1, op: ge, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted

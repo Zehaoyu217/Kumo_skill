@@ -8,6 +8,8 @@
     q = T.regress(xc, yc, xq, seed=0, device="mps")                              # 999 quantiles
     p = T.classify(xc, yc, xq, seed=0, device="mps")                             # Probabilities
     p["1"]                                                                       # by label only
+    T.context_attention(fit, qry.iloc[:1])          # the context rows one prediction looked at most
+    T.context_influence(fit, qry.iloc[:1], "line")  # how much leaving each line out moves it
     T.report({"auroc": 0.76}, baseline={"auroc": 0.75}, rows_sha=a, baseline_rows_sha=a)
 
 Every wrapper takes allow=[...] or allow={guard: reason} to override a guard; overrides are logged.
@@ -454,6 +456,225 @@ def gradients(f: FT.Fit, rows: pd.DataFrame, *, quantile: float = 0.5, device=No
     out.attrs["discrete"] = few
     out.attrs["quantile"] = quantile
     return out
+
+
+# ---------------------------------------------------------------- which context rows a prediction used
+_ICL_LAYER = re.compile(r"icl_block\.layers\.(\d+)\.attn\.sdpa$")
+
+
+def _attention_weights(query, key, attn_mask, scale):
+    """softmax(q k^T * scale [+ mask]) averaged over heads, one head at a time (memory):
+    query [B, Hq, Q, C] and key [B, Hkv, K, C] as the kernel receives them -> [B, Q, K] on the CPU."""
+    torch = _torch()
+    with torch.no_grad():
+        q, k = query.float(), key.float()
+        hq, hk = q.size(-3), k.size(-3)
+        sc = scale if scale is not None else q.size(-1) ** -0.5
+        acc = None
+        for h in range(hq):                          # grouped-query attention: query head h reads key head h // (hq/hk)
+            s = (q[..., h, :, :] @ k[..., h // (hq // hk), :, :].transpose(-1, -2)) * sc
+            if attn_mask is not None:
+                mk = attn_mask[..., h if attn_mask.size(-3) > 1 else 0, :, :]
+                s = s.masked_fill(~mk, float("-inf")) if mk.dtype == torch.bool else s + mk
+            w = torch.softmax(s, -1)
+            acc = w if acc is None else acc + w
+        return (acc / hq).cpu()
+
+
+class _AttentionTap:
+    """For the duration of a predict, sdm.nn.attention sees this in place of torch.nn.functional: every
+    scaled_dot_product_attention call of an in-context layer is also recorded as attention shares (the query
+    scaling sdm applies just before the kernel is included). Predictions are unchanged."""
+
+    def __init__(self, model):
+        import sdm.nn.attention as A
+        self.A, self.real, self.store, self.current, self.hooks, self.mods = A, A.F, {}, [], [], []
+        for name, mod in model.named_modules():
+            if isinstance(mod, A.SDPA) and _ICL_LAYER.search(name):
+                self.mods.append((mod, mod.backend))
+                self.hooks.append(mod.register_forward_pre_hook(self._enter(name), with_kwargs=True))
+                self.hooks.append(mod.register_forward_hook(self._leave, with_kwargs=True))
+        if not self.mods:
+            self.close()
+            raise RuntimeError("no in-context attention layers in this model: context_attention() reads Kumo Tabular")
+
+    def _enter(self, name):
+        def hook(_mod, _args, _kwargs):
+            self.current.append(name)
+        return hook
+
+    def _leave(self, _mod, _args, _kwargs, _out):
+        self.current.pop()                           # returns None, so the layer's output is kept
+
+    def __enter__(self):
+        tap, real = self, self.real
+
+        class _F:
+            def __getattr__(self, name):             # every other torch.nn.functional name
+                return getattr(real, name)
+
+            @staticmethod
+            def scaled_dot_product_attention(query, key, value, attn_mask=None, dropout_p=0.0, is_causal=False,
+                                             scale=None, enable_gqa=False, **kw):
+                if tap.current:
+                    tap.store.setdefault(tap.current[-1], []).append(_attention_weights(query, key, attn_mask, scale))
+                return real.scaled_dot_product_attention(query, key, value, attn_mask=attn_mask, dropout_p=dropout_p,
+                                                         is_causal=is_causal, scale=scale, enable_gqa=enable_gqa, **kw)
+        for mod, _ in self.mods:
+            mod.backend = "sdpa"                     # FlashAttention-3 (CUDA) would bypass the recorded call
+        self.A.F = _F()
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+    def close(self):
+        self.A.F = self.real
+        for mod, backend in self.mods:
+            mod.backend = backend
+        for h in self.hooks:
+            h.remove()
+        self.hooks = []
+
+
+def _layer_shares(store, n_rows, n_ctx, layer, n_est):
+    torch = _torch()
+    names = sorted(store, key=lambda n: int(_ICL_LAYER.search(n).group(1)))
+    if not names:
+        raise RuntimeError("no in-context attention was recorded during predict")
+
+    def one(name):
+        w = torch.cat([c.reshape(-1, c.size(-2), c.size(-1)) for c in store[name]])     # [passes, Q, K]
+        if w.shape[1:] != (n_rows, n_ctx) or w.size(0) % n_est:  # more than 10 classes: coded passes per estimator
+            raise RuntimeError(f"{name}: expected a multiple of {n_est} pass(es) of {n_rows} query x {n_ctx} "
+                               f"context rows, got {tuple(w.shape)}")
+        return w.mean(0)
+    if layer == "mean":
+        return torch.stack([one(n) for n in names]).mean(0).numpy()
+    return one(names[layer]).numpy()
+
+
+def context_attention(f: FT.Fit, rows: pd.DataFrame, *, layer=-1, top: int | None = 10,
+                      batch: int = 256) -> pd.DataFrame:
+    """Which context rows each query row looked at: its attention share on each context row in Kumo Tabular's
+    in-context transformer, read at the attention kernel (the softmax of the scaled query-key products, after
+    sdm's query scaling), averaged over heads and estimators. layer=-1 is the last in-context layer; pass an
+    index, or "mean" for the average over layers. top=k returns each query row's k most-attended context rows
+    (query, rank, context_row, share, then the row's features and target; context_row indexes fit.context);
+    top=None returns the query x context matrix, each row summing to 1. Attention shows where the model looked,
+    not what moved the prediction: check the top rows with context_influence() before you quote one."""
+    if f.family != "tabular" or f.context is None:
+        raise ValueError("context_attention() takes a Fit from tabular.fit (it needs the context frame)")
+    if f.cache is None:
+        raise RuntimeError("this Fit was released; call fit.refit(context) for a new one")
+    torch = _torch()
+    rows = rows.reset_index(drop=True)
+    n_ctx, n_est = len(f.context), int(f.settings.get("num_estimators", 1))
+    if n_ctx == 1:                                   # sdm skips the kernel for a single key: all attention on it
+        W = np.ones((len(rows), 1))
+    else:
+        blocks = []
+        for start in range(0, len(rows), batch):     # small batches: one kernel call per layer and estimator
+            part = rows.iloc[start:start + batch]
+            with _AttentionTap(f.model) as tap, torch.no_grad():
+                f.predict(part, check=False)
+            blocks.append(_layer_shares(tap.store, len(part), n_ctx, layer, n_est))
+        W = np.concatenate(blocks, 0)
+    mat = pd.DataFrame(W, index=rows.index, columns=f.context.index)
+    mat.attrs["layer"] = layer
+    if top is None:
+        return mat
+    out, own = [], ("query", "rank", "context_row", "share")
+    for qi in range(len(rows)):
+        s = mat.iloc[qi].nlargest(min(int(top), n_ctx))
+        block = f.context.loc[s.index].reset_index(drop=True)
+        block = block.rename(columns={c: f"{c}_value" for c in block.columns if c in own})
+        block.insert(0, "share", s.to_numpy())
+        block.insert(0, "context_row", s.index.to_numpy())
+        block.insert(0, "rank", np.arange(1, len(s) + 1))
+        block.insert(0, "query", qi)
+        out.append(block)
+    res = pd.concat(out, ignore_index=True)
+    res.attrs["layer"] = layer
+    return res
+
+
+def context_influence(f: FT.Fit, rows: pd.DataFrame, groups, *, quantile: float = 0.5, label=None,
+                      allow=None) -> pd.DataFrame:
+    """How much each group of context rows moves each query row's prediction: the prediction on the whole
+    context minus the prediction with that group left out. Kumo Tabular is not trained on the context, so
+    leaving rows out is a refit on the rest (no training): for this model, context and seed the number is exact
+    while the remaining rows keep every feature varying, every class present and every categorical column on the
+    same side of 50 categories. Otherwise sdm's recipe changes shape (a constant column is dropped or a category
+    count column added, so the column shuffle moves every column, or the class shuffle changes) and the change
+    includes that; attrs["recipe_changed"] names those groups. groups: a context column (one group per value,
+    missing values as "(missing)"), labels aligned with fit.context's rows, or {name: [context row positions]}.
+    Regression reads one quantile (the median by default), classification the probability of `label` (a label
+    string, as Probabilities reads it). Returns one row per group: rows_left_out, then one column per query row.
+    Leave out groups rather than single rows where rows repeat: one of several near-identical rows moves the
+    prediction much less than all of them."""
+    if f.family != "tabular" or f.context is None or f._refit is None:
+        raise ValueError("context_influence() takes a Fit from tabular.fit (it needs the context frame)")
+    if f.task == "classification" and label is None:
+        raise ValueError("classification: pass label= (the class whose probability to read)")
+    rows = rows.reset_index(drop=True)
+    n = len(f.context)
+
+    def by_value(values):
+        codes, uniques = pd.factorize(pd.Series(values).reset_index(drop=True), use_na_sentinel=False)
+        return {("(missing)" if pd.isna(u) else u): np.flatnonzero(codes == i) for i, u in enumerate(uniques)}
+
+    if isinstance(groups, str):
+        sets = by_value(f.context[groups])
+    elif isinstance(groups, dict):
+        sets = {g: np.asarray(list(v), dtype=int) for g, v in groups.items()}
+    else:
+        if len(groups) != n:
+            raise ValueError(f"groups has {len(groups)} labels; the context has {n} rows")
+        sets = by_value(groups)
+    for g, idx in sets.items():
+        if len(idx) == 0 or len(idx) >= n or idx.min() < 0 or idx.max() >= n or len(set(idx)) != len(idx):
+            raise ValueError(f"group {g!r}: needs 1 to {n - 1} distinct context row positions in 0..{n - 1}")
+
+    def reshaped(rest):
+        """What leaving the group out changes in sdm's recipe besides the rows (empty when nothing)."""
+        out = [c for c in f.features
+               if f.context[c].nunique() > 1 and rest[c].nunique() <= 1]                  # dropped as constant
+        out += [c for c in f.features if "categorical" in str(f.stypes.get(c, ""))
+                and (f.context[c].nunique() >= 50) != (rest[c].nunique() >= 50)]           # category counts
+        if f.task == "classification" and rest[f.target].nunique() != f.context[f.target].nunique():
+            out.append(f"{f.target} (a class)")
+        return out
+
+    missing, changed = [], {}
+
+    def read(out, group=None):
+        if f.task == "regression":
+            return out[f"q{int(round(quantile * 1000)):03d}"].to_numpy(float)
+        if group is not None and str(label) not in out.labels:     # the group held every row of that class:
+            missing.append(group)                                     # the refit cannot predict it at all
+            return np.zeros(len(rows))
+        return np.asarray(out[label], float)                          # the label guard runs on the base read
+
+    base = read(f.predict(rows, allow=allow))        # the range guard runs once, against the whole context
+    last, res, t0 = FT.LAST, {}, time.perf_counter()
+    try:
+        for g, idx in sets.items():
+            rest = f.context.drop(index=f.context.index[idx]).reset_index(drop=True)
+            if reshaped(rest):
+                changed[g] = reshaped(rest)
+            sub = f.refit(rest)
+            res[g] = base - read(sub.predict(rows, check=False), g)
+            sub.release()
+    finally:
+        FT.LAST = last                               # tools/report.py keeps reading the caller's Fit
+    frame = pd.DataFrame(res, index=rows.index).T
+    frame.insert(0, "rows_left_out", [len(sets[g]) for g in frame.index])
+    frame.attrs.update(quantile=quantile if f.task == "regression" else None, label=label, label_missing=missing,
+                       recipe_changed=changed,
+                       seconds_per_group=round((time.perf_counter() - t0) / max(len(sets), 1), 3))
+    return frame
 
 
 def report(score: dict, baseline: dict | None, rows_sha: str | None = None,

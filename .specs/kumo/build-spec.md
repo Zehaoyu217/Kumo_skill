@@ -12,6 +12,8 @@ Upstream-only lines: 0.
 | `api-pql-health-first` | 1 | verified |
 | `api-seeded-order-unsorted` | 1 | verified |
 | `cap-cards-current` | 4 | verified |
+| `ctx-attention-beats-random` | 1 | verified |
+| `ctx-influence-finds-plants` | 1 | verified |
 | `fc-chronos-beats-ets` | 1 | verified |
 | `fc-chronos-beats-kumo` | 1 | verified |
 | `fc-chronos-beats-naive` | 1 | verified |
@@ -46,6 +48,8 @@ Upstream-only lines: 0.
 | `tab-sensitivity-sign` | 2 | verified |
 | `tab-sign-shift-null` | 1 | verified |
 | `tab-vendor-vs-gbm` | 1 | verified |
+| `ts-tab-beats-ets` | 1 | verified |
+| `ts-tab-change-beats-level` | 1 | verified |
 | `tune-validation-beats-default=mixed` | 1 | mixed |
 
 ## src/reference/backtest.md
@@ -71,10 +75,17 @@ Upstream-only lines: 4.
 
 ## src/reference/explain.md
 
-Upstream-only lines: 2.
+Upstream-only lines: 3.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
+| `ctx-attention-beats-random` | 2 | verified |
+| `ctx-attention-finds-plants=untested` | 1 | untested |
+| `ctx-attention-rank-agrees=mixed` | 1 | mixed |
+| `ctx-influence-finds-plants` | 2 | verified |
+| `ctx-loo-misses-duplicates` | 1 | verified |
+| `ctx-own-line-top=mixed` | 1 | mixed |
+| `ctx-plant-moves` | 1 | verified |
 | `guards-tested` | 1 | verified |
 | `route-forecast-point` | 1 | verified |
 | `tab-sensitivity-sign` | 3 | verified |
@@ -94,7 +105,7 @@ Upstream-only lines: 2.
 
 ## src/reference/explore.md
 
-Upstream-only lines: 0.
+Upstream-only lines: 1.
 
 | Citation | Lines | Current status |
 | --- | --- | --- |
@@ -117,8 +128,8 @@ Upstream-only lines: 0.
 | `leak-static-table` | 4 | verified |
 | `rel-inprocess=refuted` | 1 | refuted |
 | `route-chronos-future` | 2 | verified |
-| `route-forecast-512` | 1 | verified |
-| `route-forecast-nofuture` | 3 | verified |
+| `route-forecast-512` | 2 | verified |
+| `route-forecast-nofuture` | 4 | verified |
 | `route-forecast-point` | 1 | verified |
 | `skill-examples-run` | 7 | verified |
 | `tab-context-more` | 2 | verified |
@@ -140,6 +151,14 @@ Upstream-only lines: 0.
 | `tab-sign-shift-null` | 1 | verified |
 | `tab-undersample-shift` | 1 | verified |
 | `tab-vendor-vs-gbm` | 5 | verified |
+| `ts-chronos-cov-beats-none` | 2 | verified |
+| `ts-chronos-cov-beats-tab-kink=refuted` | 1 | refuted |
+| `ts-chronos-cov-beats-tab=untested` | 1 | untested |
+| `ts-ridge-beats-tab-linear=mixed` | 1 | mixed |
+| `ts-tab-beats-ets` | 1 | verified |
+| `ts-tab-beats-ridge-kink=mixed` | 1 | mixed |
+| `ts-tab-beats-snaive` | 2 | verified |
+| `ts-tab-change-beats-level` | 2 | verified |
 | `tune-validation-beats-default=mixed` | 3 | mixed |
 | `xai-gradient-rank` | 1 | verified |
 | `xai-signs-corrected=mixed` | 1 | mixed |
@@ -249,6 +268,8 @@ Upstream-only lines: 2.
 | `tab-sensitivity-sign` | 1 | verified |
 | `tab-sign-naive-null` | 1 | verified |
 | `tab-sign-shift-null` | 1 | verified |
+| `ts-tab-beats-ets` | 1 | verified |
+| `ts-tab-beats-snaive` | 1 | verified |
 
 ## src/reference/tabular.md
 
@@ -290,6 +311,7 @@ Upstream-only lines: 3.
 | `tab-size-medium` | 1 | verified |
 | `tab-undersample-shift` | 2 | verified |
 | `tab-vendor-vs-gbm` | 1 | verified |
+| `ts-tab-change-beats-level` | 1 | verified |
 
 ## src/reference/tune.md
 

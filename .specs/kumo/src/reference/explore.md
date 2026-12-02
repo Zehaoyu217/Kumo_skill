@@ -73,6 +73,26 @@ Script: `examples/regression.py` (a skewed amount with wider noise for one group
 - A level target outside the context range was predicted worse than a growth target on every seed. [claim: tab-growth-not-level]
 - The model card states native missing-value handling and a pretraining scope of up to 60,000 rows and 100 columns; `reference/limits.md` has the rest. [claim: cap-cards-current]
 
+## Time series: a table of periods with drivers
+
+### Steps
+
+1. A series shorter than 512 rows (monthly, quarterly) goes to Kumo Tabular or Chronos-2; Kumo Forecast refuses it. [claim: route-forecast-512]
+2. One fit per horizon h, one row per period t: the target is the change since the origin, y[t] - y[t-h]; the columns are the period of the year (categorical), each driver at t and at t - h, the last change y[t-h] - y[t-h-1] and last year's change over the same span y[t-12] - y[t-12-h]. Build every column from values known at the origin. [claim: ts-tab-change-beats-level]
+3. Put the drivers' future values (a plan or a scenario) on the query rows; Kumo Forecast ignores future covariates. [claim: route-forecast-nofuture]
+4. Score over rolling origins with MASE next to seasonal naive, ETS, Chronos-2 given the same driver paths and a ridge on the same columns. [claim: ts-tab-beats-snaive, ts-chronos-cov-beats-none]
+
+### What the experiments found (240 months, a trend, a 12-month season, two drivers with given paths, 5 yearly origins, 12 steps, 10 seeds)
+
+- Kumo Tabular on the change columns scored MASE 0.35, against 1.08 for seasonal naive and 0.92 for ETS, better on every seed. [claim: ts-tab-beats-snaive, ts-tab-beats-ets]
+- The change target beat the level target on every seed (0.35 against 0.38). [claim: ts-tab-change-beats-level]
+- Chronos-2 given the driver paths scored 0.38, against 0.89 on the series alone. [claim: ts-chronos-cov-beats-none]
+- Drivers entering linearly: Kumo Tabular was ahead of Chronos-2 with the paths in 9 of 10 seeds (0.35 against 0.38), short of significance after the multiplicity gate (q = 0.055). [claim: ts-chronos-cov-beats-tab=untested]
+- Drivers entering linearly: a ridge on the same columns, which had the generator's form, tied with Kumo Tabular (0.34 against 0.35, ahead in 6 of 10 seeds). [claim: ts-ridge-beats-tab-linear=mixed]
+- One driver through a kink: Kumo Tabular beat Chronos-2 with the paths on every seed (0.38 against 0.45). [claim: ts-chronos-cov-beats-tab-kink=refuted]
+- One driver through a kink: Kumo Tabular beat the ridge without the kink term in 8 of 10 seeds (0.38 against 0.42), not beyond 2 standard errors. [claim: ts-tab-beats-ridge-kink=mixed]
+- Neither 80 percent band held 80 percent: Kumo Tabular's q100 to q900 held 73 percent of the actuals and Chronos-2's q10 to q90 67 to 68 percent; check coverage on the backtest before quoting a band. [doc: K1-43 and K1-44 records, no claim]
+
 ## Time series: one long series
 
 Script: `examples/timeseries.py` (700 weeks, a 52-week season and a leading covariate). [claim: skill-examples-run]
