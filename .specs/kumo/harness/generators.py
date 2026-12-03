@@ -259,6 +259,26 @@ def make_weekly_series(n_weeks: int = 700, seed: int = 0, noise: float = 1.0):
 DRIVER_KINK = 0.5
 
 
+def make_persistent_series(n: int = 120, seed: int = 0) -> pd.DataFrame:
+    """K1-48: one quarterly series as a table in time order: t, q (quarter of the year), x1, x2, y.
+
+    y[t] = 50 + 3*x1[t] + s[q] + u[t], s = (1.5, -0.5, 0, -1) for quarters 1 to 4
+      x1: AR(1) around 0, phi 0.6, innovation sd 1: the real driver.
+      x2: AR(1) around 0, phi 0.97, innovation sd 1: slow, with NO effect on y; its value marks the period.
+      u:  AR(1), phi 0.8, innovation sd 2: what the columns cannot explain, and it persists.
+    A held-out quarter's neighbours in time share its u and have nearly its x2, so shuffled folds can score it
+    from them; a later quarter cannot be scored that way.
+    """
+    rng = np.random.default_rng(seed)
+    t = np.arange(n)
+    q = t % 4 + 1
+    x1 = _ar1(rng, n, 0.0, 0.6, 1.0)
+    x2 = _ar1(rng, n, 0.0, 0.97, 1.0)
+    u = _ar1(rng, n, 0.0, 0.8, 2.0)
+    s = np.array([1.5, -0.5, 0.0, -1.0])[q - 1]
+    return pd.DataFrame({"t": t, "q": q.astype(str), "x1": x1, "x2": x2, "y": 50 + 3.0 * x1 + s + u})
+
+
 def make_driver_series(n_months: int = 240, seed: int = 0, shape: str = "linear", noise: float = 1.0):
     """Return (df, truth) for K1-43 and K1-44: one monthly series with two drivers whose future paths are given
     (a plan or a scenario), laid out as a table: month_end, month, y, x1, x2.

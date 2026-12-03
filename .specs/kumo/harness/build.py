@@ -42,6 +42,31 @@ def structural(line: str) -> bool:
             or s.startswith("---") or s.startswith("name:") or s.startswith("description:"))
 
 
+def drop_empty_headings(lines: list[str]) -> list[str]:
+    """A heading whose lines were all dropped or moved to the upstream section goes too: the next thing after
+    it is a heading of its own level or higher, or the end (round 8: reference/report.md kept an empty Cost)."""
+    out = list(lines)
+    changed = True
+    while changed:
+        changed = False
+        fenced, lev = False, []
+        for s in out:                                   # a "# comment" inside a code block is not a heading
+            if s.strip().startswith("```"):
+                fenced = not fenced
+                lev.append(0)
+            else:
+                lev.append(len(s) - len(s.lstrip("#")) if s.startswith("#") and not fenced else 0)
+        for i, s in enumerate(out):
+            if not lev[i]:
+                continue
+            j = next((k for k in range(i + 1, len(out)) if out[k].strip()), None)
+            if j is None or (lev[j] and lev[j] <= lev[i]):
+                del out[i]
+                changed = True
+                break
+    return out
+
+
 def compile_file(src: Path, claims: dict) -> tuple[str, dict]:
     kept, moved, dropped, missing = [], [], [], set()
     out, upstream = [], []
@@ -88,6 +113,7 @@ def compile_file(src: Path, claims: dict) -> tuple[str, dict]:
         out.append(line)
         kept.append(line.strip()[:80])
         code_ok = True
+    out = drop_empty_headings(out)
     if upstream:
         out += ["", UPSTREAM, "",
                 "Not verified here: stated by Nvidia, a paper or the brief, or measured without a clear verdict."

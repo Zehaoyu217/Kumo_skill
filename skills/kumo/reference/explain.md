@@ -9,6 +9,7 @@
 - Cutting the link by shuffling the column is too weak for a driver that moves slowly over time: zero-effect macro drivers (a 10-year rate, a credit spread) still passed 25 percent of tests, because a shuffled persistent series looks like noise to the model. [claim: tab-sign-placebo-null=mixed]
 - Pass `time="col"` (and `group=` for a panel): the placebo then shifts the driver's series in time by a random lag, keeping its persistence. Zero-effect drivers then passed 5 percent of tests, the nominal rate, and the true driver 30 of 30 on fresh seeds. [claim: tab-sign-shift-null, tab-sign-shift-power]
 - `sign_check()` records the (context, driver) as checked only when it passes; `scenario()` refuses to run before it. `placebo=0` skips the band and says so in the result. [claim: guards-tested]
+- For one series with given drivers, `tools/series.py: backtest(...).drivers()` does the same for Chronos-2 and for both Kumo Tabular layouts: each driver's given path is moved by 1 SD and the response is compared with the same shock after the driver's history was shifted in time. [claim: series-tested, tab-sign-shift-null]
 
 ## Gradient attributions
 

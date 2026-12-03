@@ -24,6 +24,7 @@ Pick the model from the task, then read its file. Each model below has a hard li
 - Kumo Forecast refuses fewer than 512 history rows: that is 9.8 years weekly, 42.7 years monthly and 128 years quarterly. Quarterly and monthly business series go to Kumo Tabular or Chronos-2. [claim: route-forecast-512]
 - The `forecast_history` guard raises before the call. [claim: guards-tested]
 - On a 240-month series with two drivers given for future months, Kumo Tabular on lag columns scored MASE 0.35 against 1.08 for seasonal naive and 0.92 for ETS, better on every seed; `reference/explore.md` has the layout. [claim: ts-tab-beats-snaive, ts-tab-beats-ets]
+- On a real quarterly series (Goldman Sachs' FICC + Equities net revenues, 15 market drivers given) no Kumo model beat the mean of the last 8 quarters beyond 2 standard errors: Chronos-2 with the driver paths 0.92, Kumo Tabular on the level 0.98, that mean 0.99, Kumo Tabular on the change 1.19. For one series use `tools/series.py: backtest()`, which scores all of them and applies the ship rule (`reference/series.md`). [claim: gs-chronos-cov-beats-mean=mixed, gs-level-beats-mean=mixed, series-tested]
 
 
 

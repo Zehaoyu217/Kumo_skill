@@ -135,6 +135,8 @@ def environment() -> dict:
 
 def capabilities() -> dict:
     env = environment()
+    gs = Path(os.environ.get("KUMO_CACHE", "~/.cache/kumo-skill")).expanduser() / "gsbench" / "gs_quarterly.csv"
     return {"weights": bool((env.get("weights") or {}).get("loaded")),
             "gpu": bool(env.get("cuda_available")),
-            "nim": bool(env.get("nim_url") or os.environ.get("KUMO_RELATIONAL_URL"))}
+            "nim": bool(env.get("nim_url") or os.environ.get("KUMO_RELATIONAL_URL")),
+            "gs_data": gs.exists()}             # the real series of K1-45 and K1-46, built by bench/gs (never in git)

@@ -9,6 +9,7 @@
 - Against the pooled ridge with the true kink, Kumo Tabular missed badly on 3 of 10 fresh seeds (RMSE about 0.04 against 0.03) and tied elsewhere; look at the worst seeds, not only the mean. Whether the two differ beyond 0.001 RMSE is not settled. [claim: tab-kink-ridge-ties=untested]
 - Binary events: a gradient-boosting model on the same as-of features (scikit-learn `HistGradientBoostingClassifier`); Kumo Tabular landed within 0.02 AUROC of it. [claim: tab-vendor-vs-gbm]
 - Weekly series: a seasonal-naive forecast and ETS (statsmodels); both beat Kumo Forecast here. [claim: fc-beats-naive=refuted, fc-beats-ets=refuted]
+- One series with given drivers: `tools/series.py: backtest()` scores five simple forecasts (last value, last season, mean of the last one and two seasons, each period's mean over three seasons) from the same rolling origins as the models, by horizon block. MASE's scale is the history's mean absolute one-season change up to each origin; MAPE leaves out the actuals that are zero, of the other sign or under 5 percent of the typical level, and says how many (`series.wmape` has every one). [claim: series-tested]
 
 ## As-of features and leaks
 

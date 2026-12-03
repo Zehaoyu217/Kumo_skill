@@ -106,7 +106,7 @@ class TabularWrappers(unittest.TestCase):
                            min_share=0.0, placebo=0, size="small", num_estimators=1)
         self.assertTrue(chk["ok"])
         self.assertIn("no placebo band", chk["note"])
-        up = self.qry.assign(gdp_g=self.qry.gdp_g + 0.01)             # pushes some rows past the context max
+        up = self.qry.assign(gdp_g=self.qry.gdp_g + 3 * self.ctx.gdp_g.std())   # more than 1 SD past the context max
         with self.assertRaises(G.GuardError) as e:                        # tab-range-cap: capped there
             T.scenario(self.ctx, {"base": self.qry, "up": up}, self.feats, "y", overrides=ov, size="small",
                        num_estimators=1)

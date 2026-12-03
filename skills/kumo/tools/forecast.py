@@ -89,18 +89,45 @@ def kumo_forecast(y_hist, horizon: int, *, x_hist=None, x_future=None, alpha: fl
 
 
 def chronos2(y_hist, *, x_hist=None, x_future=None, horizon: int | None = None, device="cpu") -> pd.DataFrame:
-    """x_future must have the same columns as x_hist; without covariates pass horizon."""
+    """x_future must have the same columns as x_hist (frames are matched by name); the forecast is as long
+    as x_future. Without covariates pass horizon. A mismatch raises: nothing is dropped or reordered silently."""
     import sdm
     import torch
     y = _t(y_hist)
+    start = len(G.RECENT)
     if x_hist is None:
+        if x_future is not None:
+            raise ValueError("x_future without x_hist: Chronos-2 uses a covariate's future path only with its "
+                             "history; pass both (same columns) or neither")
         if horizon is None:
             raise ValueError("pass x_future (with x_hist) or horizon")
         xc, xq = torch.empty(len(y), 0), torch.empty(horizon, 0)
     else:
+        if x_future is None:
+            raise ValueError("x_hist without x_future: Chronos-2 does not use a covariate whose future path is "
+                             "missing; pass its path, or use chronos2_lead for a covariate that leads the series")
+        if isinstance(x_hist, pd.DataFrame) and isinstance(x_future, pd.DataFrame):
+            a, b = [str(c) for c in x_hist.columns], [str(c) for c in x_future.columns]
+            if a != b:
+                if sorted(a) != sorted(b):
+                    raise ValueError(f"x_future's columns differ from x_hist's: only in x_hist {sorted(set(a) - set(b))}, "
+                                     f"only in x_future {sorted(set(b) - set(a))}")
+                x_future = x_future.set_axis(b, axis=1)[a]            # same names, another order: matched by name
         xc, xq = _t(x_hist), _t(x_future)
         if xc.shape[1] != xq.shape[1]:
             raise ValueError(f"x_future has {xq.shape[1]} columns, x_hist has {xc.shape[1]}: they must match")
+        if xc.shape[0] != y.shape[0]:
+            raise ValueError(f"x_hist has {xc.shape[0]} rows, y_hist has {y.shape[0]}: one covariate row per history row")
+        if horizon is not None and int(horizon) != int(xq.shape[0]):
+            raise ValueError(f"horizon={horizon} but x_future has {xq.shape[0]} rows: the forecast is as long as the "
+                             "future path, so pass one or make them agree")
+        if bool(torch.isnan(xq).any()):
+            raise ValueError("x_future has missing values: a scenario path must be complete")
+        # how far the path leaves the history's range: recorded on the Fit, not enforced (the fade beyond the
+        # context was measured for Kumo Tabular, K1-23; for Chronos-2 it is a note)
+        names = [str(c) for c in x_hist.columns] if isinstance(x_hist, pd.DataFrame) else [f"x{i}" for i in range(xc.shape[1])]
+        G.RECENT.append({**G.feature_range(pd.DataFrame(xc.numpy(), columns=names), pd.DataFrame(xq.numpy(), columns=names)),
+                         "enforced": False})
     y, xc, xq = y.to(device), xc.to(device), xq.to(device)     # inputs on the model's device
     if device not in _CHRONOS:                                   # load the weights once per device
         _CHRONOS[device] = sdm.models.Chronos2(device=device)
@@ -112,6 +139,7 @@ def chronos2(y_hist, *, x_hist=None, x_future=None, horizon: int | None = None, 
     f = FT.Fit(family="forecast", task="forecast", model=m, model_name="Chronos2",
                settings={"device": str(device)}, context=_hist_frame(y_hist, x_hist), target="y",
                output=bands, cache=m._cache, seconds={"fit_predict": round(time.perf_counter() - t0, 3)},
+               guards=list(G.RECENT[start:]),
                extra={"horizon": h, "x_future": None if x_future is None else np.asarray(x_future, float),
                       "context_length": int(getattr(getattr(m, "model", None), "context_length", 0) or 0)})
     f._refit = lambda y_hist, x_hist=None, x_future=None, horizon=h: _last(chronos2(

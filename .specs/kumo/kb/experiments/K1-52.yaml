@@ -1,0 +1,62 @@
+id: K1-52
+phase: 1
+needs:
+- weights
+- gs_data
+question: "Is the standard error behind the ship rule's bar right when the backtest origins are closer than a season? On Goldman Sachs' quarterly FICC + Equities net revenues, tools/series.py's own backtest is run with an origin at every quarter (76 origins, 12 quarters each) for each of its three Kumo models, and the paired difference by origin against each of its five simple forecasts is read at origins one season apart (4 quarters, the tool's default), half a season apart and a quarter of a season apart."
+origin: "added 2026-12-03 (round 8), registering a result partly seen. In the benchmark's last round an Opus session ran the backtest with 14 origins 2 quarters apart, read a loss of 0.19 MASE with a standard error of 0.08, dropped the model by the rule, and its simple forecast scored 1.85 on the hidden quarters against 0.98 for the dropped model. The tool's summary had said since the first fixed build that the windows overlap and the standard error 'is on the small side', with no number, at every spacing under the horizon. An informal run of this computation for Chronos-2 with five drivers then gave the plain standard error over its Newey-West value as 0.92 one season apart, 0.76 at half a season and 0.59 at a quarter (means over the five simple forecasts). Three corrections were compared on that run before any was adopted: Newey-West, and Diebold-Mariano with the Harvey-Leybourne-Newbold factor, computed from a window's own 8 to 16 origins, and a count of the origins (an origin closer than a season to the one before it counts for the share of a season it adds). On windows that small the first made the 2-standard-error interval cover the long-run mean less often than the plain one and the second swung between no correction and a factor of 3; the count was adopted because it changes nothing at the default spacing and came within 0.93 to 1.34 of the Newey-West value at the closer ones. The claims below, their thresholds and tools/series.py counted_origins were written after that run and before this one. New in this run: the two Kumo Tabular models, which the informal run did not have. One series, one horizon, one season length: every claim here is scoped to that."
+revision: 1
+generator:
+  name: gs_quarterly
+  file: "$KUMO_CACHE/gsbench/gs_quarterly.csv"
+  horizon: 12
+  season: 4
+  drivers: [vix_avg, spx_ret, ust10y_chg, baa_spread_avg, slope_avg]
+  backtest: "tools/series.py backtest(y, X, horizon=12, season=4, models=[model], step=1, max_origins=400) on the whole series: every origin from 24 quarters of history to 99. Spacings of 2 and 4 take every second and every fourth origin, counted back from the latest. Origins where the model did not run are left out."
+factors:
+  model: [chronos2_cov, tabular_level, tabular_change]
+  simple: [naive, seasonal_naive, mean_1s, mean_2s, season_mean]
+arms:
+  season_plain: {spacing: 4, window: 8, count: plain, what: "origins one season apart, every origin counted (the tool before this round, and now)"}
+  half_plain: {spacing: 2, window: 14, count: plain, what: "origins half a season apart, every origin counted (the tool before this round)"}
+  half_counted: {spacing: 2, window: 14, count: counted, what: "origins half a season apart, counted by tools/series.py counted_origins"}
+  quarter_plain: {spacing: 1, window: 16, count: plain, what: "origins a quarter of a season apart, every origin counted (the tool before this round)"}
+  quarter_counted: {spacing: 1, window: 16, count: counted, what: "origins a quarter of a season apart, counted by tools/series.py counted_origins"}
+metrics_note: "d = the model's MASE minus the simple forecast's at each origin of the spacing. se = sd(d) / sqrt(k), k the number of origins (plain) or tools/series.py counted_origins (counted). long_run_se = the Newey-West standard error of the mean of d over all origins of the spacing (Bartlett weights; lags = the later origins whose 12-quarter window overlaps: 2, 5 and 11). over_long_run = se / long_run_se. cover = over every run of `window` consecutive origins of the spacing (8, 14 and 16: what the benchmark sessions used), the share whose mean of d lies within 2 of the run's own standard errors of the mean of d over all origins. lag1 = the lag-1 autocorrelation of d."
+checks:
+- claim: ship-se-season-apart
+  rule: {type: threshold, arm: season_plain, metric: over_long_run, op: ge, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-se-half-season-short
+  rule: {type: threshold, arm: half_plain, metric: over_long_run, op: le, value: 0.85, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-se-quarter-season-short
+  rule: {type: threshold, arm: quarter_plain, metric: over_long_run, op: le, value: 0.75, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-se-counted-close
+  rule: {type: threshold, arm: half_counted, metric: over_long_run, op: ge, value: 0.85, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-se-counted-close
+  rule: {type: threshold, arm: half_counted, metric: over_long_run, op: le, value: 1.25, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-se-counted-close
+  rule: {type: threshold, arm: quarter_counted, metric: over_long_run, op: ge, value: 0.85, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-se-counted-close
+  rule: {type: threshold, arm: quarter_counted, metric: over_long_run, op: le, value: 1.25, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-se-counted-covers
+  rule: {type: threshold, arm: half_counted, metric: cover, op: ge, value: 0.85, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-se-counted-covers
+  rule: {type: threshold, arm: quarter_counted, metric: cover, op: ge, value: 0.85, agg: mean}
+  on_pass: verified
+  on_fail: refuted

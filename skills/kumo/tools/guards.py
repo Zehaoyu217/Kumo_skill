@@ -15,7 +15,10 @@ from collections.abc import Mapping
 FORECAST_MIN_HISTORY = 512      # sdm.models.KumoForecast refuses fewer rows (route-forecast-512)
 FORECAST_NATIVE_HORIZON = 72    # retrieval needs 512 + max(72, horizon) rows (fc-darr)
 LEVEL_OUTSIDE_SHARE = 0.05      # level_target fires above this share of out-of-range rows
-RANGE_OUTSIDE_SHARE = 0.25      # feature_range fires when more query rows than this sit outside the context
+RANGE_SD = 1.0                  # a query value more than this many context SDs past the range is "far"
+RANGE_FAR_SHARE = 0.01          # feature_range fires when more than this share of the query rows is far on a feature
+ORDER_AUTOCORR = 0.5            # row_order fires when a column's lag-1 autocorrelation in row order reaches this
+_DEFAULT_LOG = os.path.abspath("kumo_guard_overrides.jsonl")   # fixed at import: a later chdir does not split the log
 
 
 class GuardError(RuntimeError):
@@ -100,30 +103,90 @@ def undated_table_columns(features: Mapping[str, str], tables: Mapping[str, Mapp
               "allow it with a reason", "leak-static-table")
 
 
-def feature_range(context, query, features=None, max_share: float = RANGE_OUTSIDE_SHARE):
-    """context, query: frames (or anything pandas can frame). For each numeric feature, the share of query
-    rows outside the context's [min, max]: Kumo Tabular standardises with the context's mean and SD and
-    log-compresses values past about 4 SD, so its response flattens beyond the context."""
+def feature_range(context, query, features=None, max_sd: float = RANGE_SD, max_share: float = RANGE_FAR_SHARE):
+    """context, query: frames (or anything pandas can frame). For each numeric feature, how far the query
+    values lie beyond the context's [min, max], in context standard deviations. A row more than max_sd SDs
+    beyond it is "far": Kumo Tabular standardises with the context's mean and SD and compresses values far
+    from it, so its response fades there (97 percent of a true effect is left 1 SD past the maximum, 66
+    percent at 2 SD, 31 percent at 4 SD). Fails when more than max_share of the query rows are far on a
+    feature: any far row in a query of under 100 rows (a forecast, a scenario), more than 1 percent of a
+    large batch. Rows within max_sd of the range, and far rows under that share, pass and are named in the
+    message; result["detail"] has, per column, the rows outside, the far rows and the largest excess."""
     import numpy as np
     import pandas as pd
     ctx, qry = pd.DataFrame(context), pd.DataFrame(query)
     cols = [c for c in (features or ctx.columns) if c in qry and pd.api.types.is_numeric_dtype(ctx[c])
             and not pd.api.types.is_bool_dtype(ctx[c])]
-    bad = []
+    bad, near, detail = [], [], {}
     for c in cols:
         v, w = pd.to_numeric(ctx[c], errors="coerce"), pd.to_numeric(qry[c], errors="coerce")
-        lo, hi = v.min(), v.max()
+        lo, hi, sd = v.min(), v.max(), v.std()
         if not np.isfinite(lo) or not len(w):
             continue
         tol = 1e-9 * max(1.0, abs(hi - lo))
-        share = float(((w < lo - tol) | (w > hi + tol)).mean())
-        if share > max_share:
-            bad.append(f"{c} {share:.0%} (context {lo:.4g} to {hi:.4g})")
-    return _r("feature_range", not bad,
-              f"query rows outside the context range: {'; '.join(bad)}. The model's response fades beyond the "
-              "context (66 percent of a true effect 2 SD past the maximum, 31 percent at 4 SD), so these "
-              "predictions and effects are understated: add context rows that cover them, or treat them as out "
-              "of scope", "tab-range-cap")
+        gap = np.maximum(np.maximum(w - hi, lo - w), 0.0).fillna(0.0)
+        outside = gap > tol
+        if not outside.any():
+            continue
+        flat = not (np.isfinite(sd) and sd > 0)          # a constant context column: any other value is unseen
+        excess = gap.where(~outside, np.inf) if flat else gap / sd
+        far = excess > max_sd
+        detail[c] = {"rows_outside": int(outside.sum()), "rows_far": int(far.sum()),
+                     "max_excess_sd": None if flat else float(excess.max()), "context": [float(lo), float(hi)]}
+        text = f"{c} up to {excess.max():.1f} SD past (context {lo:.4g} to {hi:.4g})"
+        if flat:
+            bad.append(f"{c}: {int(far.sum())} of {len(w)} rows differ from the context, where it is constant at {lo:.4g}")
+        elif far.sum() > max_share * len(w):
+            bad.append(f"{c}: {int(far.sum())} of {len(w)} rows, up to {excess.max():.1f} SD past (context {lo:.4g} to {hi:.4g})")
+        elif far.any():
+            near.append(f"{c}: {int(far.sum())} of {len(w)} rows more than {max_sd:g} SD past, up to {excess.max():.1f} SD "
+                        f"(understated there; under {max_share:.0%} of the rows, so not stopped)")
+        else:
+            near.append(text)
+    if bad:
+        msg = (f"query values more than {max_sd:g} SD beyond the context range: {'; '.join(bad)}. The model's response "
+               "fades beyond the context (66 percent of a true effect 2 SD past the maximum, 31 percent at 4 SD), so "
+               "these predictions and effects are understated: add context rows that cover them, or treat them as out "
+               "of scope")
+    else:
+        msg = "query inside the context range" + (f", or close to it: {'; '.join(near)}" if near else "")
+    out = _r("feature_range", not bad, msg, "tab-range-cap")
+    out["detail"] = detail
+    return out
+
+
+def row_order(context, time=None, min_rows: int = 20, level: float = ORDER_AUTOCORR):
+    """Do the rows look time-ordered while the caller treats them as exchangeable? time: what the caller passed
+    (None = nothing said). Fires when time is None and some numeric column has a lag-1 autocorrelation of at
+    least `level` in row order: in a shuffled table of 50 rows or more none comes near it, in a series or a
+    sorted panel a slow column carries over from one row to the next. Shuffled folds on such rows score a
+    held-out row from its neighbours in time: on a real quarterly table the report then claimed a win over its
+    baselines at every origin and read half the error of time-ordered folds (K1-49). tools/report.py records
+    this guard's result and says so on the page; it does not refuse the rows."""
+    import numpy as np
+    import pandas as pd
+    df = pd.DataFrame(context)
+    if time is not None or len(df) < min_rows:
+        return _r("row_order", True, "time order given, or too few rows to tell", "rep-real-order-guard-fires")
+    rs = {}
+    for c in df.columns:
+        v = pd.to_numeric(df[c], errors="coerce") if pd.api.types.is_numeric_dtype(df[c]) else None
+        if v is None or pd.api.types.is_bool_dtype(df[c]) or v.nunique(dropna=True) < 8:
+            continue
+        a = v.to_numpy(float)
+        ok = np.isfinite(a[1:]) & np.isfinite(a[:-1])
+        if ok.sum() >= min_rows - 1 and np.std(a[1:][ok]) > 0 and np.std(a[:-1][ok]) > 0:
+            rs[str(c)] = abs(float(np.corrcoef(a[1:][ok], a[:-1][ok])[0, 1]))
+    top = max(rs, key=rs.get) if rs else None
+    score = rs[top] if top else 0.0
+    out = _r("row_order", score < level,
+             f"the rows look time-ordered (lag-1 autocorrelation in row order {score:.2f} for {top}; "
+             f"{sum(v >= level for v in rs.values())} of {len(rs)} numeric columns at {level:g} or more) and no time order "
+             "was given: shuffled folds score each held-out row from its neighbours in time. Pass time= (a column, or "
+             "an array aligned with the rows) for time-ordered folds, or time=False if the row order means nothing",
+             "rep-real-order-guard-fires")
+    out["detail"] = {k: round(v, 3) for k, v in rs.items()}
+    return out
 
 
 def level_target(y_context, y_reference):
@@ -196,11 +259,17 @@ def enforce(result: dict, allow=None):
     entry = {"time": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), **result,
              "reason": reason}
     result["overridden"], result["reason"] = True, reason
-    with open(os.environ.get("KUMO_GUARD_LOG", "kumo_guard_overrides.jsonl"), "a") as f:
-        f.write(json.dumps(entry) + "\n")
+    path = os.environ.get("KUMO_GUARD_LOG") or _DEFAULT_LOG
+    try:
+        with open(path, "a") as f:
+            f.write(json.dumps(entry, default=str) + "\n")
+    except OSError as error:                         # a read-only folder must not turn an override into a crash
+        import sys
+        result["log_error"] = f"{type(error).__name__}: {error}"
+        print(f"guard override not logged to {path} ({error}); set KUMO_GUARD_LOG to a writable file", file=sys.stderr)
     return result
 
 
 ALL = ["forecast_history", "forecast_nan", "forecast_future_covariates", "retrieval_inactive", "seeded",
-       "prob_by_label", "undated_table_columns", "feature_range", "level_target", "baseline_present",
+       "prob_by_label", "undated_table_columns", "feature_range", "row_order", "level_target", "baseline_present",
        "scenario_sign", "explain_egress", "pql_syntax"]

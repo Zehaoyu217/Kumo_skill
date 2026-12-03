@@ -60,10 +60,12 @@ class Traps(unittest.TestCase):
         self.assertTrue(G.feature_range(ctx, inside)["ok"])
         r = G.feature_range(ctx, inside.assign(x=np.linspace(0.5, 1.6, 40)))  # about half beyond the max
         self.fires(r, "tab-range-cap")
-        self.assertIn("x ", r["message"])
-        one = inside.assign(x=[1.2] + [0.5] * 39)                             # one row in 40 beyond
+        self.assertIn("x:", r["message"])
+        one = inside.assign(x=[1.2] + [0.5] * 39)                             # one row 0.7 SD beyond: passes
         self.assertTrue(G.feature_range(ctx, one)["ok"])
-        self.fires(G.feature_range(ctx, one, max_share=0.0), "tab-range-cap")
+        self.fires(G.feature_range(ctx, one, max_sd=0.0), "tab-range-cap")    # any excess, when asked
+        far = inside.assign(x=[2.0] + [0.5] * 39)                             # one row 3.4 SD beyond: one is enough
+        self.fires(G.feature_range(ctx, far), "tab-range-cap")
 
     def test_prob_by_label(self):
         cols = ["1", "0"]
@@ -108,6 +110,16 @@ class Traps(unittest.TestCase):
         self.fires(G.pql_syntax("PREDICT FOR EACH vendors.vendor_id"), "api-pql-grammar")
         self.assertTrue(G.pql_syntax(
             "PREDICT COUNT(incidents.*, 0, 90, days) > 0 FOR EACH vendors.vendor_id")["ok"])
+
+    def test_row_order(self):
+        rng = np.random.default_rng(1)
+        n = 80
+        walk = pd.DataFrame({"rate": np.cumsum(rng.normal(size=n)), "vol": 20 + np.cumsum(rng.normal(size=n)),
+                             "ret": rng.normal(size=n), "y": np.cumsum(rng.normal(size=n))})
+        self.fires(G.row_order(walk), "rep-real-order-guard-fires")                # a series, no time order given
+        self.assertTrue(G.row_order(walk, time=np.arange(n))["ok"])                 # the order was given
+        self.assertTrue(G.row_order(walk.sample(frac=1.0, random_state=0))["ok"])   # the same rows, shuffled
+        self.assertTrue(G.row_order(walk.iloc[:10])["ok"])                          # too few rows to tell
 
     def test_every_guard_has_a_test(self):
         tested = {n[len("test_"):] for n in dir(self) if n.startswith("test_")}

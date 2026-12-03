@@ -30,6 +30,7 @@ point = F.kumo_forecast(y_hist, horizon=13, x_hist=backlog_hist, alpha=1.0)   # 
    Chronos-2 alone held 86 percent in its 90% band over these origins (74 to 96 by seed): not shown to reach even 85 percent. [claim: fc-chronos2-bands=untested]
 
 - It runs on MPS: `tools/forecast.py: chronos2(..., device="mps")` moves its inputs to the device, and the output matched CPU within 1e-4. [claim: fc-mps]
+- `tools/forecast.py: chronos2()` refuses what would otherwise pass silently: a future path without its history (the model would ignore it), covariate columns that differ between history and future (frames are matched by name, so another column order is safe), a `horizon` that disagrees with the rows of `x_future`, and missing values in the path. How far the path leaves the history's range is recorded on the Fit as a note, not enforced. [claim: series-tested]
 - `sdm.models.Chronos2()` then `model(x_context=[R, D], y_context=[R, 1], x_query=[H, D])`: the future covariates are the same columns as `x_context`. Output `(H, 21)`, columns `0__q01, 0__q05, ..., 0__q99`. [claim: route-chronos-future]
 - A shocked future covariate path moved the median in the true direction, by about the true size of the effect. [claim: route-chronos-future]
 

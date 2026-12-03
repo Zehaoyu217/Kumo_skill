@@ -1,0 +1,68 @@
+id: K1-49
+phase: 1
+needs:
+- weights
+- gs_data
+question: "On a real table in time order, how do the report's shuffled folds and its time-ordered folds read against what happened next? Goldman Sachs' quarterly FICC + Equities net revenues with 15 market drivers, Kumo Tabular on the level with the columns of each quarter, at 16 origins: the report's out-of-fold MAE with shuffled folds (time=False) and with time-ordered folds (time= the row order), each divided by the MAE of the same fit on the 12 quarters after the origin."
+origin: "added 2026-12-02 (round 8), written before it ran, after two things were seen: at one origin (2019Q4) the report read an MAE of 641 with shuffled folds and 1,494 with time-ordered ones (bench/gs/report_probe.py), and K1-48's first four seeds on a stationary synthetic series showed shuffled folds only 9 percent below the next year's error. A real table has level shifts and slow columns that mark the period; this measures the gap there, at every origin K1-45 used. One series, overlapping windows."
+revision: 2
+revision_note: "r1 (16 origins, two fold schemes) settled its four claims against the expectation: shuffled folds read 0.99 times the next 12 quarters' MAE on average (0.27 to 2.15 by origin), the time-ordered folds 1.98 times (0.46 to 3.81), shuffled about half of time-ordered at every origin. So the time-ordered folds, which start from the oldest quarter of the rows, were the worse estimate. r2 keeps r1's metrics and adds, before it ran: a second time-ordered scheme (test blocks in the later half only, so every fold trains on at least half the history), whether each report claims a win over its best baseline (the 95 percent interval of the paired difference excludes zero), whether Kumo then beat the mean of the last 8 quarters by 10 percent on the next 12, and whether the top driver is a slow column (lag-1 autocorrelation of 0.9 or more in the context). Decisions written before the run: time= cuts recent folds instead of expanding ones only if rep-real-recent-beats-expanding passes; the row_order guard refuses shuffled folds only if rep-real-shuffled-claims-win, rep-real-win-not-real and rep-real-recent-claims-win all pass, and otherwise only notes that the rows look time-ordered."
+generator:
+  name: gs_quarterly
+  file: "$KUMO_CACHE/gsbench/gs_quarterly.csv"
+  horizon: 12
+  drivers: [spx_ret, spx_rvol, nasdaq_ret, vix_avg, vix_max, vix_end, ust10y_avg, ust10y_chg, ust2y_avg, slope_avg, fedfunds_avg, baa_spread_avg, baa_spread_chg, usd_ret, wti_ret]
+factors:
+  origin: ["2008Q4", "2009Q4", "2010Q4", "2011Q4", "2012Q4", "2013Q4", "2014Q4", "2015Q4", "2016Q4", "2017Q4", "2018Q4", "2019Q4", "2020Q4", "2021Q4", "2022Q4", "2023Q3"]
+arms:
+  report: {model: KumoTabular, task: regression, size: large, num_estimators: 1, how: "K1-45's kumo_level fit at the origin; tools/report.py collect(fit, budget=quick) with time=False and with time= the row order (expanding folds); future error = MAE of fit.predict on the next 12 quarters"}
+  shuffled: {folds: "time=False: 3 shuffled folds"}
+  expanding: {folds: "time= the row order, time_folds=expanding: 3 folds, each trains on all earlier rows and tests the next quarter of the rows"}
+  recent: {folds: "time= the row order, time_folds=recent: 3 folds over the later half of the rows, each trains on all earlier rows"}
+metrics_note_r2: "per scheme arm: ratio = the report's out-of-fold Kumo MAE over the MAE on the next 12 quarters; abs_log = the absolute natural log of that ratio (0 = exact, 0.69 = off by a factor of 2 either way); claims_win = 1 when the 95 percent bootstrap interval of Kumo's MAE minus its best baseline's lies below zero; top_slow = 1 when the report's strongest driver is a column whose lag-1 autocorrelation in the context is 0.9 or more. On the report arm: future_beats_mean8 = 1 when Kumo's MAE on the next 12 quarters is under 0.9 times that of the mean of the last 8 quarters"
+metrics_note: "random_over_future = the report's out-of-fold Kumo MAE with shuffled folds over the MAE on the next 12 quarters; time_over_future = the same with time-ordered folds; random_over_time = the first over the second; guard_fires = 1 when the row_order guard refuses the context without time="
+checks:
+- claim: rep-real-random-folds-optimistic
+  rule: {type: threshold, arm: report, metric: random_over_future, op: le, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-time-folds-not-optimistic
+  rule: {type: threshold, arm: report, metric: time_over_future, op: ge, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-random-below-time
+  rule: {type: threshold, arm: report, metric: random_over_time, op: le, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-order-guard-fires
+  rule: {type: all_true, arm: report, metric: guard_fires}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-recent-beats-expanding
+  rule: {type: beats, a: recent, b: expanding, metric: abs_log, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-recent-beats-shuffled
+  rule: {type: beats, a: recent, b: shuffled, metric: abs_log, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-shuffled-claims-win
+  rule: {type: threshold, arm: shuffled, metric: claims_win, op: ge, value: 0.5, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-recent-claims-win
+  rule: {type: threshold, arm: recent, metric: claims_win, op: le, value: 0.25, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-win-not-real
+  rule: {type: threshold, arm: report, metric: future_beats_mean8, op: le, value: 0.5, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-shuffled-top-slow
+  rule: {type: threshold, arm: shuffled, metric: top_slow, op: ge, value: 0.5, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-real-recent-top-slow
+  rule: {type: threshold, arm: recent, metric: top_slow, op: le, value: 0.25, agg: mean}
+  on_pass: verified
+  on_fail: refuted

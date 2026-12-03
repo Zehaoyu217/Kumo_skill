@@ -358,8 +358,8 @@ def scenario(ctx: pd.DataFrame, scenarios: dict[str, pd.DataFrame], feats, targe
              drivers=None, allow=None, **kw) -> dict[str, pd.DataFrame]:
     """Predict each scenario's query rows from one shared encoding. Requires a passing sign_check on the
     same context first (scenario_sign guard): for each driver named in drivers=[...], or for at least one
-    driver when drivers is None. Every scenario value must lie inside the context (feature_range guard):
-    beyond it the response is capped."""
+    driver when drivers is None. No scenario value may lie more than 1 SD beyond the context's range
+    (feature_range guard): the response fades there."""
     sha = frame_sha(ctx[feats + [target]])
     if drivers:
         for d in drivers:
@@ -368,9 +368,9 @@ def scenario(ctx: pd.DataFrame, scenarios: dict[str, pd.DataFrame], feats, targe
         G.enforce(G.scenario_sign(sha, _SIGN_CHECKS), allow)
     names = list(scenarios)
     stacked = pd.concat([scenarios[n] for n in names], ignore_index=True)
-    G.enforce(G.feature_range(ctx[feats], stacked[feats], feats, max_share=0.0), allow)
+    G.enforce(G.feature_range(ctx[feats], stacked[feats], feats), allow)
     xc, yc, xq = tables(ctx, stacked, feats, target, overrides, device=kw.get("device", "cpu"))
-    q = regress(xc, yc, xq, **kw)
+    q = regress(xc, yc, xq, allow=allow, **kw)         # the same range rule runs inside: one override covers both
     out, i = {}, 0
     for n in names:
         k = len(scenarios[n])

@@ -34,6 +34,7 @@ import numpy as np
 import pandas as pd
 
 import fitted as FT
+import guards as G
 
 HERE = Path(__file__).resolve().parent
 PAGE = HERE / "report_page.html"
@@ -50,6 +51,7 @@ BUDGETS = {
 TRANSFORMS = ["identity", "power (Yeo-Johnson)", "robust scale, clip at 3", "rank to Gaussian"]
 LEVELS = np.arange(1, 1000) / 1000.0            # Kumo Tabular's 999 regression quantiles
 PSI_ALPHA = 0.01                                 # family-wise false-alarm rate per batch for the PSI test
+TIME_FOLDS = "expanding"                         # how time= cuts the folds: "expanding" or "recent" (K1-49 decides)
 
 
 class Gap(Exception):
@@ -497,9 +499,17 @@ def _folds(S, k):
     n = len(S.y)
     if S.time is not None:
         order = np.argsort(S.time, kind="stable")
-        blocks = np.array_split(order, k + 1)
-        return [(np.sort(np.concatenate(blocks[:i + 1])), np.sort(blocks[i + 1])) for i in range(k)], \
-            f"time-ordered: {k} folds, each trains on all earlier rows and tests the next block"
+        if getattr(S, "time_folds", TIME_FOLDS) == "expanding":
+            blocks = np.array_split(order, k + 1)
+            return [(np.sort(np.concatenate(blocks[:i + 1])), np.sort(blocks[i + 1])) for i in range(k)], \
+                f"time-ordered: {k} folds, each trains on all earlier rows and tests the next block"
+        half = len(order) // 2                           # "recent": test blocks in the later half only, so every
+        folds, seen = [], order[:half]                   # fold trains on at least half of the history
+        for block in np.array_split(order[half:], k):
+            folds.append((np.sort(seen), np.sort(block)))
+            seen = np.concatenate([seen, block])
+        return folds, (f"time-ordered: {k} folds over the later half of the rows, each trains on all earlier rows "
+                       "and tests the next block")
     if S.groups is not None:
         from sklearn.model_selection import GroupKFold
         return [(tr, te) for tr, te in GroupKFold(n_splits=k).split(np.zeros(n), groups=S.groups)], \
@@ -527,6 +537,11 @@ def _cv(S) -> dict:
     S.base_oof = {}
     S.fold_of = np.full(n, -1)
     rows, imp = [], []
+    # the fold kept for effects, stability and importance: with time-ordered folds the latest ones, which train
+    # on the most history (the first trains on the oldest block alone); otherwise the first
+    timed = S.time is not None
+    S.keep = len(folds) - 1 if timed else 0
+    imp_set = set(range(max(0, len(folds) - o["imp_folds"]), len(folds))) if timed else set(range(o["imp_folds"]))
     for i, (tr, te) in enumerate(folds):
         t0 = time.perf_counter()
         ff = S.fit.refit(S.ctx.iloc[tr])
@@ -546,9 +561,9 @@ def _cv(S) -> dict:
         except Exception as error:  # noqa: BLE001
             rec["baseline_error"] = f"{type(error).__name__}: {str(error)[:200]}"
         rows.append(rec)
-        if i < o["imp_folds"]:
+        if i in imp_set:
             imp.append(_permute(S, ff, te, out))
-        if i == 0:
+        if i == S.keep:
             S.fold0 = (ff, te)
         else:
             ff.release()
@@ -638,7 +653,7 @@ def _placebo_effects(S, ff, rows, out):
         if ff is S.fit:
             idx = np.arange(len(S.y))
         elif S.fold0 is not None and ff is S.fold0[0]:
-            idx = np.asarray(S.folds[0][0]) if getattr(S, "folds", None) else None
+            idx = np.asarray(S.folds[getattr(S, "keep", 0)][0]) if getattr(S, "folds", None) else None
         if idx is not None and len(idx) == len(ctx):
             tt = None if S.time is None else S.time[idx]
             gg = None if S.groups is None else S.groups[idx]
@@ -709,8 +724,8 @@ def _imp_summary(S, imp) -> dict | None:
 
 # ------------------------------------------------------------------------------------------ effects
 def _effect_rows(S):
-    """(fit, rows, label): query rows with the full fit when given, else fold-1 held-out rows with the
-    fold-1 fit (rows the model was not shown)."""
+    """(fit, rows, label): query rows with the full fit when given, else the kept fold's held-out rows with
+    that fold's fit (rows the model was not shown; the latest fold when the folds are time-ordered)."""
     o = S.o
     if S.query is not None and len(S.query):
         q = S.query[S.feats].reset_index(drop=True)
@@ -720,7 +735,7 @@ def _effect_rows(S):
         raise Gap("no fold fit (cross-validation did not run)")
     ff, te = S.fold0
     take = te if len(te) <= o["ice"] else np.sort(S.rng.choice(te, o["ice"], replace=False))
-    return ff, S.X.iloc[take].reset_index(drop=True), f"{len(take)} held-out rows of fold 1, that fold's fit"
+    return ff, S.X.iloc[take].reset_index(drop=True), f"{len(take)} held-out rows of fold {getattr(S, 'keep', 0) + 1}, that fold's fit"
 
 
 def _grid(S, c):
@@ -1196,7 +1211,7 @@ def _stability(S) -> dict:
     if S.fold0 is None:
         raise Gap("cross-validation did not run")
     ff, te = S.fold0
-    tr = S.folds[0][0]
+    tr = S.folds[getattr(S, "keep", 0)][0]
     take = te if len(te) <= 2000 else np.sort(S.rng.choice(te, 2000, replace=False))
     base_out = S.oof[take]
     rec = {"rows": len(take), "metric": S.primary, "higher_better": S.higher, "seeds": [], "estimators": None,
@@ -1307,6 +1322,19 @@ def _next_tab(S, P) -> list:
     acc, imp, cur, st = P.get("accuracy"), P.get("importance"), P.get("curve"), P.get("stability")
     proc, sh, cal = P.get("processing") or {}, P.get("shift"), P.get("calibration")
     card = P.get("identity") or {}
+    ordered = (P.get("meta") or {}).get("row_order")
+    if ordered:
+        out.append({"level": "check", "text": f"{ordered[0].upper() + ordered[1:]} and these folds are shuffled, so each held-out row is "
+                    "scored from its neighbours in time. On a real quarterly table such a report claimed a win over its best "
+                    "baseline at all 16 origins and read half the error of time-ordered folds, which read about twice the error "
+                    "of the next 12 quarters. Pass time= to see both; for a forecast of one series use tools/series.py: "
+                    "backtest(), which scores recent rolling origins by horizon against simple forecasts.",
+                    "claim": "rep-real-shuffled-claims-win"})
+    elif S.time is not None:
+        out.append({"level": "note", "text": "These folds are time-ordered: each trains on less history than the fitted model. On a "
+                    "real quarterly table they read about twice the error of the next 12 quarters and claimed a win over the best "
+                    "baseline at 2 of 16 origins (shuffled folds: 16 of 16). For a forecast of one series use tools/series.py: "
+                    "backtest().", "claim": "rep-real-time-folds-not-optimistic"})
     if acc and acc.get("best_baseline"):
         best = next(p for p in acc["paired"] if p["baseline"] == acc["best_baseline"])
         lo, hi = best.get("lo"), best.get("hi")
@@ -1868,6 +1896,13 @@ def _next_fc(fit, P) -> list:
             if p["se"] and p["diff"] > 2 * p["se"]:
                 out.append({"level": "act", "text": f"{p['baseline']} beat the model over {p['origins']} origins (MASE gap "
                             f"{_g(p['diff'])}, SE {_g(p['se'])}): use it for this series, or find what the model misses.", "claim": None})
+        unbeaten = [p for p in bt["paired"] if p["se"] is None or -2 * p["se"] <= p["diff"] <= 2 * p["se"]]
+        if unbeaten:
+            names = ", ".join(f"{p['baseline']} ({'+' if p['diff'] >= 0 else ''}{_g(p['diff'])}"
+                              + (f", SE {_g(p['se'])}" if p["se"] else "") + ")" for p in unbeaten)
+            out.append({"level": "check", "text": f"Over {unbeaten[0]['origins']} origins the model is not shown to beat {names}: "
+                        "a MASE gap inside 2 standard errors is no win. Ship the simple forecast, or run tools/series.py: "
+                        "backtest() for more origins, the error by horizon and its verdict.", "claim": None})
     cov = (bt or {}).get("coverage", {}).get("80")
     if cov:
         lo, hi = cov["ci"]
@@ -2068,6 +2103,8 @@ def _headline(P, fam) -> dict:
                 if best["lo"] is not None:
                     s += f" (difference {_g(best['diff'])}, 95% interval {_g(best['lo'])} to {_g(best['hi'])})"
             words.append(s + ".")
+            if (P.get("meta") or {}).get("row_order"):
+                words.append("The rows look time-ordered and these folds are shuffled: read the first next step before quoting this.")
             kp.append({"label": met.replace("_", " ").upper() if met != "log_loss" else "log loss", "value": _g(k.get(met)), "note": "out of fold"})
             if best:
                 kp.append({"label": best["baseline"], "value": _g(acc["overall"][best["baseline"]].get(met)), "note": "same folds"})
@@ -2124,8 +2161,11 @@ def _attempt(P, key, fn, *a, **k):
 
 def collect(fit=None, *, query: pd.DataFrame | None = None, truth=None, batches=None, budget: str = "normal",
             folds: int | None = None, time=None, groups=None, positive=None, season: int | None = None,
-            seed: int = 0, title: str | None = None) -> dict:
-    """The report's data: one dict of JSON-ready sections (see render())."""
+            seed: int = 0, title: str | None = None, time_folds: str | None = None) -> dict:
+    """The report's data: one dict of JSON-ready sections (see render()). time: a column of the context or an
+    array aligned with its rows makes the folds time-ordered; time=False says the row order means nothing.
+    With neither, a context whose rows look time-ordered (the row_order guard) is reported with shuffled folds
+    and the page says so, first in its next steps: those folds score each row from its neighbours in time."""
     import time as _time
     fit = fit if fit is not None else FT.LAST
     if fit is None:
@@ -2149,7 +2189,20 @@ def collect(fit=None, *, query: pd.DataFrame | None = None, truth=None, batches=
         if fam == "tabular":
             if query is None and fit.query is not None:
                 query = fit.query
+            order = None
+            if time is False:
+                time = None
+                fit.guards.append({"guard": "row_order", "ok": True, "claim": "rep-real-order-guard-fires",
+                                   "message": "time=False: the caller says the row order means nothing"})
+            elif time is None and groups is None and fit.context is not None:
+                order = G.row_order(fit.context)
+                if not order["ok"]:                         # recorded and said on the page, not refused (K1-49)
+                    fit.guards.append({**order, "enforced": False})
+                    P["meta"]["row_order"] = order["message"].split(" and no time order")[0]
+            if time_folds not in (None, "expanding", "recent"):
+                raise ValueError(f"time_folds must be 'expanding' or 'recent', got {time_folds!r}")
             S = _Tab(fit, opts, query, truth, time, groups, positive, seed)
+            S.time_folds = time_folds or TIME_FOLDS
             P["meta"]["positive"] = S.positive
             _attempt(P, "accuracy", _cv, S)
             if S.importance:

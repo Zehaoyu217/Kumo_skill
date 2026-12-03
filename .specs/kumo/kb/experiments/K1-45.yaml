@@ -1,0 +1,48 @@
+id: K1-45
+phase: 1
+needs:
+- weights
+- gs_data
+question: "Do the route's claims for one short series with given drivers hold on a real one? Goldman Sachs' quarterly FICC + Equities net revenues (111 fiscal quarters from Forms 10-Q and 10-K, 1999Q1 to 2026Q3) with 15 market drivers measured over each quarter, whose actual future values are given for the 12 quarters after each origin: does Kumo Tabular with the change since the origin as target beat the same model on the level, a seasonal-naive forecast and the mean of the last 8 quarters, and does Chronos-2 with the drivers' paths beat Chronos-2 alone and that mean, on MASE over 12 quarters?"
+origin: "added 2026-12-02 (round 8: a review on real data). The arms were first run informally the same day in bench/gs/reference.py while the skill was under review (change target 1.19, level 0.98, Chronos-2 with paths 0.92, seasonal naive 1.01, mean of 8 quarters 0.99 over the same 16 origins), so this spec registers a result already seen: its claims are the built skill's own statements, written here in the direction the skill asserts them. One series, origins four quarters apart with 12-quarter windows that overlap, so the paired test over origins overstates the evidence; a verdict here limits the reach of K1-43's claims, it does not replace them."
+revision: 1
+generator:
+  name: gs_quarterly
+  file: "$KUMO_CACHE/gsbench/gs_quarterly.csv (bench/gs: fetch_filings, extract_snippets, two reader passes, assemble, fetch_macro, build_dataset)"
+  horizon: 12
+  season: 4
+  drivers: [spx_ret, spx_rvol, nasdaq_ret, vix_avg, vix_max, vix_end, ust10y_avg, ust10y_chg, ust2y_avg, slope_avg, fedfunds_avg, baa_spread_avg, baa_spread_chg, usd_ret, wti_ret]
+  note: "an origin o forecasts the 12 quarters after quarter o from the rows up to o; the drivers of those 12 quarters are their actual values (the scenario is given)"
+factors:
+  origin: ["2008Q4", "2009Q4", "2010Q4", "2011Q4", "2012Q4", "2013Q4", "2014Q4", "2015Q4", "2016Q4", "2017Q4", "2018Q4", "2019Q4", "2020Q4", "2021Q4", "2022Q4", "2023Q3"]
+arms:
+  kumo_change: {model: KumoTabular, task: regression, size: large, num_estimators: 1, target: change, how: "one fit per horizon h; target y[t] - y[t-h]; columns quarter of the year, each driver at t and at t-h, y[t-h] - y[t-h-1], and the change over the same span the nearest whole years at least h back; every column known at t-h; the feature_range guard overridden with its reason"}
+  kumo_level: {model: KumoTabular, task: regression, size: large, num_estimators: 1, target: level, how: "one fit; target y[t]; columns quarter of the year and each driver at t; the 12 scenario rows are the query; the feature_range guard overridden with its reason"}
+  chronos2_cov: {model: Chronos2, how: "tools/forecast.py chronos2 with the 15 drivers' history and their future paths; median"}
+  chronos2_none: {model: Chronos2, how: "tools/forecast.py chronos2 on the series alone; median"}
+  ridge_level: {model: Ridge, target: level, how: "kumo_level's columns, quarter one-hot, standardised, alpha 10"}
+  seasonal_naive: {model: SeasonalNaive, period: 4}
+  mean_8q: {model: MeanOfLast, quarters: 8}
+  ets: {model: ETS, trend: none, seasonal: add, period: 4}
+metrics_note: "mase = mean absolute error over the 12 quarters divided by the mean absolute four-quarter change of the history up to the origin; mase_1_4, mase_5_8, mase_9_12 = the same over those quarters ahead; mape = mean absolute percentage error over the 12 quarters; cover80 = share of actuals inside q100 to q900 (Kumo Tabular; the change target plus the last level)"
+checks:
+- claim: gs-tab-change-beats-level
+  rule: {type: beats, a: kumo_change, b: kumo_level, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: gs-tab-change-beats-snaive
+  rule: {type: beats, a: kumo_change, b: seasonal_naive, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: gs-chronos-cov-beats-none
+  rule: {type: beats, a: chronos2_cov, b: chronos2_none, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: gs-chronos-cov-beats-mean
+  rule: {type: beats, a: chronos2_cov, b: mean_8q, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: gs-level-beats-mean
+  rule: {type: beats, a: kumo_level, b: mean_8q, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted

@@ -1,0 +1,48 @@
+id: K1-51
+phase: 1
+needs:
+- weights
+- gs_data
+question: "Does the averaging rule hold its floor when the backtest has few origins? On Goldman Sachs' quarterly FICC + Equities net revenues with 15 market drivers given for the next 12 quarters, at K1-46's 22 forecast origins, the rule is applied three times: from a history cut to its last 52 quarters (5 backtest origins, what the Sonnet benchmark sessions used), from the full history with the default origins (8, K1-46's setup), and from the full history with origins 2 quarters apart (up to 16, what the Opus sessions used)."
+origin: "added 2026-12-02 (round 8), written before it ran, after bench/gs/origins.py had tabulated the 31 benchmark sessions that shipped an average: with under 6 backtest origins the average was 0.13 MASE worse than its simple partner (worse by more than 0.1 in 5 of 7 sessions), with 6 to 8 origins 0.06 better (1 of 10), with more than 8 origins 0.12 better (0 of 14). That table is confounded: every session with under 6 origins was a Sonnet session that had also cut and rescaled the history. This experiment varies the history and the origins alone, with the harness's fixed drivers. Expected from the sessions: ship-blend-short-floor refuted. Decision written here before the run: if ship-blend-short-floor is refuted, tools/series.py ships the simple forecast instead of the average when the backtest has fewer than 6 origins (the count under which its summary already said a model has little room to show a win); if ship-gate-short-floor is refuted as well, a model alone needs 6 origins too. If ship-blend-short-floor is verified, mixed or untested, the rule stays as it is and the sessions' table is reported as an open observation."
+revision: 1
+generator:
+  name: gs_quarterly
+  file: "$KUMO_CACHE/gsbench/gs_quarterly.csv"
+  horizon: 12
+  season: 4
+  short_history: 52
+  dense_step: 2
+  dense_max_origins: 16
+  drivers: [spx_ret, spx_rvol, nasdaq_ret, vix_avg, vix_max, vix_end, ust10y_avg, ust10y_chg, ust2y_avg, slope_avg, fedfunds_avg, baa_spread_avg, baa_spread_chg, usd_ret, wti_ret]
+  backtest: "tools/series.py backtest(y, X, horizon=12, season=4) with its default models. short: the last 52 quarters before the forecast origin, default origins (5). full: every quarter from 1999Q1, default origins (8). dense: every quarter from 1999Q1, step=2, max_origins=16. The rule is K1-46's, computed here from the backtest's per-origin scores, so a later change to the tool's verdict does not change this experiment."
+factors:
+  origin: ["2012Q4", "2013Q2", "2013Q4", "2014Q2", "2014Q4", "2015Q2", "2015Q4", "2016Q2", "2016Q4", "2017Q2", "2017Q4", "2018Q2", "2018Q4", "2019Q2", "2019Q4", "2020Q2", "2020Q4", "2021Q2", "2021Q4", "2022Q2", "2022Q4", "2023Q2"]
+arms:
+  short_blend: {history: "last 52 quarters", rule: "K1-46's gate_blend"}
+  short_gate: {history: "last 52 quarters", rule: "K1-46's gate"}
+  short_baseline: {history: "last 52 quarters", rule: "ship the simple forecast with the lowest mean backtest MASE"}
+  full_blend: {history: "from 1999Q1", rule: "K1-46's gate_blend"}
+  full_gate: {history: "from 1999Q1", rule: "K1-46's gate"}
+  full_baseline: {history: "from 1999Q1", rule: "ship the simple forecast with the lowest mean backtest MASE"}
+  dense_blend: {history: "from 1999Q1, origins 2 quarters apart", rule: "K1-46's gate_blend"}
+  dense_gate: {history: "from 1999Q1, origins 2 quarters apart", rule: "K1-46's gate"}
+  dense_baseline: {history: "from 1999Q1, origins 2 quarters apart", rule: "ship the simple forecast with the lowest mean backtest MASE"}
+metrics_note: "mase = mean absolute error of the shipped forecast over the 12 quarters after the origin, divided by the mean absolute four-quarter change of the full history up to the origin (the same scale for every arm); excess_over_default = that minus the same history's baseline arm in the same cell; shipped_model = 1 when a Kumo model ships alone; averaged = 1 when the average ships; backtest_origins = the origins the backtest had"
+checks:
+- claim: ship-blend-short-floor
+  rule: {type: threshold, arm: short_blend, metric: excess_over_default, op: le, value: 0.05, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-gate-short-floor
+  rule: {type: threshold, arm: short_gate, metric: excess_over_default, op: le, value: 0.05, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-blend-full-beats-short
+  rule: {type: beats, a: full_blend, b: short_blend, metric: excess_over_default, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-blend-dense-floor
+  rule: {type: threshold, arm: dense_blend, metric: excess_over_default, op: le, value: 0.05, agg: mean}
+  on_pass: verified
+  on_fail: refuted

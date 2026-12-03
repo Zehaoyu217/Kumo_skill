@@ -8,8 +8,9 @@ The steps follow reference/explore.md, section Classification:
      the planted current_risk_rating is computed from every month, future ones included.
   4. Base rate first; keep the natural class balance (never duplicate positives) and drop duplicate
      rows of any kind (a random 20 percent of duplicates cut AUROC in 9 of 10 seeds). Check the query
-     against the context's range: tenure grows with time, so a third of the query vendors sit past the
-     longest tenure in the context; clip it there (the feature_range guard refuses the query otherwise).
+     against the context's range: tenure grows with time, so some query vendors sit past the longest
+     tenure in the context. Within 1 SD of the range the response is nearly intact and the feature_range
+     guard only names the column; rows further out it refuses, and those are clipped to the range.
   5. Baseline on the same rows: gradient boosting, plus a one-feature heuristic.
   6. Kumo Tabular, seeded, probabilities read by label.
   7. Report AUROC, PR-AUC and top-decile lift with the base rate; compare mean prediction and base rate.
@@ -91,8 +92,8 @@ print(f"duplicate context rows dropped: {dups}")
 y = qry.label.to_numpy()
 print(f"base rate: context {ctx.label.mean():.3f}, query {y.mean():.3f}")
 past = G.feature_range(ctx[FEATS], qry[FEATS], FEATS)              # past the context the response fades
+print("range check:", past["message"].split(". The")[0])
 if not past["ok"]:
-    print("range check:", past["message"].split(". The")[0])
     for c in [c for c in FEATS if pd.api.types.is_numeric_dtype(ctx[c])]:
         qry[c] = qry[c].clip(ctx[c].min(), ctx[c].max())
     print("  clipped to the context range before every model, baselines included: no context row lies past it")

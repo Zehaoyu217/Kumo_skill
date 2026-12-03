@@ -1,0 +1,46 @@
+id: K1-46
+phase: 1
+needs:
+- weights
+- gs_data
+question: "Which rule for shipping a series forecast holds a floor on a real series? On Goldman Sachs' quarterly FICC + Equities net revenues with 15 market drivers given for the next 12 quarters, at 22 forecast origins: every rule sees only tools/series.py's rolling-origin backtest inside the history up to its origin, ships one forecast, and is scored on the 12 quarters after it."
+origin: "added 2026-12-02 (round 8), written before it ran. The skill had no rule for when a Kumo forecast replaces a simple one on a series (a cold review and four benchmark sessions found none); examples/timeseries.py keeps a fixed default unless a paired 2-standard-error win, and this tests that rule and three alternatives where the model's edge is small or absent (K1-45). Decision written here before the run: tools/series.py ships by `gate_blend` only if ship-blend-floor and ship-blend-beats-gate both pass; otherwise by `gate`."
+revision: 1
+generator:
+  name: gs_quarterly
+  file: "$KUMO_CACHE/gsbench/gs_quarterly.csv"
+  horizon: 12
+  season: 4
+  drivers: [spx_ret, spx_rvol, nasdaq_ret, vix_avg, vix_max, vix_end, ust10y_avg, ust10y_chg, ust2y_avg, slope_avg, fedfunds_avg, baa_spread_avg, baa_spread_chg, usd_ret, wti_ret]
+  backtest: "tools/series.py backtest(y, X, horizon=12, season=4) with its default models (chronos2_cov, tabular_level, tabular_change): origins every 4 quarters back from 12 quarters before the forecast origin, at most 8, each with at least 24 rows of history; simple forecasts naive, seasonal naive, mean of the last 4 and of the last 8 quarters, and each quarter's mean over the last 3 years"
+factors:
+  origin: ["2012Q4", "2013Q2", "2013Q4", "2014Q2", "2014Q4", "2015Q2", "2015Q4", "2016Q2", "2016Q4", "2017Q2", "2017Q4", "2018Q2", "2018Q4", "2019Q2", "2019Q4", "2020Q2", "2020Q4", "2021Q2", "2021Q4", "2022Q2", "2022Q4", "2023Q2"]
+arms:
+  gate: {rule: "default = the simple forecast with the lowest mean backtest MASE; ship the Kumo model with the lowest mean backtest MASE only if its mean paired gain over the default exceeds 2 standard errors of the per-origin differences; otherwise ship the default"}
+  gate_blend: {rule: "as gate; when the model is not shipped and is not worse than the default by more than 2 standard errors, ship the equal-weight average of the two"}
+  lowest_mean: {rule: "ship whichever forecast, model or simple, has the lowest mean backtest MASE"}
+  always_model: {rule: "ship the Kumo model with the lowest mean backtest MASE"}
+  always_baseline: {rule: "ship the default"}
+  always_recipe: {rule: "no backtest: ship Kumo Tabular with the change since the origin as target (K1-45's kumo_change), the layout the route named"}
+metrics_note: "mase = mean absolute error of the shipped forecast over the 12 quarters after the origin, divided by the mean absolute four-quarter change of the history up to the origin; excess_over_default = that minus always_baseline's in the same cell; shipped_model = 1 when the shipped forecast is a Kumo model alone"
+checks:
+- claim: ship-gate-floor
+  rule: {type: threshold, arm: gate, metric: excess_over_default, op: le, value: 0.05, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-blend-floor
+  rule: {type: threshold, arm: gate_blend, metric: excess_over_default, op: le, value: 0.05, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-blend-beats-gate
+  rule: {type: beats, a: gate_blend, b: gate, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-lowest-mean-loses
+  rule: {type: beats, a: gate, b: lowest_mean, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-recipe-ungated-loses
+  rule: {type: beats, a: gate, b: always_recipe, metric: mase, direction: min}
+  on_pass: verified
+  on_fail: refuted

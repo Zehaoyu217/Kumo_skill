@@ -1,0 +1,34 @@
+id: K1-48
+phase: 1
+needs:
+- weights
+question: "What does the post-fit report say about a table whose rows are in time order when time= is not passed? A quarterly series with one real driver, one slow column with no effect and persistent noise: Kumo Tabular on the level with the columns of each quarter; the report's out-of-fold error with its default shuffled folds and with time-ordered folds, against the error on the next 12 quarters, and the column each report names as the strongest driver."
+origin: "added 2026-12-02 (round 8), written before it ran. On the Goldman Sachs series the report with default folds read an MAE of 641 and a decisive win over its baselines, and 1,494 with no clear win when time= gave the row order; with shuffled folds the strongest driver was the federal funds rate, a slow column that marks the period (probe in bench/gs/report_probe.py, and a cold review reproduced the gap on its own synthetic rows). This measures it on seeded data with a known answer."
+revision: 1
+generator:
+  name: make_persistent_series
+  n: 120
+  horizon: 12
+  note: "y[t] = 50 + 3 x1[t] + s[quarter] + u[t]; x1 AR(1) phi 0.6 sd 1 (the real driver); x2 AR(1) phi 0.97 sd 1 (slow, no effect on y); u AR(1) phi 0.8 innovation sd 2 (what the columns cannot explain, persistent); s = (1.5, -0.5, 0, -1). Context = the first 108 quarters, columns q (categorical), x1, x2; the next 12 quarters with their actual columns are the future"
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  report: {model: KumoTabular, task: regression, size: large, num_estimators: 1, how: "tools/tabular.py fit on the 108 rows; tools/report.py collect(fit, budget=quick) once with the default folds and once with time= the row order; future error = MAE of fit.predict on the next 12 rows"}
+metrics_note: "random_over_future = the report's out-of-fold Kumo MAE with shuffled folds divided by the MAE on the next 12 quarters; time_over_future = the same with time-ordered folds; null_top_random = 1 when the report with shuffled folds ranks x2 (no effect) as the strongest driver; true_top_time = 1 when the report with time-ordered folds ranks x1 first"
+checks:
+- claim: rep-random-folds-optimistic
+  rule: {type: threshold, arm: report, metric: random_over_future, op: le, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-time-folds-not-optimistic
+  rule: {type: threshold, arm: report, metric: time_over_future, op: ge, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-random-folds-false-driver
+  rule: {type: threshold, arm: report, metric: null_top_random, op: ge, value: 0.5, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: rep-time-folds-true-driver
+  rule: {type: threshold, arm: report, metric: true_top_time, op: ge, value: 0.7, agg: mean}
+  on_pass: verified
+  on_fail: refuted

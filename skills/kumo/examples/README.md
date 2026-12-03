@@ -9,6 +9,7 @@ Each script runs on seeded synthetic data with the wrappers in `../tools`, print
 | `classification.py` | Classification from linked tables: which vendors have an incident in the next 3 months? | `python classification.py` |
 | `regression.py` | Regression on a cross-section: claim severity, with intervals and exceedance probabilities. | `python regression.py` |
 | `timeseries.py` | Time series: one weekly series, 13 weeks ahead, with a leading covariate and a scenario. | `python timeseries.py` |
+| `series_scenario.py` | One short series with given drivers: a quarterly series, 12 quarters ahead under a driver scenario. | `python series_scenario.py` |
 | `tuning.py` | Tuning: Kumo Tabular settings on a panel, chosen without touching the query rows. | `python tuning.py` |
 
 Needs the packages under Install in `../reference/ops.md`; `timeseries.py` also uses statsmodels.

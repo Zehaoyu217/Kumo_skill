@@ -7,10 +7,11 @@ data step by step, how to tune the few settings that matter, and what the models
 known traps: leaks, positional probability reads, scores without a baseline, queries past the context's range, and Apple-GPU dtype
 failures. After every fit, `tools/report.py` writes an offline report an expert uses to understand, refine and monitor the model.
 
-Every line of the skill ends with the claim it rests on. A claim is verified, refuted or narrowed by experiments on seeded synthetic data,
-and the build drops any line whose claim lost its status. Today that is **72 verified, 9 refuted, 13 mixed and 14 untested** claims. Nine of
-the untested ones need a NIM server; the other five passed or failed their own rule but did not survive multiplicity control
-(Benjamini-Hochberg at q = 0.05 over all 81 statistical checks), so the skill quotes their numbers as not settled.
+Every line of the skill ends with the claim it rests on. A claim is verified, refuted or narrowed by experiments on seeded synthetic data
+and, since round 8, on one real public series, and the build drops any line whose claim lost its status. Today that is **99 verified,
+13 refuted, 29 mixed and 20 untested** claims. Nine of the untested ones need a NIM server; the other eleven passed or failed their own
+rule but did not survive multiplicity control (Benjamini-Hochberg at q = 0.05 over all 135 statistical checks), so the skill quotes their
+numbers as not settled.
 
 **Open the manual:** [`skills/kumo/manual.html`](skills/kumo/manual.html). Download it and open it in a browser. It holds the whole skill
 laid out for people: the route, the steps by data type, the tuning protocol, five runnable examples with their recorded output, the
@@ -183,6 +184,53 @@ per-group baseline that scored NaN on early folds, gradients overstated far past
 and a time-shift placebo that gave every entity the first one's series. The details are in
 [`.specs/kumo/GRILL-r5.md`](.specs/kumo/GRILL-r5.md), section Round 6.
 
+### Round 8: a real series
+
+Rounds 1 to 7 measured everything on seeded synthetic data. Round 8 built one real series and reviewed the skill on it:
+Goldman Sachs' quarterly net revenues in FICC and Equities, 111 fiscal quarters (1999Q1 to 2026Q3) read from the company's
+Forms 10-Q and 10-K, with 22 market drivers measured over each fiscal quarter. Two Haiku readers transcribed every filing
+independently and agreed on all 734 values; the builder scripts are in
+[`.specs/kumo/harness/bench/gs`](.specs/kumo/harness/bench/gs/README.md) and no data is committed. Each claim below had its
+pass rule written before its experiment ran, except K1-45, K1-50 and part of K1-52, which register results first seen
+informally (their specs say so).
+
+| Question | Experiment | Result |
+| --- | --- | --- |
+| Do the route's claims for a short series with given drivers hold on a real one? | K1-45: 16 origins, 12 quarters ahead, the actual drivers given | No. Kumo Tabular on the change since the origin (the layout the skill named) scored MASE 1.19; on the level 0.98; Chronos-2 with the driver paths 0.92; seasonal naive 1.01; the mean of 8 quarters 0.99. All five claims came out mixed: no Kumo model beat a trailing mean beyond 2 standard errors |
+| When may a Kumo forecast replace a simple one? | K1-46: four ship rules at 22 origins of the real series | The strict rule (a 2-standard-error win) never shipped a model: 0.82, exactly the best simple forecast. Averaging the two when neither wins scored 0.73 (worst origin 0.19 above the simple forecast). The old layout shipped with no check scored 0.84 and was more than 0.1 worse at 10 of 22 origins (worst 1.06) |
+| Does that rule block a real win? | K1-47: K1-43's synthetic series, where the model wins widely | No: it shipped the model on 10 of 10 seeds (0.34 against 1.10 for the best simple forecast) |
+| Are the report's shuffled folds optimistic on rows in time order? | K1-48 (synthetic, 10 seeds), K1-49 (the real table, 16 origins) | Not on average: they read 1.06 and 0.99 times the error of the next 12 periods, and time-ordered folds 1.29 and 1.98 times. But with shuffled folds the report claimed a win over its best baseline at 16 of 16 origins and named a slow column as the top driver at 10 of 16. The reviewer's first reading, from one origin, was wrong |
+| Does the averaging rule's worst case hold when an agent chooses the history and the drivers? | K1-50: 24 benchmark sessions on the fixed builds | No. The average shipped in 19 of them: 0.05 better than its simple partner on average, more than 0.1 worse in 3, and 0.44 worse at the worst (K1-46 had 0.19) |
+| Does the average lose when the backtest has few origins? | K1-51: the rule from three setups at K1-46's 22 origins | Not on average: 0.04 better than its simple forecast from the last 52 quarters (5 backtest origins), 0.09 from the full history (6 to 8), 0.10 with origins 2 quarters apart (11 to 16). It missed more often from the short history: more than 0.1 worse at 5 of 22 origins, against 2 and 2. The rule stayed as it was, as written before the run |
+| Is the rule's standard error right when the backtest origins are closer than a season? | K1-52: the tool's backtest at every quarter of the series (76 origins), three models against five simple forecasts | No: 0.88 of its long-run value with origins a season apart, 0.67 at half a season, 0.52 at a quarter. Counting a close origin for the share of a season it adds gives 0.93 and 1.02. For Kumo Tabular on the level it stays short at every spacing (0.76 a season apart): open |
+
+What changed in the skill:
+
+- **`tools/series.py`**: `backtest(y, X, horizon=, season=)` forecasts from rolling origins inside the history with three Kumo
+  models and five simple forecasts, scores MASE, MAPE and wMAPE by horizon block, says which forecast to ship and states the
+  bar it shipped by, gives a band from the shipped forecast's own backtest errors, and tests each driver's path against a
+  time-shift placebo. `reference/series.md` and `examples/series_scenario.py` go with it. Its summary also scores the average
+  itself when the average ships, scores the rule with each origin left out of its own pick, and says how often the band held
+  on origins it was not made from: three gaps the benchmark's graders found in its first version. A model or a blend of the
+  agent's own goes in `extra=` and is held to the same bar. When the backtest origins are closer than a season,
+  the bar's standard error counts each for the share of a season it adds (K1-52): a benchmark session had dropped the
+  better model on a bar that read too narrow.
+- **The range guard** counts distance past the context's range in standard deviations (any row more than 1 SD past in a
+  small query, over 1 percent of a large one). The old rule, a share of rows outside at all, stopped 44 to 99 percent of
+  one-row forecasts on the real series, most of them under 1 SD past, where the skill's own K1-23 keeps 97 percent of an effect.
+- **The report** says when its rows look time-ordered and what was measured about its folds there, reads effects from the
+  latest time-ordered fold instead of the oldest, and names every simple forecast a model is not shown to beat.
+- **The Chronos-2 wrapper** refuses a future path without its history, mismatched columns, a horizon that disagrees with the
+  path, and missing values, where it used to drop or accept them silently.
+- **The search instruction** no longer cuts lines at 300 characters (80 lines were cut, 47 of them before their claim tag),
+  and `lint.py` holds every line under 640.
+
+A cold reviewer read the new code and found nine defects (a forecast with a missing step scored as complete, driver
+names that collided with the layouts' own columns, a driver "test" when the path could not move), and the first benchmark
+sessions on it hit three more (one negative quarter hid every MAPE, an integer driver column crashed the driver shock,
+`period=` for the history alone was refused). All are fixed with tests. The review, finding by finding, with what the fixes
+themselves got wrong, is in [`.specs/kumo/GRILL-r8.md`](.specs/kumo/GRILL-r8.md).
+
 ## Does the skill save tokens? The cost-and-effect benchmark
 
 Each agent session ran headless (`claude -p`) in an empty workspace. A skill arm had the skill installed as a
@@ -270,6 +318,80 @@ v5 ran the new items only. One repetition each.
   To rerun: `KUMO_BENCH_ROOT=<scratch> python .specs/kumo/harness/bench/bench.py setup`, then `run`, `score`,
   `grade` and `report`.
 
+### Round 8: with and without the skill on a real forecasting job
+
+Opus 5.5 and Sonnet 5.5 each forecast the Goldman Sachs series 12 quarters ahead from four origins (2012Q4, 2015Q4, 2019Q4,
+2023Q3) in headless sessions, the 12 quarters hidden, their actual market drivers given: with no skill, with the build under
+review (v7), with the first fixed build (v8), and then with each later build (v9 to v16) as the sessions on the one before
+showed what to fix. 136 sessions in all. MASE is the mean absolute error over the history's mean absolute
+four-quarter change. Two graders (Opus, Sonnet) scored each session's process (of 18) and diagnosis (of 12) from its
+deliverables and every command it ran, under anonymous ids; they gave the same score to 88% of the items.
+
+Three things changed while the benchmark ran, and each changes how to read it. Sonnet began to work differently part-way
+through the first day (on the same build, four times the output), so its sessions are two groups with a baseline each, never
+pooled. The first grading saw only the scripts a session kept, a fraction of what it ran, so every session was graded again
+from its commands; the process gain the first grading gave Opus with the skill went away. And on the second day Opus was a
+looser analyst on every build and most of all without the skill, so the no-skill arm and one older build were run again that
+day as controls (the `day2` rows; no pooled number includes them).
+
+| Arm | Sessions | MASE, next 12 quarters | Tool calls | Python runs | Agent tokens | Cost | Kumo Forecast on a padded history | Overrode the range guard | Process | Diagnosis |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sonnet, no skill | 8 | 1.09 | 17 | 14.4 | 716K | $0.37 | 5 of 8 | | 15.7 | 5.9 |
+| Sonnet + v7 | 8 | 1.08 | 12 | 8.0 | 556K | $0.33 | 0 | 6 of 8 | 14.6 | 7.1 |
+| Sonnet + v8 | 8 | 1.14 | 9 | 5.1 | 352K | $0.22 | 0 | 0 | 15.2 | 6.6 |
+| Sonnet + v11 | 4 | 1.17 | 7 | 3.5 | 255K | $0.20 | 0 | 0 | 16.4 | 7.6 |
+| Opus, no skill | 8 | 0.96 | 15 | 13.4 | 883K | $1.14 | 7 of 8 | | 16.6 | 9.6 |
+| Opus + v7 | 8 | 1.00 | 13 | 6.4 | 695K | $1.07 | 0 | 3 of 8 | 16.6 | 10.1 |
+| Opus + v8 | 8 | 0.92 | 11 | 6.1 | 564K | $0.85 | 0 | 0 | 16.7 | 11.0 |
+| **Opus + v16** | 4 | 0.94 | **7** | **4.0** | **312K** | **$0.49** | 0 | 0 | 17.4 | 9.5 |
+| Opus on the second day, no skill | 4 | 1.17 | 23 | 18.2 | 1257K | $1.09 | 1 of 4 | | 14.8 | 7.6 |
+| Sonnet after its change, no skill | 4 | 0.96 | 18 | 15.2 | 1279K | $0.73 | 4 of 4 | | 16.0 | 10.8 |
+| **Sonnet after its change + v16** | 4 | 0.86 | **13** | **6.8** | **835K** | **$0.59** | 0 | 0 of 4 | 17.0 | 10.8 |
+| Simple forecasts | | 1.05 to 1.10 | | | | | | | | |
+
+A difference below is given with its standard error over the four origins (SE).
+
+- **A better model: no.** Pooled over the fixed builds, Opus scored 0.97 with the skill and 0.96
+  without (40 sessions; +0.01, SE 0.02); Sonnet 1.13
+  against 1.09 before its change (+0.04, SE 0.14) and
+  1.01 against 0.96 after it (+0.05, SE
+  0.09). The same arm run twice on the same task differs by 0.09 to 0.26. The model matters
+  more than the skill: without any skill Sonnet was +0.13 behind Opus (SE 0.06).
+  On this series no Kumo model beats a trailing mean beyond noise (K1-45), so there was little for a skill to add.
+- **Fewer steps, less context: yes.** Against no skill, v16 cut Opus's tokens by 65%
+  and its cost by 57%; after Sonnet's change it cut Sonnet's by
+  35% and 19%,
+  and before it v11 cut them by 64% and 46%.
+  v7 had cut tokens by about a fifth.
+- **Process: what a tool computes gets done, what is prose gets skipped.** No session with any build ran Kumo Forecast on a
+  history padded to its 512-row minimum (0 of
+  108); 16 of
+  20 sessions without the skill did. On v7, 9 of 16
+  sessions overrode the range guard, 4 wrote the report and
+  1 ran a sign check. On the fixed builds every session backtests through
+  the tool and 88 of 92 ran a driver placebo.
+  The graders' process total did not move while the models were careful on their own (Opus 16.9 against
+  16.6): both usually run an out-of-time backtest with baselines without the skill. On the second day Opus
+  without the skill chose its blend on the origins whose scores it reported and scored 14.8; with the skill
+  that day 17.9 on v16 (+3.1, SE 0.7) and 17.1 on v14 run again
+  (+2.4, SE 0.6). One day and four no-skill sessions, so one observation.
+- **Diagnosis: better for Opus** (11.5 on v12 to v14 against 9.6;
+  +1.9, SE 0.3), from drivers shown by a test and a band whose coverage was
+  checked. On the second day every Opus write-up agreed less with its own numbers, on any build and without the skill
+  (nothing checks the write-up against the files); graded in one packet that day, v16 scored 9.9 against
+  7.6 without the skill (+2.2, SE 0.3). For Sonnet the gain is small (11.1 against 10.8 after its change), and its own
+  change added far more than the skill does (5.9 to 10.8 without any skill).
+- **A standard, yes; a floor, not by default.** From v15 every verdict of the tool states its bar with the number, and 19 of the 20 write-ups on v15 and v16 name it
+  (no session without the skill names one). From v16 the bar's standard error counts backtest origins closer than a season
+  for the share of a season each adds; counted in full it had read as little as half its long-run value (K1-52). The average that ships when no model
+  wins was 0.09 better than its simple partner for Opus and about level for Sonnet, 0.44 worse at the worst (K1-50).
+  `forecast("gate")` holds the floor and gives up the average's gain; which to ship by default is an open choice.
+- **The skill did not get smaller.** Its pages grew from 83,302 to 100,234 characters. A session reads SKILL.md, one page and
+  one example whole (26.5K characters) and searches little.
+- Tables by task, horizon, session and rubric item: [`.specs/kumo/harness/bench/gs/RESULTS-gs.md`](.specs/kumo/harness/bench/gs/RESULTS-gs.md).
+  The review: [`.specs/kumo/GRILL-r8.md`](.specs/kumo/GRILL-r8.md). Limits: one series, four origins, one repetition for the
+  later builds, both models changing during the benchmark, and a ship rule chosen on origins that include three of the four.
+
 ## How it is built
 
 ```mermaid
@@ -303,7 +425,9 @@ $PY env_record.py && $PY run.py --all --pass first && $PY run.py --phase 1 --pas
   `kumo-relational-engine` 1.0.2. The skill tells the agent to check these versions first.
 - **Phase 2 (PQL through a NIM server) did not run.** There was no NIM, so its 9 claims are untested, and the skill marks those lines
   as upstream documentation.
-- **Synthetic data only.** No real or firm data went into any experiment.
+- **Synthetic data, and one real public series.** Rounds 1 to 7 ran on seeded synthetic data. Round 8 added a company's reported
+  quarterly revenues with public market drivers; none of that data is committed, and its results rest on one series (limits in
+  [`.specs/kumo/GRILL-r8.md`](.specs/kumo/GRILL-r8.md)). No firm data went into any experiment.
 - **The blind-agent test.** Fresh agents given only the skill scored 7/7 on both test prompts again on the round-6 build (seed 43,
   commit 151f843). The revenue agent ran `sign_check` with time-shift placebo bands before its scenarios; its base-year growth was off
   by 0.042 against the hidden truth, adverse fell below base on all 12 lines, at 1.04 times the expected gap. The vendor ranking scored

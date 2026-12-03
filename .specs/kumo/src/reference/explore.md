@@ -75,14 +75,17 @@ Script: `examples/regression.py` (a skewed amount with wider noise for one group
 
 ## Time series: a table of periods with drivers
 
+Script: `examples/series_scenario.py`; the steps, the ship rule and the results on a real series are in `reference/series.md`. [claim: skill-examples-run, series-tested]
+
 ### Steps
 
 1. A series shorter than 512 rows (monthly, quarterly) goes to Kumo Tabular or Chronos-2; Kumo Forecast refuses it. [claim: route-forecast-512]
-2. One fit per horizon h, one row per period t: the target is the change since the origin, y[t] - y[t-h]; the columns are the period of the year (categorical), each driver at t and at t - h, the last change y[t-h] - y[t-h-1] and last year's change over the same span y[t-12] - y[t-12-h]. Build every column from values known at the origin. [claim: ts-tab-change-beats-level]
-3. Put the drivers' future values (a plan or a scenario) on the query rows; Kumo Forecast ignores future covariates. [claim: route-forecast-nofuture]
-4. Score over rolling origins with MASE next to seasonal naive, ETS, Chronos-2 given the same driver paths and a ridge on the same columns. [claim: ts-tab-beats-snaive, ts-chronos-cov-beats-none]
+2. `tools/series.py: backtest(y, X, horizon=, season=)` runs Chronos-2 with the driver paths, Kumo Tabular on the level and Kumo Tabular on the change since the origin from the same rolling origins as five simple forecasts, and says which to ship. [claim: series-tested]
+3. The change layout, one fit per step h with one row per period t: the target is y[t] - y[t-h]; the columns are the period of the year (categorical), each driver at t and at t - h, and the last change y[t-h] - y[t-h-1] (K1-43 also used last year's change over the same span). Build every column from values known at the origin: a lag shorter than the horizon is the future, so beyond one season take a seasonal lag from whole years at least h back. [claim: ts-tab-change-beats-level, series-tested]
+4. Put the drivers' future values (a plan or a scenario) on the query rows; Kumo Forecast ignores future covariates. [claim: route-forecast-nofuture]
+5. Let the backtest choose the target: the change won on a trending series and lost on a real one that reverts to its level (1.19 against 0.98 for the level, `reference/series.md`). Score over rolling origins with MASE next to the simple forecasts, Chronos-2 given the same driver paths and a ridge on the same columns. [claim: ts-tab-beats-snaive, ts-chronos-cov-beats-none, gs-tab-change-beats-level=mixed]
 
-### What the experiments found (240 months, a trend, a 12-month season, two drivers with given paths, 5 yearly origins, 12 steps, 10 seeds)
+### What the experiments found on a synthetic series (240 months, a trend, a 12-month season, two drivers with given paths, 5 yearly origins, 12 steps, 10 seeds)
 
 - Kumo Tabular on the change columns scored MASE 0.35, against 1.08 for seasonal naive and 0.92 for ETS, better on every seed. [claim: ts-tab-beats-snaive, ts-tab-beats-ets]
 - The change target beat the level target on every seed (0.35 against 0.38). [claim: ts-tab-change-beats-level]

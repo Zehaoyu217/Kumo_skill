@@ -1,0 +1,32 @@
+id: K1-47
+phase: 1
+needs:
+- weights
+question: "Does the ship rule let a real win through? On K1-43's series (240 months, a trend, a 12-month season, two drivers with given paths), where Kumo Tabular beat every simple forecast on every seed, does tools/series.py's gate ship the model, and at what cost against always shipping it?"
+origin: "added 2026-12-02 (round 8), written before it ran: K1-46 asks whether the gate holds a floor where the model has no clear edge; a gate that also blocks a true win would be useless."
+revision: 1
+generator:
+  name: make_driver_series
+  n_months: 240
+  shape: linear
+  history: 228
+  horizon: 12
+  season: 12
+  backtest: "tools/series.py backtest(y[:228], X, horizon=12, season=12, candidates=[tabular_change, tabular_level, chronos2_cov]): origins every 12 months back from month 216, at most 8"
+factors:
+  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+arms:
+  gate: {rule: "K1-46's gate"}
+  gate_blend: {rule: "K1-46's gate_blend"}
+  always_model: {rule: "ship the Kumo model with the lowest mean backtest MASE"}
+  always_baseline: {rule: "ship the simple forecast with the lowest mean backtest MASE"}
+metrics_note: "mase = mean absolute error of the shipped forecast over months 228 to 239 divided by the mean absolute 12-month change of y[:228]; shipped_model = 1 when the shipped forecast is a Kumo model alone"
+checks:
+- claim: ship-gate-lets-win
+  rule: {type: threshold, arm: gate, metric: shipped_model, op: ge, value: 0.8, agg: mean}
+  on_pass: verified
+  on_fail: refuted
+- claim: ship-gate-cost-small
+  rule: {type: within, a: gate, b: always_model, metric: mase, tol: 0.05}
+  on_pass: verified
+  on_fail: refuted

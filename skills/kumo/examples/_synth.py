@@ -90,6 +90,23 @@ def severity(seed: int = 0, n: int = 3000) -> pd.DataFrame:
                          "channel": channel, "log_severity": mean + noise})
 
 
+def quarterly(seed: int = 0, quarters: int = 108, effect: float = 4.0) -> pd.DataFrame:
+    """One quarterly series with two drivers whose values are given for every quarter (a plan or a scenario):
+    `activity` moves y (by `effect` per unit), `rate` is slow and does nothing; the noise persists."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(quarters)
+
+    def ar(phi, sd):
+        v = np.zeros(quarters)
+        for i in range(1, quarters):
+            v[i] = phi * v[i - 1] + rng.normal(0, sd)
+        return v
+    activity, rate, u = ar(0.6, 1.0), ar(0.95, 0.3), ar(0.5, 3.0)
+    season = np.array([6.0, -2.0, 0.0, -4.0])[t % 4]
+    return pd.DataFrame({"quarter": [f"{2000 + i // 4}Q{i % 4 + 1}" for i in t], "q": t % 4 + 1,
+                         "y": 100 + season + effect * activity + u, "activity": activity, "rate": rate})
+
+
 def weekly(seed: int = 0, weeks: int = 700) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     t = np.arange(weeks)
